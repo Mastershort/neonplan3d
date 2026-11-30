@@ -78,12 +78,15 @@ export interface LockedInfo {
   url: string | null;
   /** A free pack (fun packs): it comes with a free customer account. */
   free: boolean;
+  /** Whether the shop's bundle holds this pack: only then is the bundle offered beside the pack itself. */
+  bundle: boolean;
 }
 
 /** The shop's previews (pictures and names of every pack's furniture, never the models), as the integration gives them. */
 export interface Previews {
   base: string | null;
-  packs: { id: string; name: Record<string, string>; price: Record<string, string>; url: Record<string, string>; free: boolean }[];
+  /** `bundle` false: the pack is not part of the shop's bundle (a newer pack), so the bundle is not offered for it. */
+  packs: { id: string; name: Record<string, string>; price: Record<string, string>; url: Record<string, string>; free: boolean; bundle?: boolean }[];
   items: {
     p: string;
     id: string;
@@ -496,6 +499,7 @@ export function buildIndex(src: IndexSource): LibraryEntry[] {
           price: pack.free ? null : shopText(pack.price, lang),
           url: shopText(pack.url, lang),
           free: pack.free,
+          bundle: pack.bundle !== false,
         },
       });
     }

@@ -270,7 +270,17 @@ def clean_previews(raw: Any) -> dict[str, Any]:
             continue
         urls = {k: v for k, v in _texts(p.get("url"), 300).items() if v.startswith("https://")}
         name, price = _texts(p.get("name"), 80), _texts(p.get("price"), 20)
-        packs.append({"id": p["id"], "name": name, "price": price, "url": urls, "free": bool(p.get("free"))})
+        # "bundle": false marks a pack the shop's bundle does not hold (a newer pack) - the bundle is not offered for it
+        packs.append(
+            {
+                "id": p["id"],
+                "name": name,
+                "price": price,
+                "url": urls,
+                "free": bool(p.get("free")),
+                "bundle": p.get("bundle") is not False,
+            }
+        )
     known = {p["id"] for p in packs}
     items = []
     for it in (raw.get("items") or [])[:4000]:

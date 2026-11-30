@@ -385,3 +385,43 @@ async def test_a_view_of_another_user_gets_no_admin_only_rooms(
     async_dispatcher_send(hass, SIGNAL_ASK, {**common, "show_rooms": ["hall"], "admins_only": False})
     msg = await client.receive_json()
     assert msg["event"]["show_rooms"] == ["hall"]
+
+
+def test_scan_reader_reads_a_local_adapter(monkeypatch) -> None:
+    """A local adapter keeps no timestamp per address: the time comes from Home Assistant's last record (#1365)."""
+    import sys
+    from types import SimpleNamespace
+
+    import homeassistant.components as components
+
+    from custom_components.neonplan3d.locate.scanners import ScanReader
+
+    now = time.monotonic()
+    adv = SimpleNamespace(rssi=-62)
+    stale = SimpleNamespace(rssi=-40)
+    heard = {"AA": (None, stale), "BB": (None, stale)}
+    local = SimpleNamespace(source="hci0", discovered_devices_and_advertisement_data=heard)
+    proxy = SimpleNamespace(
+        source="proxy",
+        discovered_device_timestamps={"AA": now - 1},
+        discovered_devices_and_advertisement_data={"AA": (None, SimpleNamespace(rssi=-70))},
+    )
+    last = {
+        "AA": SimpleNamespace(source="hci0", time=now - 2, advertisement=adv),
+        # another scanner's record: not this adapter's
+        "BB": SimpleNamespace(source="proxy", time=now - 2, advertisement=adv),
+    }
+    # the Bluetooth integration itself needs more than the test image has: a stand-in with the two calls used
+    bluetooth = SimpleNamespace(
+        async_current_scanners=lambda hass: [local, proxy],
+        async_last_service_info=lambda hass, address, connectable=True: last.get(address),
+    )
+    monkeypatch.setitem(sys.modules, "homeassistant.components.bluetooth", bluetooth)
+    monkeypatch.setattr(components, "bluetooth", bluetooth, raising=False)
+    reader = ScanReader()
+    got = {(r.source, r.address): r.rssi for r in reader.read(None)}
+    assert got == {("hci0", "AA"): -62, ("proxy", "AA"): -70}
+    # nothing new: every advertisement is handed on once
+    assert reader.read(None) == []
+    last["AA"] = SimpleNamespace(source="hci0", time=now, advertisement=SimpleNamespace(rssi=-55))
+    assert [(r.source, r.rssi) for r in reader.read(None)] == [("hci0", -55)]

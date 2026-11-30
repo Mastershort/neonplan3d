@@ -1131,7 +1131,9 @@ export class Fp3dView3d extends LitElement {
       this.viewer.setFloor(this.floorId, false);
       if (this.roomId) this.viewer.selectRoom(this.roomId);
     } catch (err) {
-      this._error = String(err);
+      // the browser hands out no WebGL context (after a graphics driver crash, or with hardware acceleration off):
+      // nothing in the plan is wrong, so say what helps instead of three.js's bare message (#1377)
+      this._error = /WebGL context/i.test(String(err)) ? translate(this.hass, "error_webgl") : String(err);
     } finally {
       this.starting = false;
     }

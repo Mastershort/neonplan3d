@@ -3,6 +3,11 @@
 The usual Bluetooth callbacks only report changed advertisements and only from the strongest scanner, so like
 other locating integrations we read every scanner's latest advertisements once a second and keep the ones that are
 new (by the scanner's own timestamp).
+
+Only remote scanners (proxies, Shelly) keep a timestamp per address. A local adapter - a USB stick or the built-in
+Bluetooth of the machine Home Assistant runs on - has none; for it the time comes from the record Home Assistant
+keeps of the address's last advertisement, when that record is this adapter's own (#1365: such an adapter was
+never read, every device stayed "not heard").
 """
 
 from __future__ import annotations
@@ -48,7 +53,13 @@ class ScanReader:
             source = scanner.source
             for address, (_device, adv) in scanner.discovered_devices_and_advertisement_data.items():
                 seen = stamps.get(address)
-                if seen is None or adv.rssi is None or adv.rssi <= -127:
+                if seen is None:
+                    # a local adapter: Home Assistant's last record of this address, if this adapter heard it
+                    last = bluetooth.async_last_service_info(hass, address, connectable=False)
+                    if last is None or last.source != source:
+                        continue
+                    seen, adv = last.time, last.advertisement
+                if seen is None or adv is None or adv.rssi is None or adv.rssi <= -127:
                     continue
                 key = (source, address)
                 if seen <= self._seen.get(key, 0.0):

@@ -321,5 +321,9 @@ def test_previews_are_checked() -> None:
     assert [i["id"] for i in out["items"]] == ["sofa_3"]
     assert out["items"][0]["electric"] is True
     assert out["bundle"] is None
+    # a pack the shop's bundle does not hold is marked; an older list without the mark means "in the bundle"
+    assert out["packs"][0]["bundle"] is True
+    newer = lic.clean_previews({"packs": [{"id": "mastershort.homelab", "name": {"de": "Homelab"}, "bundle": False}]})
+    assert newer["packs"][0]["bundle"] is False
     with pytest.raises(lic.LicenseError):
         lic.clean_previews([])

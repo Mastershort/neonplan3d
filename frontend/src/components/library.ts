@@ -399,7 +399,7 @@ export class FurnitureLibrary extends LitElement {
           ${lock.url ? html`<a class="fp3d-lib-detail-shop" href=${lock.url} target="_blank" rel="noopener">${this.x("lib_locked_shop")}</a>` : nothing}
           <button class="fp3d-lib-detail-close" @click=${close}>${this.x("lib_locked_close")}</button>
         </div>
-        ${b && !lock.free ? html`<a class="fp3d-lib-detail-bundle" href=${b.url} target="_blank" rel="noopener">${this.x("lib_locked_bundle", { name: b.name, price: b.price })}</a>` : nothing}
+        ${b && !lock.free && lock.bundle ? html`<a class="fp3d-lib-detail-bundle" href=${b.url} target="_blank" rel="noopener">${this.x("lib_locked_bundle", { name: b.name, price: b.price })}</a>` : nothing}
       </div>
     </div>`;
   }
