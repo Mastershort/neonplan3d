@@ -327,6 +327,7 @@ var ae=globalThis,se=ae.ShadowRoot&&(ae.ShadyCSS===void 0||ae.ShadyCSS.nativeSha
     }
     .row {
       display: flex;
+      flex-wrap: wrap;
       gap: 8px;
       align-items: center;
       margin: 6px 0;

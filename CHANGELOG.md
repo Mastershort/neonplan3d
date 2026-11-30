@@ -4,6 +4,21 @@ All notable changes to NeonPlan 3D. The full notes in German and English are on 
 [releases page](https://github.com/Mastershort/neonplan3d/releases). Ideas and votes:
 [Discussions → Ideas](https://github.com/Mastershort/neonplan3d/discussions/categories/ideas).
 
+## 4.0.5
+
+A fix round: locating hears a Bluetooth stick plugged into the Home Assistant machine, snow lies the same on every device, a single room shows without its roof, and the library offers the bundle only for packs that are in it.
+
+### Fixed
+- **Locating reported "not heard" with a local Bluetooth adapter:** a USB stick or the built-in Bluetooth of the machine Home Assistant runs on keeps no timestamp per address, so everything it heard was skipped – only proxies and Shelly devices were read. The time now comes from Home Assistant's last record of the address when that record is the adapter's own (#1365, found with its cause by niaws).
+- **Snow lay on one device and not on another:** when it last snowed was remembered by each device for itself, so a tablet that showed NeonPlan during the snowfall kept its snow for days while the phone had none, and the memory went on under another weather entity. It now comes from Home Assistant's history of the weather entity – the same on every device (#1322, reported by PetrMa; #1380, reported by skywalker0403).
+- **"Room on its own" kept the roof over the room** when the room is on the top floor or the house has one storey (phone view and cards showing a single room); a view of some rooms only now shows no roof.
+- **A room door turned into a front door in a view of a single room:** with the neighbour room hidden its wall counted as an outer wall. A door between two rooms stays a room door (#1379, reported by rolandarends).
+- **Every picture in the furniture library stood on its head** on some browsers and graphics drivers, which hand a WebGL picture over with its rows from the bottom. The pictures are checked once and turned the right way up (#1370, reported by Orama1337).
+- **The library offered the bundle under a locked item of a pack the bundle does not hold** (newer packs such as Homelab). The bundle is only named for packs that are in it.
+- **An awning left on "Automatic" did not move in 3D:** the editor named the cover it found and a tap worked it, but the awning stood still. It follows that cover now.
+- **Locating, step 3:** with many devices the row "I am carrying" ran off to the side; it wraps now.
+- **"Error creating WebGL context"** now says what it is and what helps: the browser is providing no 3D graphics, the plan is fine (#1377).
+
 ## 4.0.4
 
 A fix round: picture frames keep their photos for good, floors move up and down the house, a lawn in a garden drawn as a room stays green, and the live director finds its way back.
