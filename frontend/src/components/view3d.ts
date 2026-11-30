@@ -4483,7 +4483,7 @@ export class Fp3dView3d extends LitElement {
     let start;
     if (room) {
       const c = map.freeNear(centroid(room.points));
-      start = { x: c[0], z: c[1], yaw: map.openYaw(c), pitch: -0.05 };
+      start = { x: c[0], z: c[1], yaw: map.openYaw(c, null, pointInPolygon(c, room.points) ? room.points : null), pitch: -0.05 };
     }
     this.walker = new mod.WalkCamera(v as never, map, surface, {
       start,
