@@ -62,6 +62,10 @@ export interface Blocker {
 }
 
 const LIFT = 0.012;
+/** How far from a room, an item or a placed device the ground outside takes light cells (m). */
+const LIT_NEAR = 12;
+/** A lamp's share below this shows nowhere (a colour step is 1/255): such a spot is not weighed against the walls. */
+const DARK = 0.001;
 const FACE_GAP = 0.012;
 
 /**
@@ -156,6 +160,23 @@ export function buildLightSurface(
       .map((a, i) => ({ a, i, top: outdoorSurface(floor, a), box: boxOf(a.points), convex: isConvexRing(a.points) }))
       .sort((p, q) => +(q.a.type === "pool") - +(p.a.type === "pool") || +!!q.a.cut - +!!p.a.cut || q.top - p.top || q.i - p.i)
       .map((o) => ({ ...o, parts: o.convex ? [o.a.points] : triangulate([...o.a.points]).map((t) => t.map((k) => o.a.points[k])) }));
+    // Light only falls near the house and near what stands outside (lamps are furniture or placed devices). A grid
+    // over the whole bounding box of large lawns made hundreds of thousands of cells nothing ever lights, and every
+    // lamp was weighed against each of them at every change of the plan – dragging one item took seconds (#1330).
+    // Tiles of 4 m within LIT_NEAR of a room, an item or a device are kept; the rest gets no cells.
+    const TILE = 4;
+    const lit = new Set<string>();
+    const mark = (ax0: number, az0: number, ax1: number, az1: number) => {
+      for (let tx = Math.floor((ax0 - LIT_NEAR) / TILE); tx <= Math.floor((ax1 + LIT_NEAR) / TILE); tx++)
+        for (let tz = Math.floor((az0 - LIT_NEAR) / TILE); tz <= Math.floor((az1 + LIT_NEAR) / TILE); tz++) lit.add(`${tx},${tz}`);
+    };
+    for (const r of floor.rooms) {
+      if (r.points.length < 3) continue;
+      const [bx0, bz0, bx1, bz1] = boxOf(r.points);
+      mark(bx0, bz0, bx1, bz1);
+    }
+    for (const m of floor.furniture ?? []) mark(m.x, m.z, m.x, m.z);
+    for (const d of floor.placements ?? []) mark(d.x, d.z, d.x, d.z);
     const tri = (a: (typeof flat)[number], part: Vec2[]) => {
       for (const [i0, i1, i2] of triangulate(part)) {
         let p0 = part[i0];
@@ -170,6 +191,8 @@ export function buildLightSurface(
       for (let j = 0; j < nz; j++) {
         const px = x0 + i * cell;
         const pz = z0 + j * cell;
+        // (a floor with nothing on it but areas keeps its whole grid)
+        if (lit.size && !lit.has(`${Math.floor((px + cell / 2) / TILE)},${Math.floor((pz + cell / 2) / TILE)}`)) continue;
         const full: Vec2[] = [
           [px, pz],
           [px + cell, pz],
@@ -474,13 +497,19 @@ function weightsOf(surface: LightSurface, cache: LightCache, s: LightSource): { 
   const outside = surface.outside ?? -2;
   const walls = surface.blockers.filter((w) => s.room === outside || w.ra === s.room || w.rb === s.room);
   const { pos, normal } = surface;
-  const k = new Float32Array(verts.length);
+  // the light's share first (cheap), the walls only where some arrives: a lamp reaches a few metres, a room or the
+  // ground outside has thousands of spots (#1330). Only the lit ones are kept.
+  const at: number[] = [];
+  const share: number[] = [];
   for (let n = 0; n < verts.length; n++) {
     const i = verts[n] * 3;
+    const v = contribution(s, pos[i], pos[i + 1], pos[i + 2], normal[i], normal[i + 1], normal[i + 2]);
+    if (v < DARK) continue;
     if (walls.length && shadowed(s, walls, pos[i], pos[i + 1], pos[i + 2])) continue;
-    k[n] = contribution(s, pos[i], pos[i + 1], pos[i + 2], normal[i], normal[i + 1], normal[i + 2]);
+    at.push(verts[n]);
+    share.push(v);
   }
-  const w = { key, verts, k };
+  const w = { key, verts: Uint32Array.from(at), k: Float32Array.from(share) };
   cache.weights.set(key, w);
   return w;
 }

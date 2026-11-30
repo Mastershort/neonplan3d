@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { deviceSensors, energySummary, fieldPowers, findConsumers, flowColor, FLOW_COLORS, flowSegments, gridPoint, hubPoint, inverterToGrid, meterPosition, powerSensorFor, proposeEnergySensors, readPower, solarCurvePath, solarDayFromStats } from "./energy.ts";
+import { deviceSensors, energySummary, fieldPowers, findConsumers, flowColor, FLOW_COLORS, flowSegments, gridPoint, hubPoint, inverterToGrid, meterPosition, powerSensorFor, proposeEnergySensors, readPower, solarCurvePath, solarDayFromStats, fetchSolarRows } from "./energy.ts";
 import { proposeField, roofFaces } from "./solar.ts";
 import type { Building, Room } from "./model.ts";
 import { emptyBuilding, newFloor } from "./model.ts";
@@ -438,4 +438,12 @@ test("PV from the strings when the plant's sensor tells nothing or reads 0 while
   assert.equal(pvWithStrings(900, 1200), 900);
   assert.equal(pvWithStrings(0, 20), 0);
   assert.equal(pvWithStrings(450, null), 450);
+});
+
+test("today's solar statistics are asked for in watts: a plant measured in kW showed 0 kWh and a peak of 8 W (#1376)", async () => {
+  let asked: Record<string, unknown> = {};
+  const hass = { callWS: async (m: Record<string, unknown>) => ((asked = m), { "sensor.pv": [] }) };
+  await fetchSolarRows(hass as never, ["sensor.pv"]);
+  assert.deepEqual(asked.units, { power: "W" });
+  assert.equal(asked.period, "5minute");
 });

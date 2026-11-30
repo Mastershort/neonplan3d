@@ -1077,6 +1077,8 @@ export async function fetchSolarRows(hass: HomeAssistant, ids: string[]): Promis
       statistic_ids: ids,
       period: "5minute",
       types: ["mean"],
+      // in watts, whatever the sensors report in: a plant measured in kW showed "0 kWh today, peak 8 W" (#1376)
+      units: { power: "W" },
     });
     return rows ?? {};
   } catch {
