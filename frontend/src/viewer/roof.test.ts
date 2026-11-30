@@ -201,3 +201,86 @@ test("a dormer's cheeks stand on the slope: nothing of them hangs in the room be
   }
   assert.ok(n > 0);
 });
+
+test("a dormer and the slope it sits on each keep only what shows above the other, and meet in two valleys (#1315)", () => {
+  // a gable roof from 3.7 m at 40° over an attic floor; a wide dormer with low eaves (4.6 m, 30°) and a wide overhang,
+  // drawn deeper than its ridge needs: its ridge (5.52 m) meets the slope at z = 1.93, its eaves already at z = 0.83
+  const section: RoofSection = { id: "s", x0: -0.24, z0: -0.24, x1: 8.24, z1: 6.24, shape: "gable", axis: "x", eave_a: 3.7, eave_b: 3.7, pitch_a: 40, pitch_b: 40, base: 3.7 };
+  const d: RoofSection = { id: "d", x0: 2.4, z0: -0.24, x1: 5.6, z1: 4, shape: "gable", axis: "z", eave_a: 4.6, eave_b: 4.6, pitch_a: 30, pitch_b: 30, base: 3.7, overhang: 0.4, dormer: true };
+  const b = emptyBuilding();
+  b.settings.wall_exterior = 0.24;
+  b.floors = [{ ...newFloor("og", "OG", 2.75), rooms: [{ ...rect("a", 8, 6) }] }];
+  b.settings.roof = { type: "custom", pitch: 40, overhang: 0.4, sections: [section, d] };
+  const part = buildRoof(b).find((p) => p.sections?.includes("d"));
+  assert.ok(part);
+  const T = 0.14;
+  const main = (z: number) => 3.7 + (z + 0.24) * Math.tan(40 * DEG);
+  const dormer = (x: number) => 4.6 + Math.min(x - 2.4, 5.6 - x) * Math.tan(30 * DEG);
+  const on = (y: number, plane: number) => Math.abs(y - plane) < 1e-7 || Math.abs(y - (plane - T)) < 1e-7;
+  let ofDormer = 0;
+  let ofMain = 0;
+  let behind = 0;
+  const p = part.solid.p;
+  for (let i = 0; i < p.length; i += 9) {
+    // points well inside the triangle
+    for (const [wa, wb, wc] of [[1 / 3, 1 / 3, 1 / 3], [0.8, 0.1, 0.1], [0.1, 0.8, 0.1], [0.1, 0.1, 0.8]]) {
+      const x = wa * p[i] + wb * p[i + 3] + wc * p[i + 6];
+      const y = 2.75 + wa * p[i + 1] + wb * p[i + 4] + wc * p[i + 7];
+      const z = wa * p[i + 2] + wb * p[i + 5] + wc * p[i + 8];
+      // the side of the main roof the dormer sits on, within the dormer's outline with its overhang
+      if (z > 3 || x < 2 || x > 6) continue;
+      const [M, D] = [main(z), dormer(x)];
+      if (Math.abs(M - D) < 0.02) continue;
+      if (on(y, D) && z < 4.4) {
+        ofDormer++;
+        assert.ok(D >= M - 0.011, `the dormer's roof at ${x.toFixed(2)}, ${z.toFixed(2)} lies ${(M - D).toFixed(2)} m under the slope`);
+      } else if (on(y, M) && x > 2.41 && x < 5.59 && z > -0.23) {
+        ofMain++;
+        if (z > 2) behind++;
+        assert.ok(M >= D - 0.011, `the slope at ${x.toFixed(2)}, ${z.toFixed(2)} lies ${(D - M).toFixed(2)} m under the dormer's roof`);
+      }
+    }
+  }
+  assert.ok(ofDormer > 0 && ofMain > 0 && behind > 0, JSON.stringify({ ofDormer, ofMain, behind }));
+  // the valleys: a line on both planes on either side of the dormer's ridge, from its eave up to where the ridge meets the slope
+  const l = part.lines.p;
+  const valleys: number[] = [];
+  for (let i = 0; i < l.length; i += 6) {
+    const ends = [0, 3].map((k) => ({ x: l[i + k], y: 2.75 + l[i + k + 1] - 0.004, z: l[i + k + 2] }));
+    if (!ends.every((e) => e.x > 2 && e.x < 6 && Math.abs(e.y - main(e.z)) < 1e-3 && Math.abs(e.y - dormer(e.x)) < 1e-3)) continue;
+    if (Math.hypot(ends[1].x - ends[0].x, ends[1].z - ends[0].z) > 0.5) valleys.push((ends[0].x + ends[1].x) / 2);
+  }
+  assert.equal(valleys.length, 2, JSON.stringify(valleys));
+  assert.ok(Math.min(...valleys) < 4 && Math.max(...valleys) > 4);
+});
+
+test("a roof drawn under another one shows nothing of its overhang where the edge it hangs off is hidden (#1315)", () => {
+  // a gable (eaves 2.75 m) over the house and a part of the garage; the garage's hip roof (eaves 2.4 m) lies under it
+  // from x = 0 on, front walls flush at z = 0, and looks out beside it (x < 0)
+  const b = emptyBuilding();
+  b.settings.wall_exterior = 0.24;
+  const room = (id: string, x0: number, x1: number, z1: number): Room => ({ ...rect(id, 1, 1), points: [[x0, 0], [x1, 0], [x1, z1], [x0, z1]] });
+  b.floors = [{ ...newFloor("eg", "EG", 0), height: 2.75, rooms: [room("living", 4, 9, 7.5), room("garage", -3, 4, 7)] }];
+  const gable: RoofSection = { id: "gable", x0: 0, z0: 0, x1: 9, z1: 7.5, shape: "gable", axis: "x", eave_a: 2.75, eave_b: 2.75, pitch_a: 40, pitch_b: 40, base: 2.75 };
+  const hip: RoofSection = { id: "hip", x0: -3, z0: 0, x1: 4, z1: 7, shape: "hip", axis: "x", eave_a: 2.4, eave_b: 2.4, pitch_a: 25, pitch_b: 25, base: 2.4 };
+  b.settings.roof = { type: "custom", pitch: 40, overhang: 0.45, sections: [gable, hip] };
+  const [part] = buildRoof(b);
+  // the hip's eave overhang in front of the wall (z < 0): its top face and its eave line at z = −0.45
+  const front = (z: number) => 2.4 + z * Math.tan(25 * DEG);
+  const p = part.solid.p;
+  const xs: number[] = [];
+  for (let i = 0; i < p.length; i += 9) {
+    const c = [0, 1, 2].map((k) => (p[i + k] + p[i + 3 + k] + p[i + 6 + k]) / 3);
+    if (c[2] < -0.01 && c[2] > -0.45 && Math.abs(c[1] - front(c[2])) < 1e-6) xs.push(c[0]);
+  }
+  assert.ok(xs.some((x) => x < -0.5), "the eave beside the gable stays");
+  assert.deepEqual(xs.filter((x) => x > 0.2), [], "no eave left under the gable");
+  const l = part.lines.p;
+  let beside = 0;
+  for (let i = 0; i < l.length; i += 6) {
+    if (![0, 3].every((k) => Math.abs(l[i + k + 2] + 0.45) < 1e-6 && Math.abs(l[i + k + 1] - front(-0.45)) < 1e-6)) continue;
+    assert.ok(Math.max(l[i], l[i + 3]) < 0.2, `an eave line under the gable up to x = ${Math.max(l[i], l[i + 3])}`);
+    beside++;
+  }
+  assert.ok(beside > 0);
+});

@@ -6,7 +6,7 @@ All notable changes to NeonPlan 3D. The full notes in German and English are on 
 
 ## 4.0.5
 
-A fix round: locating hears a Bluetooth stick plugged into the Home Assistant machine, snow lies the same on every device, a single room shows without its roof, and the library offers the bundle only for packs that are in it.
+A fix round: locating hears a Bluetooth stick plugged into the Home Assistant machine, dormers meet the roof in clean valleys, snow lies the same on every device, the editor stays quick with large lawns, and the library offers the bundle only for packs that are in it.
 
 ### Fixed
 - **Locating reported "not heard" with a local Bluetooth adapter:** a USB stick or the built-in Bluetooth of the machine Home Assistant runs on keeps no timestamp per address, so everything it heard was skipped – only proxies and Shelly devices were read. The time now comes from Home Assistant's last record of the address when that record is the adapter's own (#1365, found with its cause by niaws).
@@ -15,6 +15,9 @@ A fix round: locating hears a Bluetooth stick plugged into the Home Assistant ma
 - **A room door turned into a front door in a view of a single room:** with the neighbour room hidden its wall counted as an outer wall. A door between two rooms stays a room door (#1379, reported by rolandarends).
 - **Every picture in the furniture library stood on its head** on some browsers and graphics drivers, which hand a WebGL picture over with its rows from the bottom. The pictures are checked once and turned the right way up (#1370, reported by Orama1337).
 - **The library offered the bundle under a locked item of a pack the bundle does not hold** (newer packs such as Homelab). The bundle is only named for packs that are in it.
+- **A dormer's roof ran on inside the main roof,** and the slope under it was cut in a saw-tooth: a dormer or a lower cross gable now meets the slope like two wings – each keeps only what shows above the other, with a valley line where they meet, and nothing of the dormer hangs under the slope into the room. A lower roof drawn under a higher one (a garage's hip under the house's gable) no longer keeps its eave strip under that roof (#1315, reported by Atomiiik and johnlaur).
+- **Moving anything in the editor took seconds with large lawns** ("3D beside" open): the light of the lamps was worked out on a grid over the whole lawns, hundreds of thousands of cells nothing ever lights, at every change. The ground outside now takes light only near the house and near what stands on it, and a lamp is weighed only where its light arrives (#1330, reported by Smartzhang-github).
+- **Energy Pro showed "0 kWh today, peak 8 W"** for a plant whose sensors report in kW: today's statistics are now read in watts whatever the sensors' unit (#1376, reported by 1970lexi).
 - **An awning left on "Automatic" did not move in 3D:** the editor named the cover it found and a tap worked it, but the awning stood still. It follows that cover now.
 - **Locating, step 3:** with many devices the row "I am carrying" ran off to the side; it wraps now.
 - **"Error creating WebGL context"** now says what it is and what helps: the browser is providing no 3D graphics, the plan is fine (#1377).

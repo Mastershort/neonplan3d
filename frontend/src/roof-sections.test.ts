@@ -528,10 +528,14 @@ test("a cross gable at an angle on a bigger roof is cut by that roof like a wing
   assert.equal(dormerParent([main, bay], bay), main);
   assert.equal(turnedDormer([main, bay], bay), true);
   assert.equal(sectionsCut([main, bay], main, bay), true);
-  // square to the ridge (0° or 90°) it stays a dormer with its hole
+  // square to the ridge (0° or 90°) it is not turned, and meets the roof by its planes all the same (#1315)
   const square = { ...bay, rotation: 90 };
   assert.equal(turnedDormer([main, square], square), false);
-  assert.equal(sectionsCut([main, square], main, square), false);
+  assert.equal(sectionsCut([main, square], main, square), true);
+  // a flat roof on the slope still opens a hole in it
+  const flat = { ...square, shape: "flat" as const };
+  assert.equal(crossAsWing([main, flat], flat), false);
+  assert.equal(sectionsCut([main, flat], main, flat), false);
   // a dormer turned along with its turned roof is still a dormer (#634)
   const tp = section({ x1: 14, z1: 10, rotation: 25, pivot: [7, 5] });
   const td = proposeDormer(tp, "a", "d1");
@@ -600,9 +604,10 @@ test("a cross gable as high as a roof with a hipped end meets it like a wing, no
   assert.equal(dormerParent(sections, wing), main);
   assert.ok(crossAsWing(sections, wing), "as high as its roof: cut like a wing");
   assert.ok(sectionsCut(sections, main, wing));
-  // a real dormer, lower than the ridge, still opens a hole in the slope
+  // a real dormer, lower than the ridge, meets the slope the same way: in valleys, not by a hole of strips (#1315)
   const low = section({ id: "low", x0: 4, z0: 6, x1: 6, z1: 8, axis: "x", eave_a: 4, eave_b: 4, pitch_a: 35, pitch_b: 35, base: 2.75, dormer: true });
-  assert.ok(!crossAsWing([main, low], low));
+  assert.ok(crossAsWing([main, low], low));
+  assert.ok(sectionsCut([main, low], low, main));
   b.settings.roof = { type: "custom", pitch: 40, overhang: 0, sections };
   const height = (s: RoofSection, x: number, z: number) => {
     const fr = sectionFrame(s);

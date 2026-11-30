@@ -1105,6 +1105,84 @@ export function meetLine(face: readonly Q[], cover: readonly Q[]): [Q, Q] | null
   return Math.hypot(a[0] - b[0], a[1] - b[1]) > 0.05 ? [a, b] : null;
 }
 
+/**
+ * A section's overhang where the edge it hangs off lies under another roof's body (#1315): that roof hides the
+ * section there, but beyond its own walls only its slab hides anything, so the overhang stayed as a strip of roof with
+ * nothing behind it – a hip roof drawn under a gable showed its eave under the gable's. `faces` gives a roof plane
+ * without those parts, `line` the parts of a line on the roof (an eave, a rake, a ridge's end) that stay. Null when
+ * no other roof lies over the section.
+ */
+export function overhangTrim(s: RoofSection, geom: SectionGeometry, covers: readonly LocalCover[]): { faces: (f: Q[]) => Q[][]; line: (p: Q, q: Q) => [Q, Q][] } | null {
+  const deep = covers.filter((c) => !Number.isFinite(c.depth));
+  if (!deep.length) return null;
+  const fr = sectionFrame(s);
+  // the edge a point hangs off: the nearest point 5 cm inside the section's own outline
+  const E = 0.05;
+  const lim: [number, number][] = [
+    [fr.u0, fr.u1],
+    [0, fr.w],
+  ];
+  const clamp = (x: number, k: number) => Math.min(lim[k][1] - E, Math.max(lim[k][0] + E, x));
+  /** The stretches (along `axis`, from `a` to `b`) of the line just inside the edge that are not under a body; open at their outer ends. */
+  const kept = (axis: 0 | 1, other: number, a: number, b: number): [number, number][] => {
+    const [x0, x1] = [clamp(Math.min(a, b), axis), clamp(Math.max(a, b), axis)];
+    const fixed = clamp(other, 1 - axis);
+    const pt = (x: number): Q => {
+      const [u, v] = axis === 0 ? [x, fixed] : [fixed, x];
+      return [u, v, sectionHeightAt(geom, u, v) ?? 0];
+    };
+    return lineOutside(pt(x0), pt(x1), deep).map(([p, q]) => [p[axis] <= x0 + 1e-6 ? -Infinity : p[axis], q[axis] >= x1 - 1e-6 ? Infinity : q[axis]]);
+  };
+  const whole = (r: [number, number][]) => r.length === 1 && r[0][0] === -Infinity && r[0][1] === Infinity;
+  return {
+    faces: (f) => {
+      const body = clipUV(clipUV(clipUV(clipUV(f, 0, fr.u0, false), 0, fr.u1, true), 1, 0, false), 1, fr.w, true);
+      const out: Q[][] = body.length >= 3 ? [body] : [];
+      let cutAny = false;
+      // the overhang beyond each end (with its corners) and along each side between them
+      const sides: [Q[], 0 | 1, number][] = [
+        [clipUV(f, 0, fr.u0, true), 1, fr.u0],
+        [clipUV(f, 0, fr.u1, false), 1, fr.u1],
+        [clipUV(clipUV(clipUV(f, 1, 0, true), 0, fr.u0, false), 0, fr.u1, true), 0, 0],
+        [clipUV(clipUV(clipUV(f, 1, fr.w, false), 0, fr.u0, false), 0, fr.u1, true), 0, fr.w],
+      ];
+      for (const [piece, axis, edge] of sides) {
+        if (piece.length < 3 || areaOf(piece) < 1e-6) continue;
+        const xs = piece.map((q) => q[axis]);
+        const stay = kept(axis, edge, Math.min(...xs), Math.max(...xs));
+        if (whole(stay)) {
+          out.push(piece);
+          continue;
+        }
+        cutAny = true;
+        for (const [from, to] of stay) {
+          let part = piece;
+          if (from > -Infinity) part = clipUV(part, axis, from, false);
+          if (to < Infinity) part = clipUV(part, axis, to, true);
+          if (part.length >= 3 && areaOf(part) > 1e-6) out.push(part);
+        }
+      }
+      // nothing cut: the plane in one piece, as before
+      return cutAny ? out : [f];
+    },
+    line: (p, q) => {
+      const inside = (r: Q) => r[0] > fr.u0 - 1e-6 && r[0] < fr.u1 + 1e-6 && r[1] > -1e-6 && r[1] < fr.w + 1e-6;
+      if (inside(p) && inside(q)) return [[p, q]];
+      const axis = Math.abs(q[0] - p[0]) >= Math.abs(q[1] - p[1]) ? 0 : 1;
+      const d = q[axis] - p[axis];
+      if (Math.abs(d) < 1e-9) return [[p, q]];
+      const stay = kept(axis, p[1 - axis], p[axis], q[axis]);
+      if (whole(stay)) return [[p, q]];
+      const at = (t: number): Q => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
+      const [lo, hi] = [Math.min(p[axis], q[axis]), Math.max(p[axis], q[axis])];
+      return stay.flatMap(([from, to]): [Q, Q][] => {
+        const ts = [(Math.max(lo, from) - p[axis]) / d, (Math.min(hi, to) - p[axis]) / d].sort((x, y) => x - y);
+        return ts[1] - ts[0] > 1e-6 ? [[at(ts[0]), at(ts[1])]] : [];
+      });
+    },
+  };
+}
+
 /** A section's planes in the plan (x, z, height) as covers for the others: deep over its walls, only its slab on its overhang. */
 export function sectionCovers(s: RoofSection, faces: readonly Q[][]): RoofCover[] {
   const fr = sectionFrame(s);
@@ -1128,9 +1206,9 @@ export function coversIn(s: RoofSection, covers: readonly RoofCover[]): LocalCov
 }
 
 /**
- * Whether two sections cut each other where they overlap: closed sloped ones, neither a dormer on the other – unless
- * that dormer is turned: its hole in the slope would be cut as boxes across its angle, so a turned cross gable and
- * its roof meet like two wings instead, each keeping what shows above the other (a gable at 45° on a hip roof).
+ * Whether two sections cut each other where they overlap: closed sloped ones – also a dormer or a cross gable and the
+ * roof it sits on (#1315): each keeps what shows above the other, and they meet in valleys. Only a dormer with a flat
+ * roof, or an open one, still opens a hole in the slope instead (see crossAsWing).
  */
 export function sectionsCut(sections: readonly RoofSection[], p: RoofSection, q: RoofSection): boolean {
   const sloped = (s: RoofSection) => !s.open && s.shape !== "flat" && s.shape !== "parapet";
@@ -1150,16 +1228,17 @@ export function turnedDormer(sections: readonly RoofSection[], d: RoofSection): 
 }
 
 /**
- * A section on a bigger roof that meets it like a wing – each keeps what shows above the other – instead of opening a
- * dormer hole in it: a turned one, and a cross gable as high as its roof (#970). Such a gable's ridge runs on to the
- * roof's ridge, and at a hipped end its slope lies in the hip's plane: a hole of strips across its depth cut the hip
- * wrongly and left parts of both roofs standing where they should meet in a valley.
+ * A section on a bigger roof that meets it like a wing – each keeps what shows above the other, with a valley where
+ * they meet – instead of opening a hole in it: every sloped dormer and cross gable. A hole cut as strips across the
+ * dormer's depth left a saw-tooth edge in the slope and no valley line, and the dormer's own roof ran on under the
+ * slope beside the valleys, where its eaves are lower than its ridge (#1315); a cross gable as high as its roof, at a
+ * hipped end, had parts of both roofs left standing (#970). Only a flat roof on a slope (its edge against the slope is
+ * straight) and an open one keep the hole.
  */
 export function crossAsWing(sections: readonly RoofSection[], d: RoofSection): boolean {
   if (turnedDormer(sections, d)) return true;
-  const parent = dormerParent(sections, d);
-  if (!parent || d.open || d.shape === "flat" || d.shape === "parapet") return false;
-  return sectionProfile(d).rh >= sectionProfile(parent).rh - 0.05;
+  if (d.open || d.shape === "flat" || d.shape === "parapet") return false;
+  return dormerParent(sections, d) !== null;
 }
 
 /**
