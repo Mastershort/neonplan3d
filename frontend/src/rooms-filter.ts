@@ -75,18 +75,22 @@ export function roomsOnly(b: Building, ids: readonly string[]): Building {
     const walls = (f.walls ?? []).filter((w) => inside((w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2));
     const keptWalls = new Set(walls.map((w) => w.id));
     const openings: Opening[] = [];
-    for (const o of f.openings) {
-      if (o.wall) {
-        if (keptWalls.has(o.wall)) openings.push(o);
+    for (const o0 of f.openings) {
+      if (o0.wall) {
+        if (keptWalls.has(o0.wall)) openings.push(o0);
         continue;
       }
+      const host = f.rooms.find((r) => r.id === o0.room_id);
+      const p = host ? edgePoint(host, o0.edge, o0.offset) : null;
+      // a door with the automatic look in a wall between two rooms stays a room door: with the neighbour hidden its
+      // wall is an outer wall here, and the door turned into a front door (#1379)
+      const inner = o0.type === "door" && !o0.style && !!p && f.rooms.some((r) => r.id !== o0.room_id && r.points.length >= 3 && onEdgeOf(p, r.points) >= 0);
+      const o: Opening = inner ? { ...o0, style: "interior" } : o0;
       if (want.has(o.room_id)) {
         openings.push(o);
         continue;
       }
       // a door of the hidden neighbour in a wall the shown room has: filed under the shown room
-      const host = f.rooms.find((r) => r.id === o.room_id);
-      const p = host ? edgePoint(host, o.edge, o.offset) : null;
       if (!p) continue;
       for (const r of rooms) {
         const edge = onEdgeOf(p, r.points);

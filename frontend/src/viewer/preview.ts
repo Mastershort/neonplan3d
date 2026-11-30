@@ -11,6 +11,62 @@ import { pushLampModel, type LampModel } from "./viewer3d.ts";
 let renderer: WebGLRenderer | null = null;
 const cache = new Map<string, string>();
 
+/** Whether this browser hands the WebGL picture over upside down (found out once, see `pictureUrl`). */
+let flipped: boolean | null = null;
+let sheet: HTMLCanvasElement | null = null;
+
+function offscreen(): WebGLRenderer {
+  return (renderer ??= new WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }));
+}
+
+/**
+ * The renderer's picture as a PNG data URL, the right way up. Some browsers and graphics drivers read a WebGL
+ * canvas back with its rows from the bottom – every picture in the furniture library stood on its head (#1370).
+ * So the picture goes through a 2D canvas, and a small test picture (only its top half painted) tells once
+ * whether what arrives there has to be turned over.
+ */
+function pictureUrl(r: WebGLRenderer): string {
+  const gl = r.domElement;
+  sheet ??= document.createElement("canvas");
+  const ctx = sheet.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return gl.toDataURL("image/png");
+  sheet.width = gl.width;
+  sheet.height = gl.height;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, sheet.width, sheet.height);
+  if (flipped) ctx.setTransform(1, 0, 0, -1, 0, sheet.height);
+  ctx.drawImage(gl, 0, 0);
+  return sheet.toDataURL("image/png");
+}
+
+/** Paints the top half of a small picture and looks where it arrives on a 2D canvas. */
+function testOrientation(r: WebGLRenderer): void {
+  if (flipped !== null) return;
+  flipped = false;
+  try {
+    r.setPixelRatio(1);
+    r.setSize(8, 8, false);
+    r.setClearColor(0x000000, 0);
+    r.clear();
+    r.setScissorTest(true);
+    r.setScissor(0, 4, 8, 4); // from the bottom: the upper half
+    r.setClearColor(0xff0000, 1);
+    r.clear();
+    r.setScissorTest(false);
+    r.setClearColor(0x000000, 0);
+    const test = document.createElement("canvas");
+    test.width = test.height = 8;
+    const ctx = test.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return;
+    ctx.drawImage(r.domElement, 0, 0);
+    const top = ctx.getImageData(4, 1, 1, 1).data[3];
+    const bottom = ctx.getImageData(4, 6, 1, 1).data[3];
+    flipped = bottom > 128 && top < 128;
+  } catch {
+    flipped = false;
+  }
+}
+
 export interface PreviewItem {
   type: string;
   w: number;
@@ -44,7 +100,8 @@ export function furniturePreview(item: PreviewItem, size = 180, packs?: Furnitur
   const hit = cache.get(key);
   if (hit) return hit;
   if (packs) setPacks(packs);
-  renderer ??= new WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+  const renderer = offscreen();
+  testOrientation(renderer);
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.setSize(size, size, false);
   renderer.setClearColor(0x000000, 0);
@@ -78,7 +135,7 @@ export function furniturePreview(item: PreviewItem, size = 180, packs?: Furnitur
   camera.bottom = -pad;
   camera.updateProjectionMatrix();
   renderer.render(scene, camera);
-  const url = renderer.domElement.toDataURL("image/png");
+  const url = pictureUrl(renderer);
 
   mesh.geometry.dispose();
   (mesh.material as MeshBasicMaterial).dispose();
@@ -117,7 +174,8 @@ export function furnitureFront(item: PreviewItem, rotation: number, pxPerM = 160
   const y1 = box.max.y;
   const w = Math.max(1, Math.min(1024, Math.round((x1 - x0) * pxPerM)));
   const h = Math.max(1, Math.min(1024, Math.round((y1 - y0) * pxPerM)));
-  renderer ??= new WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+  const renderer = offscreen();
+  testOrientation(renderer);
   renderer.setPixelRatio(1);
   renderer.setSize(w, h, false);
   renderer.setClearColor(0x000000, 0);
@@ -129,7 +187,7 @@ export function furnitureFront(item: PreviewItem, rotation: number, pxPerM = 160
   camera.lookAt(0, 0, 0);
   camera.updateProjectionMatrix();
   renderer.render(scene, camera);
-  const url = renderer.domElement.toDataURL("image/png");
+  const url = pictureUrl(renderer);
   mesh.geometry.dispose();
   (mesh.material as MeshBasicMaterial).dispose();
   edges.geometry.dispose();

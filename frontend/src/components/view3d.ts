@@ -117,7 +117,7 @@ import { fetchImage, MAIN_PLAN, saveBuilding } from "../api.ts";
 import { roomsOnly, shownRoomIds } from "../rooms-filter.ts";
 import { formatNumber, translate, type I18nKey } from "../i18n.ts";
 import { furnitureShown, showIfSignature } from "../show-if.ts";
-import { fireworkNow, lawnSnow, roofLightsOn, snowLevel, winterOf } from "../winter.ts";
+import { fireworkNow, lawnSnow, loadSnowHistory, roofLightsOn, snowLevel, winterOf } from "../winter.ts";
 import { getPacks, isPackCooktop, isPackHeater, isPackType, isRobotVacuum, mountBase, packItem, packRobotCentre, packMotion, packName, packSpinAxis, packsVersion } from "../packs.ts";
 import { parkedVehicle, PRESENT_STATES, parkedVehicles, vehicleFurniture } from "../parking.ts";
 import { TRAIL_ICON, TRAIL_WINDOW_MS, trailEvents, trailPoints, trailSources, trailTime, type HistoryRow } from "../trail.ts";
@@ -1113,7 +1113,7 @@ export class Fp3dView3d extends LitElement {
       countView("3d");
       this.viewer.setAutoOrbit(this.autoOrbit ? 0.06 : 0);
       this.viewer.setKeepRoof(this.keepRoof);
-      this.viewer.setHideRoof(this.hideRoof);
+      this.viewer.setHideRoof(this.roofHidden);
       this._low = this.viewer.low;
       this.viewer.setPacks([...getPacks()]);
       if (this.hass) void syncModules(this.hass, getPacks()).then(() => this.syncDevices(true));
@@ -1247,7 +1247,7 @@ export class Fp3dView3d extends LitElement {
     if (changed.has("angleLock")) v.setAngleLock(this.angleLock);
     if (changed.has("explode")) v.setExplode(this.explode);
     if (changed.has("keepRoof")) v.setKeepRoof(this.keepRoof);
-    if (changed.has("hideRoof")) v.setHideRoof(this.hideRoof);
+    if (changed.has("hideRoof") || changed.has("rooms")) v.setHideRoof(this.roofHidden);
     if (changed.has("floorStack")) v.setFloorStack(this.floorStack);
     // the newest setting wins: a style chosen anew for this screen (device, card, template) ends one set by voice or an action
     const restyled = (["theme", "themeEvening", "themeNight"] as const).some((k) => changed.has(k) && changed.get(k) !== undefined);
@@ -1432,7 +1432,7 @@ export class Fp3dView3d extends LitElement {
     v.setPickTargets(furniture.targets, this.openingTargets());
     v.setScreens(furniture.screens);
     v.setFridgeDoors(fridgeDoors(hass, b.floors));
-    v.setAwnings(awningStates(hass, b.floors));
+    v.setAwnings(awningStates(hass, b.floors, this.furnitureLinks));
     v.setProjections(this.projectedCameras(hass, b));
     v.setRobots(this.robotInfos(hass, b));
     // roof windows: sash and blind follow their contact and cover like windows do
@@ -1796,7 +1796,13 @@ export class Fp3dView3d extends LitElement {
     // fun pack "Winter & Christmas": fairy lights along the eaves, snow on roof and lawn, the New Year's firework
     const winter = hasFeature("fun_winter") && !this.replay;
     v.setRoofLights(winter && roofLightsOn(hass, b) ? (winterOf(b).roof_color ? "color" : "warm") : "off", winterOf(b).roof_outline !== false);
-    const snow = winter ? snowLevel(hass, b, weatherEntity(hass, this.weatherEntityId ?? b.settings.weather_entity)) : 0;
+    const snowEntity = winter ? weatherEntity(hass, this.weatherEntityId ?? b.settings.weather_entity) : null;
+    const snow = winter ? snowLevel(hass, b, snowEntity) : 0;
+    // when it last snowed comes from Home Assistant's history, so every device shows the same (#1322)
+    if (winter && winterOf(b).snow !== false)
+      void loadSnowHistory(hass, snowEntity).then((changed) => {
+        if (changed && this.viewer) this.syncDevices(true);
+      });
     v.setRoofSnow(snow);
     v.setFirework(winter && fireworkNow(b));
     this.watchWinter(winter);
@@ -6191,6 +6197,14 @@ export class Fp3dView3d extends LitElement {
       </button>
       <div class="fp3d-campop-bar"><span>${p.text}</span><button class="fp3d-chip" aria-label=${translate(this.hass, "close")} @click=${() => (this._camPop = null)}>✕</button></div>
     </div>`;
+  }
+
+  /**
+   * No roof over a view of some rooms only: over a single room ("Room on its own" in the phone view) the roof of the
+   * top floor or of a one-storey house stayed and hid the room.
+   */
+  private get roofHidden(): boolean {
+    return this.hideRoof || !!this.rooms?.length;
   }
 
   /** Zoom style (test): the style asked for, when it is one. */

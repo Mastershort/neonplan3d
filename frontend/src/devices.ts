@@ -1068,13 +1068,16 @@ export interface AwningState {
  * Awnings: their cover's position (or that of a separate position sensor), and whether they run. A cover that only
  * reports open/closed and opening/closing moves along in 3D at its set run time.
  */
-export function awningStates(hass: HomeAssistant, floors: readonly Floor[]): Map<string, AwningState> {
+export function awningStates(hass: HomeAssistant, floors: readonly Floor[], links?: ReadonlyMap<string, { entity: string | null }>): Map<string, AwningState> {
   const out = new Map<string, AwningState>();
   for (const floor of floors)
     for (const f of floor.furniture) {
       // a motorised curtain or roll-down screen from a pack follows its cover the same way (#511)
       if (f.type !== "awning" && !packMotion(f.type)) continue;
-      const id = f.entity && f.entity !== "none" ? f.entity : null;
+      // `links`: the cover found by itself when the field is left on "Automatic" – the editor named it, a tap worked
+      // it, but the awning in 3D never moved
+      const picked = f.entity ?? links?.get(f.id)?.entity ?? null;
+      const id = picked && picked !== "none" ? picked : null;
       const st = id ? hass.states[id] : undefined;
       const time = f.awning_time ?? 20;
       if (!st || isUnavailable(st)) {

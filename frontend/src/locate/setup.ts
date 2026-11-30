@@ -2576,6 +2576,7 @@ export class LocateSetup extends LitElement {
     }
     .row {
       display: flex;
+      flex-wrap: wrap;
       gap: 8px;
       align-items: center;
       margin: 6px 0;
