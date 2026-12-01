@@ -45,7 +45,7 @@ import type { NowInput, NowTarget } from "../now.ts";
 import { roomTiles } from "../room-bar.ts";
 import { alertColor, alertEntities, alertSources, alertText, findAlerts, isOutage, type Alert, type AlertSources } from "../alerts.ts";
 import { iconPath, iconSvg, mdiIcon } from "../icons.ts";
-import { neonSignPicture, signLight, signLines } from "../neon-sign.ts";
+import { neonSignPicture, signLight, signLines, signText, signValue } from "../neon-sign.ts";
 import { applianceIdle, applianceOf, type ApplianceKind, binColors, calendarItems, type DayEvent, fetchDayEvents, binDue, binNext, binOut, binOutToggleable, binTagsShown, doorsOf, fetchPickups, FinishedMemory, fridgeOpenTooLong, groupTags, hassCountry, isFinishedState, mailboxPost, nextFridgeCheck, plantThirsty, remainingMinutes, remainingText, servicesDue, setHouseholdCountry, wasteCalendars, isPackPlant, type HouseholdItem, type HouseholdTag, type Pickup } from "../household.ts";
 import { deviceSensors, energySummary, pvWithStrings, stringsPower, fetchSolarRows, fetchTodayChange, fieldLevels, fieldPowers, findConsumers, flowColor, flowSegments, gridPoint, powerSensorFor, readPower, solarCurvePath, solarDayFromStats, type Consumer, type EnergySummary, type StatRow } from "../energy.ts";
 import { fieldFace, fieldSize, roofFaces, roofWindowRoom } from "../solar.ts";
@@ -3379,7 +3379,10 @@ export class Fp3dView3d extends LitElement {
         if (f.type !== "neon_sign") continue;
         const entity = this.furnitureLinks.get(f.id)?.entity ?? null;
         const lit = signLight(f, entity ? hass.states[entity] : undefined, !!entity);
-        const picture = neonSignPicture(signLines(f.sign_text), lit.color, lit.on, lit.level, Math.max(0.05, f.w) / Math.max(0.05, f.h));
+        // with an entity of its own it shows that value (a fuel price, the temperature outside)
+        const shown = f.sign_entity ? hass.states[f.sign_entity] : undefined;
+        const value = f.sign_entity ? signValue(shown?.state, shown?.attributes.unit_of_measurement as string | undefined, hass.entities?.[f.sign_entity]?.display_precision, hass.language) : null;
+        const picture = neonSignPicture(signLines(f.sign_entity ? signText(f.sign_text, value) : f.sign_text), lit.color, lit.on, lit.level, Math.max(0.05, f.w) / Math.max(0.05, f.h));
         screens.set(f.id, { color: [0.015, 0.015, 0.03], level: 1, picture, plain: true });
       }
     }

@@ -12785,7 +12785,19 @@ export class Fp3dEditor extends LitElement {
         >${this.t("sign_color")}
         <input type="color" .value=${f.sign_color ?? SIGN_DEFAULT} ?disabled=${!admin} @change=${(e: Event) => this.updateFurniture({ sign_color: (e.target as HTMLInputElement).value })}
       /></label>
-      <p class="fp3d-sub fp3d-wide">${this.t("sign_hint")}</p>
+      <label class="fp3d-field fp3d-wide"
+        >${this.t("sign_entity")}
+        <fp3d-entity-picker
+          .options=${this.entityOptions(() => true)}
+          .value=${f.sign_entity ?? ""}
+          .placeholder=${this.t("entity_search")}
+          ?disabled=${!admin}
+          @change=${(e: CustomEvent<{ value: string }>) => {
+            e.stopPropagation();
+            this.updateFurniture({ sign_entity: e.detail.value || null });
+          }}
+        ></fp3d-entity-picker></label>
+      <p class="fp3d-sub fp3d-wide">${this.t("sign_hint")} ${this.t("sign_entity_hint")}</p>
     </div>`;
   }
 

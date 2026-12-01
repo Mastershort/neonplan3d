@@ -251,6 +251,8 @@ export interface Furniture {
   /** Neon sign: its own text (one or two lines, split with |) and the colour of its tubes while no light gives one. */
   sign_text?: string | null;
   sign_color?: string | null;
+  /** Neon sign: an entity whose value it shows – behind its text, or where the text says {} (a fuel price, the temperature outside). */
+  sign_entity?: string | null;
   /** Waste bin: its lid colour ("#rrggbb"; null = like the body, or the country's usual lid). */
   bin_lid?: string | null;
   /** Haushalt Pro: the waste calendar (calendar.*) or a sensor with the next pickup of this bin. */

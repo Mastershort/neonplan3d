@@ -35,7 +35,7 @@ export function watchedEntities(hass: HomeAssistant, b: Building, w: WatchLinks)
   const presence = b.presence.flatMap((p) => [p.person, p.sensor]);
   const lights = b.floors.flatMap((f) => f.rooms.flatMap((r) => areaEntities(hass, r.area_id).filter((id) => kindOf(id) === "light")));
   const furniture = [...w.furniture.values()].flatMap((l) => [l.entity, l.power]);
-  const states = b.floors.flatMap((f) => f.furniture.flatMap((m) => [m.state_entity ?? null, m.state_entity2 ?? null, m.color_entity ?? null]));
+  const states = b.floors.flatMap((f) => f.furniture.flatMap((m) => [m.state_entity ?? null, m.state_entity2 ?? null, m.color_entity ?? null, m.sign_entity ?? null]));
   const doors = b.floors.flatMap((f) => f.furniture.flatMap((m) => [m.door_left ?? null, m.door_right ?? null, m.soc ?? null, m.status ?? null, m.charge ?? null, m.export ?? null]));
   // live parts of pack items (3.4): a door that opens with its own contact must redraw when the contact changes (#1143)
   const binds = b.floors.flatMap((f) => f.furniture.flatMap((m) => Object.values(m.binds ?? {})));
