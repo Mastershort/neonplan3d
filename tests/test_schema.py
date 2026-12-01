@@ -498,6 +498,15 @@ def test_plan_items_are_saved_with_the_plan() -> None:
     assert saved["floors"][0]["furniture"][0]["type"] == "pack:plan:s1"
     # saved again, it stays as it is
     assert BUILDING_SCHEMA(saved)["settings"]["items"] == saved["settings"]["items"]
+    # an item whose size its module sets says so; without the flag nothing is added
+    fixed = BUILDING_SCHEMA({**building, "settings": {**base, "items": {"s1": {**item, "fixed_size": True}}}})
+    assert fixed["settings"]["items"]["s1"]["fixed_size"] is True
+    assert "fixed_size" not in kept
+    # a walking line drawn strong, like a built-in stair's arrow
+    walk = {"shape": "line", "x1": 0, "z1": 0.5, "x2": 0, "z2": -0.4, "strong": True}
+    strong = BUILDING_SCHEMA({**building, "settings": {**base, "items": {"s1": {**item, "symbol": [walk]}}}})
+    assert strong["settings"]["items"]["s1"]["symbol"][0]["strong"] is True
+    assert "strong" not in kept["symbol"][0]
 
 
 def test_plan_items_have_limits_of_their_own() -> None:

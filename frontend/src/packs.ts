@@ -98,7 +98,8 @@ export function adventCandles(day: Date = new Date()): number {
 export type PackSymbol =
   | { shape: "rect"; x: number; z: number; w: number; d: number; fill?: boolean }
   | { shape: "circle"; x: number; z: number; r: number }
-  | { shape: "line"; x1: number; z1: number; x2: number; z2: number };
+  /** `strong`: drawn like the arrow of a built-in stair (a walking line). */
+  | { shape: "line"; x1: number; z1: number; x2: number; z2: number; strong?: boolean };
 
 export interface PackItem {
   id: string;
@@ -121,6 +122,8 @@ export interface PackItem {
    * its own `size`, front at +z).
    */
   holes?: [number, number][][];
+  /** Its size is set by the module that made it (an item a plan carries itself): the editor does not resize it. */
+  fixed_size?: boolean;
   /** A lamp: how its light spreads. */
   light?: LampModel;
   /** Parts (fractions of the size); a part's `fix` ("w", "d", "h" or several) keeps that measure when the item is resized. */
@@ -292,6 +295,11 @@ export function packItem(type: string): PackItem | undefined {
   const [, pack, ...rest] = type.split(":");
   const alias = PACK_ALIASES[pack];
   return alias ? items.get(`pack:${alias}:${rest.join(":")}`) : undefined;
+}
+
+/** Whether furniture of this type keeps the size its item gives (no size fields, no resize handles). */
+export function fixedSize(type: string): boolean {
+  return !!packItem(type)?.fixed_size;
 }
 
 /** Default size of any furniture type. */

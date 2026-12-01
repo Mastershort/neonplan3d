@@ -232,6 +232,7 @@ export class FurnitureLibrary extends LitElement {
       return;
     }
     if (!this.admin) return;
+    if (entry.run) return entry.run();
     this._recent = [entry.key, ...this._recent.filter((k) => k !== entry.key)].slice(0, RECENT_MAX);
     save(STORE_RECENT, this._recent);
     this.dispatchEvent(new CustomEvent("library-add", { detail: { type: entry.type, mirror: !!entry.mirror }, bubbles: true, composed: true }));
@@ -353,14 +354,14 @@ export class FurnitureLibrary extends LitElement {
         class="fp3d-lc-main"
         ?disabled=${!this.admin && !locked}
         @click=${() => this.pick(locked ? shown : first)}
-        @mouseenter=${(e: Event) => this.preview(first.type, e.currentTarget as HTMLElement)}
-        @focus=${(e: Event) => this.preview(first.type, e.currentTarget as HTMLElement)}
+        @mouseenter=${(e: Event) => this.preview(first.pic ?? first.type, e.currentTarget as HTMLElement)}
+        @focus=${(e: Event) => this.preview(first.pic ?? first.type, e.currentTarget as HTMLElement)}
         @mouseleave=${() => this.preview(null, null)}
         @blur=${() => this.preview(null, null)}
       >
         ${this.lite && !locked ? nothing : html`<span class="fp3d-lc-pic" data-key=${first.key}>${pic ? html`<img src=${pic} alt="" loading="lazy" referrerpolicy="no-referrer" @error=${(e: Event) => ((e.target as HTMLElement).style.visibility = "hidden")} class=${(this._thumbs.has(shown.type) ? shown : first).mirror ? "fp3d-lc-mirrored" : ""} />` : html`<span class="fp3d-lc-wait"></span>`}</span>`}
         <span class="fp3d-lc-label">${c.label}${badge ? html` <span class="fp3d-lc-badge">${badge}</span>` : nothing}</span>
-        <span class="fp3d-lc-sub">${locked ? html`🔒 ${first.packLabel}${locked.free ? "" : locked.price ? ` · ${locked.price}` : ""}` : html`${family ? t("lib_sizes", { n: c.entries.length }) : sizeText(first.size, this.language)}${first.packLabel ? html` · ${first.packLabel}` : html` · ${t("lib_basic")}`}`}</span>
+        <span class="fp3d-lc-sub">${first.run ? first.packLabel : locked ? html`🔒 ${first.packLabel}${locked.free ? "" : locked.price ? ` · ${locked.price}` : ""}` : html`${family ? t("lib_sizes", { n: c.entries.length }) : sizeText(first.size, this.language)}${first.packLabel ? html` · ${first.packLabel}` : html` · ${t("lib_basic")}`}`}</span>
       </button>
       ${family
         ? html`<div class="fp3d-lc-chips">

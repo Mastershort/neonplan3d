@@ -68,7 +68,7 @@ import { furnishRoom, PACKAGES, type PackageId } from "../packages.ts";
 import { edgeReach, freeOpeningTurned, generateWalls, locateOpening, openingHost, pointOnRoomEdge, type Wall, type WallSource } from "../geometry/walls.ts";
 import { formatNumber, languageReady, loadLanguage, translate, type I18nKey } from "../i18n.ts";
 import { iconPath } from "../icons.ts";
-import { moduleAreaFields, moduleFurnitureFields, moduleHelp, moduleRoomFields, modulePipeRules, moduleSettings, moduleWaits, syncModules, type ModuleField, type ModuleHost, type PipeRules } from "../modules.ts";
+import { moduleAreaFields, moduleFurnitureFields, moduleHelp, moduleLibraryEntries, moduleRoomFields, modulePipeRules, moduleSettings, moduleWaits, syncModules, type ModuleField, type ModuleHost, type PipeRules } from "../modules.ts";
 import { pipePlanner } from "../pipe-planner.ts";
 import {
   bounds,
@@ -178,7 +178,7 @@ import { packsVersion as libPacksVersion } from "../packs.ts";
 import type { WallMode } from "../viewer/viewer3d.ts";
 import { furnitureName } from "../furniture-names.ts";
 import { furnitureShown } from "../show-if.ts";
-import { furnitureSize, isElectric, isPackHeater, isPackSensor, isPackType, isRobotVacuum, mountBase, packDisplay, packItem, packItemName, packMotion, packName, packSpinAxis, packType, setPacks, setPlanItems, type FurniturePack } from "../packs.ts";
+import { fixedSize, furnitureSize, isElectric, isPackHeater, isPackSensor, isPackType, isRobotVacuum, mountBase, packDisplay, packItem, packItemName, packMotion, packName, packSpinAxis, packType, setPacks, setPlanItems, type FurniturePack } from "../packs.ts";
 
 /** Items that can be fixed against moving. */
 type FixKind = "room" | "opening" | "furniture" | "device" | "wall" | "outdoor";
@@ -7611,6 +7611,7 @@ export class Fp3dEditor extends LitElement {
     for (const f of missing) this.wallPicsAsked.add(this.wallPicKey(frame, f));
     try {
       const mod = await load3d();
+      mod.setPlanItems("editor", this._doc.settings.items);
       for (const f of missing) {
         const pic = mod.furnitureFront({ type: f.type, w: f.w, d: f.d, h: f.h, variant: f.variant, lamp: LAMP_MODEL[f.type] ?? null }, this.wallTurn(frame, f), 180, this.packs ?? [], 3.2);
         this.wallPics.set(this.wallPicKey(frame, f), pic);
@@ -8168,7 +8169,7 @@ export class Fp3dEditor extends LitElement {
             </g>`;
           })}
           ${dims}
-          ${sel && selF && !many && admin && !selF.locked && items.some((i) => i.id === sel.id)
+          ${sel && selF && !many && admin && !selF.locked && !fixedSize(selF.type) && items.some((i) => i.id === sel.id)
             ? (() => {
                 const [x, w] = span(sel.s0, sel.s1);
                 const yt = Y(sel.y1);
@@ -8238,7 +8239,7 @@ export class Fp3dEditor extends LitElement {
                   this.moveOnWall(frame, sel.id, frame.rightward ? ds : -ds, null);
                 }, 0.01, 0)}
                 ${this.len(this.t("wall_view_depth"), Math.round(Math.max(0, sel.d) * 1000) / 1000, (val) => this.moveFromWall(frame, sel.id, val - sel.d), 0.01, 0)}
-                ${admin && !selF.locked && this.alongAxis(frame, selF)
+                ${admin && !selF.locked && !fixedSize(selF.type) && this.alongAxis(frame, selF)
                   ? this.len(this.t("width"), Math.round((sel.s1 - sel.s0) * 1000) / 1000, (val) => {
                       // typed: the left side (as seen) stays, the right one moves
                       const v = Math.max(0.05, val);
@@ -8246,7 +8247,7 @@ export class Fp3dEditor extends LitElement {
                       else this.resizeOnWall(frame, sel.id, sel.s1 - v, sel.s1, null, null);
                     }, 0.01, 0.05)
                   : nothing}
-                ${admin && !selF.locked ? this.len(this.t("height_m"), Math.round((sel.y1 - sel.y0) * 1000) / 1000, (val) => this.resizeOnWall(frame, sel.id, null, null, null, sel.y0 + Math.max(0.03, val)), 0.01, 0.03) : nothing}
+                ${admin && !selF.locked && !fixedSize(selF.type) ? this.len(this.t("height_m"), Math.round((sel.y1 - sel.y0) * 1000) / 1000, (val) => this.resizeOnWall(frame, sel.id, null, null, null, sel.y0 + Math.max(0.03, val)), 0.01, 0.03) : nothing}
                 ${lift ? this.len(this.t("mount_height"), Math.round(sel.y0 * 1000) / 1000, (val) => this.moveOnWall(frame, sel.id, 0, val), 0.01, 0) : html`<span class="fp3d-muted">${this.t("wall_view_floor")}</span>`}
                 ${admin && !selF.locked
                   ? html`<span class="fp3d-wv-turn">
@@ -10722,7 +10723,7 @@ export class Fp3dEditor extends LitElement {
         </g>
         ${big ? svg`<text x=${cx} y=${cy + 4}>${furnitureName(this.hass, f.type)}</text>` : nothing}
       </g>
-      ${sel && this.isAdmin && !f.locked
+      ${sel && this.isAdmin && !f.locked && !fixedSize(f.type)
         ? ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([sx, sz]) => {
             // on a small item the handles would cover all of it (#908): they move out from the corners, so the
             // item itself can still be grabbed and moved
@@ -12130,9 +12131,11 @@ export class Fp3dEditor extends LitElement {
           </select></label
         >
         ${this.len(this.t("x"), f.x, (v) => this.updateFurniture({ x: v }))} ${this.len(this.t("z"), f.z, (v) => this.updateFurniture({ z: v }))}
-        ${this.len(this.t(f.type === "led_strip" ? "strip_length" : "width"), f.w, (v) => this.updateFurniture({ w: Math.max(0.01, v) }), 0.01, 0.01)}
-        ${this.len(this.t("depth"), f.d, (v) => this.updateFurniture({ d: Math.max(0.01, v) }), 0.01, 0.01)}
-        ${this.len(this.t(f.type === "led_strip" ? "strip_thickness" : "height_m"), f.h, (v) => this.updateFurniture({ h: Math.max(0.005, v) }), 0.01, 0)}
+        ${fixedSize(f.type)
+          ? nothing
+          : html`${this.len(this.t(f.type === "led_strip" ? "strip_length" : "width"), f.w, (v) => this.updateFurniture({ w: Math.max(0.01, v) }), 0.01, 0.01)}
+              ${this.len(this.t("depth"), f.d, (v) => this.updateFurniture({ d: Math.max(0.01, v) }), 0.01, 0.01)}
+              ${this.len(this.t(f.type === "led_strip" ? "strip_thickness" : "height_m"), f.h, (v) => this.updateFurniture({ h: Math.max(0.005, v) }), 0.01, 0)}`}
         ${this.num(this.t("rotation"), f.rotation, (v) => this.updateFurniture({ rotation: ((v % 360) + 360) % 360 }), 1)}
         ${isLamp(f.type)
           ? nothing
@@ -13664,9 +13667,15 @@ export class Fp3dEditor extends LitElement {
   private libraryEntries(lang: string): LibraryEntry[] {
     // the smart fridge is exclusive: an installed pack with the feature "fridge_smart", or Haushalt Pro, offers it
     const extra = hasFeature("fridge_smart") || hasFeature("household") ? ["fridge_smart"] : [];
-    const key = `${lang}|${libPacksVersion()}|${this.packs?.length ?? 0}|${extra.length}|${this.libPreviews?.items.length ?? 0}`;
+    // a module's entries come first in their section; a tap on one runs the module
+    const mods = this.hass ? moduleLibraryEntries(this.editorHost()) : [];
+    const key = `${lang}|${libPacksVersion()}|${this.packs?.length ?? 0}|${extra.length}|${this.libPreviews?.items.length ?? 0}|${mods.map((m) => m.label)}`;
     if (this.libIndex?.key === key) return this.libIndex.entries;
-    const entries = buildIndex({
+    const own = mods.map((m): LibraryEntry => {
+      const type = `module:${m.label}`;
+      return { type, key: type, label: m.label, search: `${m.label} ${m.note ?? ""} ${this.t(`lib_kind_${m.kind}` as I18nKey)}`, kind: m.kind as LibraryEntry["kind"], rooms: [], electric: false, light: false, outdoor: false, size: furnitureSize(m.picture), pack: null, packLabel: m.note ?? null, packRelease: 0, family: null, variant: null, pic: m.picture, run: m.onTap };
+    });
+    const entries = own.concat(buildIndex({
       packs: this.packs ?? [],
       basics: basicTypes(extra),
       language: lang,
@@ -13675,7 +13684,7 @@ export class Fp3dEditor extends LitElement {
       kindName: (k) => this.t(`lib_kind_${k}` as I18nKey),
       size: furnitureSize,
       previews: this.libPreviews,
-    });
+    }));
     this.libIndex = { key, entries };
     return entries;
   }
@@ -13684,7 +13693,7 @@ export class Fp3dEditor extends LitElement {
   private libraryThumb = async (entry: LibraryEntry): Promise<string | null> => {
     const mod = await load3d();
     const [w, d, h] = entry.size;
-    return mod.furniturePreview({ type: entry.type, w, d, h, variant: null, lamp: LAMP_MODEL[entry.type] ?? null }, 96, this.packs ?? []);
+    return mod.furniturePreview({ type: entry.pic ?? entry.type, w, d, h, variant: null, lamp: LAMP_MODEL[entry.type] ?? null }, 96, this.packs ?? []);
   };
 
   private renderFurnitureLibrary() {

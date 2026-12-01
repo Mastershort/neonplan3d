@@ -10,7 +10,7 @@ A fix round with one new touch: a neon sign can show a value, a flat roof drawn 
 
 ### New
 - **A neon sign can show a value:** pick an entity under *Show the value of* and its value stands behind the sign's text – or where the text says `{}`, for example "Diesel {}" for a fuel price or the temperature outside. A sign without one stays as it was.
-- Plans can carry furniture of their own, made by modules; their openings into the floor above follow their real shape.
+- Plans can carry furniture of their own, made by modules; their openings into the floor above follow their real shape, and their size stays as the module made it (no size fields or handles for them). A module can offer entries in the furniture library, and a pack's plan symbol can draw a line strong like the arrow of the built-in stairs.
 
 ### Changed
 - **A walk through the house starts looking across its room,** not out of it through a terrace door.

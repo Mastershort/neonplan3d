@@ -221,6 +221,20 @@ export interface ModuleSheet {
   lines?: string[];
 }
 
+/**
+ * An entry a module offers in the editor's furniture library: a card in the section `kind` (a section of the
+ * library: "stairs", "lamp" …) with the picture of the furniture type `picture`; a tap runs `onTap` instead of
+ * placing a piece of furniture.
+ */
+export interface ModuleLibraryEntry {
+  label: string;
+  kind: string;
+  picture: string;
+  /** What the card says under the label (who offers it). */
+  note?: string;
+  onTap(): void;
+}
+
 export interface PlanCamera {
   entity: string;
   floorId: string;
@@ -562,6 +576,8 @@ export interface NeonModule {
   roomSheets?(host: ModuleHost, place: { floorId: string; roomId: string }): ModuleSheet[];
   /** Sheets the ⭐ menu offers. */
   menuSheets?(host: ModuleHost): ModuleSheet[];
+  /** Entries the module offers in the editor's furniture library. */
+  libraryEntries?(host: ModuleHost): ModuleLibraryEntry[];
   /** The module's knowledge about drawing pipes (the host's pipe tools show only with it). */
   pipes?: PipeRules;
   /** Pool Pro: the pools as the voice modules ask for them. */
@@ -715,6 +731,10 @@ export function moduleRoomSheets(host: ModuleHost, place: { floorId: string; roo
 
 export function moduleMenuSheets(host: ModuleHost): ModuleSheet[] {
   return collect((m) => m.menuSheets?.(host));
+}
+
+export function moduleLibraryEntries(host: ModuleHost): ModuleLibraryEntry[] {
+  return collect((m) => m.libraryEntries?.(host));
 }
 
 /** Every loaded module with settings, with its pack id (the 3D view's ⚙ menu lists them). */

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { isLamp, newFloor, setTerrain, type Building, type Furniture } from "./model.ts";
-import { isCooktopZone, isPackCooktop, isPackSensor, furnitureSize, isElectric, mountBase, packDisplay, packItem, packItemName, packName, packsVersion, packType, setPacks, setPlanItems, type FurniturePack } from "./packs.ts";
+import { isCooktopZone, isPackCooktop, isPackSensor, fixedSize, furnitureSize, isElectric, mountBase, packDisplay, packItem, packItemName, packName, packsVersion, packType, setPacks, setPlanItems, type FurniturePack } from "./packs.ts";
 
 const pack: FurniturePack = {
   id: "demo.pack",
@@ -169,6 +169,21 @@ test("a plan's own items resolve like pack items, per plan shown, and stay when 
   setPlanItems("one", null);
   setPlanItems("two", undefined);
   assert.equal(packItem("pack:plan:b1"), undefined);
+});
+
+test("an item whose size its module sets keeps it: no size fields, no handles; every other item stays resizable", () => {
+  const part = { shape: "box" as const, x: 0, z: 0, w: 1, d: 1, y: 0, h: 1, color: "wood" };
+  const made = { id: "s1", name: { en: "Stairs" }, size: [1, 4, 2.8] as [number, number, number], fixed_size: true, parts: [part] };
+  const free = { id: "b1", name: { en: "Bench" }, size: [2, 0.5, 0.5] as [number, number, number], parts: [part] };
+  setPacks([pack]);
+  setPlanItems("one", { s1: made, b1: free });
+  assert.equal(fixedSize("pack:plan:s1"), true);
+  assert.equal(fixedSize("pack:plan:b1"), false);
+  assert.equal(fixedSize("pack:demo.pack:tv"), false);
+  assert.equal(fixedSize("sofa"), false);
+  // the item gone (the module's plan not shown): nothing is held fixed
+  setPlanItems("one", null);
+  assert.equal(fixedSize("pack:plan:s1"), false);
 });
 
 test("two plans with an item of the same id: the one shown last counts, the other comes back when it leaves", () => {

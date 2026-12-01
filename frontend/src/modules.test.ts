@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { clearModules, loadedModules, MODULE_API, moduleFurnitureFields, moduleMenuSheets, moduleRoomFields, moduleRoomSheets, moduleSettings, modulesWithSettings, moduleVoice, moduleWaits, registerModule, syncModules, type ModuleHost } from "./modules.ts";
+import { clearModules, loadedModules, MODULE_API, moduleFurnitureFields, moduleLibraryEntries, moduleMenuSheets, moduleRoomFields, moduleRoomSheets, moduleSettings, modulesWithSettings, moduleVoice, moduleWaits, registerModule, syncModules, type ModuleHost } from "./modules.ts";
 
 const host = {
   api: MODULE_API,
@@ -73,4 +73,17 @@ test("modules offer sheets in a room and in the ⭐ menu, fields in a room's for
   assert.deepEqual(moduleRoomFields(host, { id: "r", name: "Bad", points: [] } as never, {} as never), [{ kind: "text", text: "Bad" }]);
   assert.deepEqual(modulesWithSettings(), ["test.sheets"]);
   clearModules();
+});
+
+test("modules offer entries in the furniture library; a failing module offers none", () => {
+  clearModules();
+  let tapped = 0;
+  registerModule({ api: MODULE_API, id: "test.lib", libraryEntries: () => [{ label: "Made to measure", kind: "stairs", picture: "stairs", onTap: () => void tapped++ }] });
+  registerModule({ api: MODULE_API, id: "test.broken", libraryEntries: () => { throw new Error("no"); } });
+  const entries = moduleLibraryEntries({} as ModuleHost);
+  assert.deepEqual(entries.map((e) => [e.label, e.kind, e.picture]), [["Made to measure", "stairs", "stairs"]]);
+  entries[0].onTap();
+  assert.equal(tapped, 1);
+  clearModules();
+  assert.deepEqual(moduleLibraryEntries({} as ModuleHost), []);
 });

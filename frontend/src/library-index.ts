@@ -70,6 +70,9 @@ export interface LibraryEntry {
   variant: string | null;
   /** An item of a pack not owned yet, from the shop's previews: its picture, price and shop page (shown with a lock). */
   locked?: LockedInfo;
+  /** An entry a module offers: a tap runs this instead of placing `type`; `pic` is the type its picture shows. */
+  run?: () => void;
+  pic?: string;
 }
 
 export interface LockedInfo {
