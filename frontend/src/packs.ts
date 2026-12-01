@@ -351,6 +351,8 @@ const PACK_NAMES_EN: Record<string, string> = {
   pro_household: "Pro: Household Pro",
   frames: "Digital Picture Frames",
   homelab: "Homelab & Workshop",
+  hobby: "Hobby & Music",
+  workshop: "Workshop & Machines",
   announce: "Module: Announcements",
   voice_answers: "Module: The house answers",
   window_watch: "Module: Window watch",

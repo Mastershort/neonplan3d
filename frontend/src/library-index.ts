@@ -227,6 +227,8 @@ const PACK_ROOMS: Record<string, Room[]> = {
   utility: ["utility"],
   cinema: ["living", "hobby"],
   fitness: ["hobby"],
+  hobby: ["hobby", "living", "office"],
+  workshop: ["garage", "utility"],
   stairs: ["hall"],
   vehicles: ["garage"],
   pets: [],
