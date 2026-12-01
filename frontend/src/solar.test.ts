@@ -327,3 +327,24 @@ test("a turned flat roof's face turns with it: fields, roof windows and fairy li
     assert.ok(d < 0.06, `bulb ${p} is ${d} m off the rim`);
   }
 });
+
+test("fairy lights stop where a roof runs under another: no chain inside the main roof behind a cross gable (#1315)", async () => {
+  const { roofLightPoints } = await import("./viewer/snow.ts");
+  const main: RoofSection = { id: "m", x0: 0, z0: 0, x1: 10, z1: 8, shape: "gable", axis: "x", eave_a: 3, eave_b: 3, pitch_a: 40, pitch_b: 40, base: 3, overhang: 0 };
+  const wing: RoofSection = { id: "w", x0: 3, z0: -3, x1: 6, z1: 4, shape: "gable", axis: "z", eave_a: 3, eave_b: 3, pitch_a: 40, pitch_b: 40, base: 3, overhang: 0 };
+  const faces = roofFaces(house({ type: "custom", pitch: 40, overhang: 0, sections: [main, wing] }));
+  const mine = faces.filter((f) => f.section === "w");
+  const others = faces.filter((f) => f.section !== "w");
+  assert.ok(mine.length && others.length);
+  const deep = (b: { positions: Float32Array }) => {
+    let n = 0;
+    for (let i = 0; i < b.positions.length; i += 3) if (b.positions[i + 2] > 1.8) n++;
+    return n;
+  };
+  // on its own the wing is lit all the way back; beside the main roof only as far as it shows above the slope
+  assert.ok(deep(roofLightPoints(mine, 0, false, true)!) > 10);
+  assert.equal(deep(roofLightPoints(mine, 0, false, true, others)!), 0);
+  // in front of the main roof nothing is lost
+  const front = (b: { positions: Float32Array }) => b.positions.filter((_, i) => i % 3 === 2 && b.positions[i] < 0).length;
+  assert.equal(front(roofLightPoints(mine, 0, false, true, others)!), front(roofLightPoints(mine, 0, false, true)!));
+});

@@ -11,18 +11,42 @@ const COLOURS = [
   [0.3, 0.55, 1],
 ];
 
+/** For each of these faces its height over a point of the ground (null beside it): what lies under another roof. */
+function heightsOf(faces: readonly RoofFace[]): ((x: number, z: number) => number | null)[] {
+  return faces
+    .filter((f) => !f.unbounded && !f.wall && f.ls > 0)
+    .map((f) => {
+      const eu2 = f.eu[0] * f.eu[0] + f.eu[2] * f.eu[2];
+      const es2 = f.es[0] * f.es[0] + f.es[2] * f.es[2];
+      return (x: number, z: number): number | null => {
+        if (eu2 < 1e-9 || es2 < 1e-9) return null;
+        const dx = x - f.o[0];
+        const dz = z - f.o[2];
+        const sl = (dx * f.es[0] + dz * f.es[2]) / es2;
+        if (sl < 0 || sl > f.ls) return null;
+        const u = (dx * f.eu[0] + dz * f.eu[2]) / eu2;
+        const [u0, u1] = f.span(sl);
+        return u < u0 || u > u1 ? null : f.o[1] + f.es[1] * sl + f.eu[1] * u;
+      };
+    });
+}
+
 /**
  * The fairy lights of these faces: a bulb every 25 cm along every eave and, with `outline`, up the gable edges (a hip
  * roof's hips) and along the ridge – the whole roof drawn in light. Just in front of the edges, under the eaves and
  * verges and on top of the ridge; where two faces share an edge it gets one chain. Warm white or the colours in turn
  * (positions and colours for points). Part of the roof, so they ride with it when the floors are pulled apart.
+ * `others` are the faces of the other roof sections: no bulb hangs where one of them is above the spot – a dormer's
+ * edges that run on inside the main roof, the eave of a wing under the roof it meets (#1315).
  */
-export function roofLightPoints(faces: readonly RoofFace[], dy: number, colourful: boolean, outline = true): { positions: Float32Array; colors: Float32Array } | null {
+export function roofLightPoints(faces: readonly RoofFace[], dy: number, colourful: boolean, outline = true, others: readonly RoofFace[] = []): { positions: Float32Array; colors: Float32Array } | null {
   const p: number[] = [];
   const c: number[] = [];
   const seen = new Set<string>();
   let k = 0;
+  const over = heightsOf(others);
   const bulb = (x: number, y: number, z: number) => {
+    if (over.some((h) => (h(x, z) ?? -Infinity) > y + 0.1)) return;
     // one bulb where two faces' edges meet (a ridge, a hip): the second chain would sit on the first
     const key = `${Math.round(x / 0.08)},${Math.round(y / 0.08)},${Math.round(z / 0.08)}`;
     if (seen.has(key)) return;
@@ -78,21 +102,7 @@ export function roofSnowGeometry(faces: readonly RoofFace[], dy: number, others:
   const p: number[] = [];
   const LIFT = 0.035;
   const STRIPS = 6;
-  const over = others.filter((f) => !f.unbounded && !f.wall && f.ls > 0).map((f) => {
-    const eu2 = f.eu[0] * f.eu[0] + f.eu[2] * f.eu[2];
-    const es2 = f.es[0] * f.es[0] + f.es[2] * f.es[2];
-    /** The face's height over a point of the ground; null beside it. */
-    return (x: number, z: number): number | null => {
-      if (eu2 < 1e-9 || es2 < 1e-9) return null;
-      const dx = x - f.o[0];
-      const dz = z - f.o[2];
-      const sl = (dx * f.es[0] + dz * f.es[2]) / es2;
-      if (sl < 0 || sl > f.ls) return null;
-      const u = (dx * f.eu[0] + dz * f.eu[2]) / eu2;
-      const [u0, u1] = f.span(sl);
-      return u < u0 || u > u1 ? null : f.o[1] + f.es[1] * sl + f.eu[1] * u;
-    };
-  });
+  const over = heightsOf(others);
   const covered = (q: number[]) => over.some((h) => (h(q[0], q[2]) ?? -Infinity) > q[1] + dy + 0.02);
   for (const f of faces) {
     if (f.unbounded || f.wall || f.ls <= 0) continue;
