@@ -1025,6 +1025,8 @@ export function packStairHole(f: Furniture, item: PackItem): Vec2[][] {
   const s = Math.sin(a);
   const mx = f.mirror ? -1 : 1;
   const tf = (lx: number, lz: number): Vec2 => [f.x + mx * lx * c - lz * s, f.z + mx * lx * s + lz * c];
+  // an item that says what it cuts: its own outlines, stretched with it and placed like its parts
+  if (item.holes?.length) return item.holes.map((h) => ccw(h.map(([x, z]) => tf((x * f.w) / item.size[0], (z * f.d) / item.size[1]))));
   const grow = 0.01;
   const out: Vec2[][] = [];
   for (const p of fitParts(item, f.w, f.d, f.h)) {

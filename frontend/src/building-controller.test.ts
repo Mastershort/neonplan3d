@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { BuildingController, choosePlan, compareVersions, draftKey } from "./building-controller.ts";
 import { emptyBuilding, newFloor, type Building } from "./model.ts";
+import { packItem } from "./packs.ts";
 import type { HomeAssistant } from "./types.ts";
 
 test("versions compare numerically, so 1.10.1 is newer than 1.9.2", () => {
@@ -157,4 +158,29 @@ test("a page coming back to an unchanged plan keeps the plan it has: nothing is 
   } finally {
     (globalThis as { document?: unknown }).document = had;
   }
+});
+
+test("the items a plan carries itself are known as soon as the plan is loaded, edited or switched", async () => {
+  (globalThis as { window?: unknown }).window ??= new EventTarget();
+  const { hass, plans } = fakeHass();
+  const part = { shape: "box" as const, x: 0, z: 0, w: 1, d: 1, y: 0, h: 1, color: "wood" };
+  const item = (id: string, w: number) => ({ id, name: { en: id }, size: [w, 1, 1] as [number, number, number], parts: [part] });
+  plans.main.building.settings.items = { haus1: item("haus1", 1) };
+  const c = new BuildingController(host() as never);
+  c.setHass(hass);
+  c.hostConnected();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(packItem("pack:plan:haus1")?.size, [1, 1, 1]);
+  // an edit (a module made another item and dropped the old one) shows before it is saved
+  const edited = structuredClone(c.building!);
+  edited.settings.items = { haus2: item("haus2", 2) };
+  c.edit(edited);
+  assert.equal(packItem("pack:plan:haus1"), undefined);
+  assert.deepEqual(packItem("pack:plan:haus2")?.size, [2, 1, 1]);
+  // another plan: its items, not the house's
+  await c.switchPlan("pgarage");
+  assert.equal(packItem("pack:plan:haus2"), undefined);
+  await c.switchPlan("main");
+  assert.deepEqual(packItem("pack:plan:haus2")?.size, [2, 1, 1]);
+  c.hostDisconnected();
 });

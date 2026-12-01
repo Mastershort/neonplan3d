@@ -99,3 +99,24 @@ test("a copy without links drops what is nothing without its entity (#1217)", ()
   assert.equal(c.show_if, null);
   assert.deepEqual(c.pictures, []);
 });
+
+test("a plan shared as a template keeps the items it carries itself, and what their module noted with them", () => {
+  const b = building();
+  const part = { shape: "box" as const, x: 0, z: 0.25, w: 1, d: 0.1, y: 0.5, h: 0.05, color: "wood" };
+  const item = { id: "s1", name: { de: "Treppe", en: "Stairs" }, size: [1, 4, 2.8] as [number, number, number], hole: true, holes: [[[-0.5, -2], [0.5, -2], [0.5, 1], [-0.5, 1]]] as [number, number][][], parts: [part, { ...part, color: "#8a6f4d" }], symbol: [{ shape: "line" as const, x1: 0, z1: 0.5, x2: 0, z2: -0.5 }], tags: ["made.by_a_module"] };
+  b.settings.items = { s1: item };
+  const mods = { "some.module": { spec: { height: 2.8, flights: [{ steps: 15 }], rails: { left: null, right: "wood" } }, light: "light.treppe" } };
+  b.floors[0].furniture.push({ id: "t", type: "pack:plan:s1", x: 1, z: 1, rotation: 90, w: 1, d: 4, h: 2.8, variant: null, mirror: true, entity: null, power: null, mods });
+  const before = structuredClone(b.settings.items);
+  for (const shareable of [true, false]) {
+    const out = parseExport(JSON.stringify(exportFile(b, shareable)));
+    assert.deepEqual(out.settings.items, before);
+    const stair = out.floors[0].furniture.find((m) => m.id === "t")!;
+    assert.equal(stair.type, "pack:plan:s1");
+    assert.equal(stair.mirror, true);
+    assert.deepEqual(stair.mods?.["some.module"].spec, mods["some.module"].spec);
+    // the link to this home goes, as everywhere
+    assert.equal(stair.mods?.["some.module"].light, shareable ? null : "light.treppe");
+  }
+  assert.deepEqual(b.settings.items, before);
+});

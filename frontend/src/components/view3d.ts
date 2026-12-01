@@ -118,7 +118,7 @@ import { roomsOnly, shownRoomIds } from "../rooms-filter.ts";
 import { formatNumber, translate, type I18nKey } from "../i18n.ts";
 import { furnitureShown, showIfSignature } from "../show-if.ts";
 import { fireworkNow, lawnSnow, loadSnowHistory, roofLightsOn, snowLevel, winterOf } from "../winter.ts";
-import { getPacks, isPackCooktop, isPackHeater, isPackType, isRobotVacuum, mountBase, packItem, packRobotCentre, packMotion, packName, packSpinAxis, packsVersion } from "../packs.ts";
+import { getPacks, isPackCooktop, isPackHeater, isPackType, isRobotVacuum, mountBase, packItem, packRobotCentre, packMotion, packName, packSpinAxis, packsVersion, setPlanItems } from "../packs.ts";
 import { parkedVehicle, PRESENT_STATES, parkedVehicles, vehicleFurniture } from "../parking.ts";
 import { TRAIL_ICON, TRAIL_WINDOW_MS, trailEvents, trailPoints, trailSources, trailTime, type HistoryRow } from "../trail.ts";
 import { limitEffects, weatherEntity, weatherState } from "../weather.ts";
@@ -226,6 +226,8 @@ function planKey(b: Building): string {
 
 /** Announcements this page already said (a card and the panel both listen). */
 const heardAnnouncements = new Set<string>();
+/** Views made so far: each tells the items of the plan it shows apart (see setPlanItems). */
+let views = 0;
 /** Calls to load again already followed (a card and the panel on one page reload once). */
 const reloadsAsked = new Set<string>();
 
@@ -726,6 +728,7 @@ export class Fp3dView3d extends LitElement {
   /** States of the placed entities as last sent to the viewer. */
   private shownStates = new Map<string, HassEntity | undefined>();
   private shownPacks = -1;
+  private readonly planSource = `view${++views}`;
   /** Entities of each door and window, and the registry they were matched with. */
   private openingLinks: Map<string, OpeningEntities> | null = null;
   private linkedRegistry: HomeAssistant["entities"] | undefined;
@@ -1144,6 +1147,8 @@ export class Fp3dView3d extends LitElement {
     if (changed.has("building")) {
       setTerrain(this.building ?? null);
       setCameraSensors(this.building);
+      // … and of the items the plan carries itself (the property's, a card's own plan)
+      setPlanItems(this.planSource, this.building?.settings.items);
     }
     // waste bins start from the colours usual in the Home Assistant's country
     if (changed.has("hass") && this.hass) setHouseholdCountry(hassCountry(this.hass));

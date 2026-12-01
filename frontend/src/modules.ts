@@ -196,9 +196,12 @@ export interface ModuleHost {
   cameras?(): PlanCamera[];
   /**
    * Asks the user to tap a spot in the 3D view (`hint` shows meanwhile): the point on the opened floor, or null when
-   * cancelled (a tap on the hint, or a minute without a tap).
+   * cancelled (a tap on the hint, or a minute without a tap). The editor answers at once with the place where it puts
+   * new furniture itself: the middle of the selected room, else of the plan in view, on the floor shown.
    */
   pickSpot?(hint: string): Promise<{ floorId: string; x: number; z: number } | null>;
+  /** Shows a piece of furniture to the user (one the module just added): the editor opens its floor and selects it. */
+  select?(furnitureId: string): void;
 }
 
 /**

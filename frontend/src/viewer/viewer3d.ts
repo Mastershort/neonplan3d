@@ -31,7 +31,7 @@ export { FloorMap, WalkCamera, type WalkState } from "./walk.ts";
 export const funLib = { Group, Mesh, MeshBasicMaterial, CanvasTexture, Color, PlaneGeometry, BufferGeometry: Geometry, Float32BufferAttribute, DoubleSide };
 
 export type { PipeTube };
-import { groundUnder, isCooktopZone, mountBase, packItem, packMotion, packSpinAxis, setPacks, type FurniturePack } from "../packs.ts";
+import { groundUnder, isCooktopZone, mountBase, packItem, packMotion, packSpinAxis, setPacks, setPlanItems, type FurniturePack } from "../packs.ts";
 import { withVehicles } from "../parking.ts";
 import { buildRoof, type RoofGeometry, type RoofWindowState } from "./roof.ts";
 import { SunFx } from "./sun-fx.ts";
@@ -546,6 +546,8 @@ export function isLowEnd(): boolean {
 
 /** This browser turned the view too slowly once on "Auto" (#952); also kept here when storage is blocked. */
 let slowHere = false;
+/** Viewers made so far: each tells the items of its own plan apart (see setPlanItems). */
+let viewers = 0;
 function measuredSlow(): boolean {
   if (slowHere) return true;
   try {
@@ -968,10 +970,14 @@ export class FloorplanViewer {
     }
   }
 
+  private readonly planSource = `v${++viewers}`;
+
   setBuilding(building: Building): void {
     const first = this.building === null;
     this.lastWake = performance.now();
     this.building = building;
+    // this bundle's own copy of the items the plan carries itself
+    setPlanItems(this.planSource, building.settings.items);
     this.controls.rightClickBack = !!building.settings.right_click_back;
     this.placeRealSky();
     // this bundle's own copy of the ground (outdoor areas, earth around cellars)
@@ -2639,6 +2645,7 @@ export class FloorplanViewer {
   }
 
   dispose(): void {
+    setPlanItems(this.planSource, null);
     this.sky.dispose();
     this.projections.dispose();
     this.disposed = true;

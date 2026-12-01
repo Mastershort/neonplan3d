@@ -2,7 +2,7 @@
 // Units are metres; x grows to the right, z grows downwards (as in the 2D editor).
 
 import type { CardConfig } from "./card-config.ts";
-import { packItem } from "./packs.ts";
+import { packItem, type PackItem } from "./packs.ts";
 import type { LampModel } from "./viewer/viewer3d.ts";
 import type { CustomStyle, StylePlan } from "./looks.ts";
 
@@ -855,6 +855,11 @@ export interface BuildingSettings extends StylePlan {
   start_view?: StartView | null;
   /** What a module keeps for the whole house (its settings), by the module's id. */
   mods?: ModuleData | null;
+  /**
+   * Items the plan carries itself (made by a module), by id, in the pack item format: a piece of furniture of the
+   * type "pack:plan:<id>" is drawn from it on every device, with or without the module.
+   */
+  items?: Record<string, PackItem> | null;
 }
 
 /** A camera position around the house: azimuth and polar angle (radians) and the distance (m). */

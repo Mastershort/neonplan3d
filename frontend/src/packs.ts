@@ -116,6 +116,11 @@ export interface PackItem {
   vehicle?: boolean;
   /** Stairs: cuts a stairwell opening into the floor above when it reaches it. */
   hole?: boolean;
+  /**
+   * The openings it cuts instead of its parts' footprints: convex polygons (x, z in metres from the item's centre at
+   * its own `size`, front at +z).
+   */
+  holes?: [number, number][][];
   /** A lamp: how its light spreads. */
   light?: LampModel;
   /** Parts (fractions of the size); a part's `fix` ("w", "d", "h" or several) keeps that measure when the item is resized. */
@@ -156,6 +161,22 @@ export interface FurniturePack {
 let registry: FurniturePack[] = [];
 let items = new Map<string, PackItem>();
 let version = 0;
+/** Items the plans shown carry themselves (made by a module), by who shows the plan; `own` is all of them by type. */
+const planItems = new Map<string, Record<string, PackItem>>();
+let own = new Map<string, PackItem>();
+
+/**
+ * The items a plan carries itself (`settings.items`, made by a module): drawn like pack items under the type
+ * "pack:plan:<id>", so they show on every device, with or without the module. `source` names who shows the plan
+ * (several can be shown at once; of two with the same id the one set last counts). The same object again does
+ * nothing. The packs' version stays: whoever draws a plan draws it again when the plan changes, items included.
+ */
+export function setPlanItems(source: string, set: Record<string, PackItem> | null | undefined): void {
+  if (planItems.get(source) === (set || undefined)) return;
+  planItems.delete(source);
+  if (set) planItems.set(source, set);
+  own = new Map([...planItems.values()].flatMap((s) => Object.entries(s).map(([id, it]) => [packType("plan", id), it] as const)));
+}
 
 export function setPacks(packs: FurniturePack[]): void {
   registry = packs;
@@ -266,7 +287,7 @@ export function packDisplay(type: string): boolean {
 
 export function packItem(type: string): PackItem | undefined {
   if (!isPackType(type)) return undefined;
-  const hit = items.get(type);
+  const hit = items.get(type) ?? own.get(type);
   if (hit) return hit;
   const [, pack, ...rest] = type.split(":");
   const alias = PACK_ALIASES[pack];

@@ -178,7 +178,7 @@ import { packsVersion as libPacksVersion } from "../packs.ts";
 import type { WallMode } from "../viewer/viewer3d.ts";
 import { furnitureName } from "../furniture-names.ts";
 import { furnitureShown } from "../show-if.ts";
-import { furnitureSize, isElectric, isPackHeater, isPackSensor, isPackType, isRobotVacuum, mountBase, packDisplay, packItem, packItemName, packMotion, packName, packSpinAxis, packType, setPacks, type FurniturePack } from "../packs.ts";
+import { furnitureSize, isElectric, isPackHeater, isPackSensor, isPackType, isRobotVacuum, mountBase, packDisplay, packItem, packItemName, packMotion, packName, packSpinAxis, packType, setPacks, setPlanItems, type FurniturePack } from "../packs.ts";
 
 /** Items that can be fixed against moving. */
 type FixKind = "room" | "opening" | "furniture" | "device" | "wall" | "outdoor";
@@ -989,6 +989,8 @@ export class Fp3dEditor extends LitElement {
       if (!this._doc.floors.some((f) => f.id === this._floorId)) this._floorId = this._doc.floors[0]?.id ?? null;
       if (!this.floor?.rooms.some((r) => r.id === this._roomId)) this._roomId = null;
     }
+    // the items the plan carries itself, as edited here (an edit, undo and redo show at once)
+    setPlanItems("editor", this._doc?.settings.items);
   }
 
   protected firstUpdated(): void {
@@ -10521,6 +10523,21 @@ export class Fp3dEditor extends LitElement {
         this.requestUpdate();
       },
       plan: pipePlanner,
+      pickSpot: async () => {
+        const floor = this.floor;
+        if (!floor) return null;
+        const [x, z] = this.room ? centroid(this.room.points) : this.toWorld(this._size.w / 2, this._size.h / 2);
+        return { floorId: floor.id, x: round(x), z: round(z) };
+      },
+      select: (id) => {
+        const floor = this._doc.floors.find((f) => f.furniture.some((m) => m.id === id));
+        const m = floor?.furniture.find((x) => x.id === id);
+        if (!floor || !m) return;
+        this._settingsDialog = null;
+        this._floorId = floor.id;
+        this.selectItem("furniture", id);
+        this.showPoint(m.x, m.z);
+      },
     };
   }
 

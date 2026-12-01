@@ -12,6 +12,8 @@ from typing import Any
 
 import voluptuous as vol
 
+from .packs import MAX_PLAN_ITEMS, PLAN_ITEM_SCHEMA
+
 MAX_FLOORS = 20
 MAX_ROOMS = 200
 MAX_POINTS = 200
@@ -899,6 +901,20 @@ SURROUNDINGS_SCHEMA = vol.Schema(
     }
 )
 
+
+def _plan_items(items: dict[str, Any]) -> dict[str, Any]:
+    """Check the items a plan carries itself; each is kept under its own id, without the format's empty defaults."""
+    out = {}
+    for key, raw in items.items():
+        item = PLAN_ITEM_SCHEMA(raw)
+        if item["id"] != key:
+            raise vol.Invalid("a plan item is kept under its own id")
+        # hundreds of parts: what a part does not do (no outline, no glow, no screen) need not be stored with each
+        item["parts"] = [{k: v for k, v in part.items() if v is not False} for part in item["parts"]]
+        out[key] = item
+    return out
+
+
 SETTINGS_SCHEMA = vol.Schema(
     {
         vol.Required("wall_exterior"): vol.All(vol.Coerce(float), vol.Range(min=0.02, max=1)),
@@ -1115,6 +1131,9 @@ SETTINGS_SCHEMA = vol.Schema(
         ),
         # what a module keeps for this room or the whole house (its settings), by the module's id
         vol.Optional("mods"): _MODULE_DATA,
+        # items the plan carries itself (made by a module), by id: furniture of the type "pack:plan:<id>" is drawn
+        # from them on every device, with or without the module
+        vol.Optional("items"): vol.Any(None, vol.All(dict, vol.Length(max=MAX_PLAN_ITEMS), _plan_items)),
     },
     extra=vol.ALLOW_EXTRA,
 )
