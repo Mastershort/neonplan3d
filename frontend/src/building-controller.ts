@@ -344,7 +344,9 @@ export class BuildingController implements ReactiveController {
       const res = await fetchBuilding(this.hass, plan);
       // switched while loading: the newer load wins
       if (plan !== this.planId) return;
-      this.building = normalizeBuilding(res.building);
+      // the plan as it already stands here: the object stays, so nothing is built again – a wall tablet woken by its
+      // motion sensor asked every time and showed the house being put up anew for seconds (#1386)
+      if (!this.building || res.revision !== this.revision) this.building = normalizeBuilding(res.building);
       this.backendVersion = res.version ?? null;
       if (this.draft === null && !this.pending) this.draft = readDraft(plan);
       this.revision = res.revision;

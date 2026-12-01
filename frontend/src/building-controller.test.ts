@@ -127,3 +127,34 @@ test("an edit made on an older plan does not overwrite one saved elsewhere meanw
   assert.equal(plans.main.revision, 3);
   c.hostDisconnected();
 });
+
+test("a page coming back to an unchanged plan keeps the plan it has: nothing is built again (#1386)", async () => {
+  (globalThis as { window?: unknown }).window ??= new EventTarget();
+  const doc = new EventTarget() as EventTarget & { visibilityState: string };
+  doc.visibilityState = "visible";
+  const had = (globalThis as { document?: unknown }).document;
+  (globalThis as { document?: unknown }).document = doc;
+  try {
+    const { hass, plans, calls } = fakeHass();
+    const c = new BuildingController(host() as never);
+    c.setHass(hass);
+    c.hostConnected();
+    await new Promise((r) => setTimeout(r, 10));
+    const first = c.building;
+    assert.ok(first);
+    const asked = () => calls.filter((m) => m.type === "neonplan3d/building/get").length;
+    const before = asked();
+    doc.dispatchEvent(new Event("visibilitychange"));
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(asked(), before + 1, "it asks again");
+    assert.equal(c.building, first, "the same plan object");
+    // saved elsewhere meanwhile: the new plan is taken
+    plans.main = { building: { ...plans.main.building, floors: [newFloor("f1", "Neu", 0)] }, revision: plans.main.revision + 1 };
+    doc.dispatchEvent(new Event("visibilitychange"));
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(c.building?.floors[0].name, "Neu");
+    c.hostDisconnected();
+  } finally {
+    (globalThis as { document?: unknown }).document = had;
+  }
+});
