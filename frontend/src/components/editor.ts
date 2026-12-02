@@ -10588,7 +10588,7 @@ export class Fp3dEditor extends LitElement {
     return pages;
   }
 
-  /** The house the 3D view of a module's page shows: the page's item alone on a floor without walls, in this plan's look. */
+  /** The house the 3D view of a module's page shows: the page's item alone on a floor without walls, in this plan's look (no surroundings). */
   private _pageStage: { item: PackItem; b: Building } | null = null;
   private pageStage(item: PackItem): Building {
     if (this._pageStage?.item === item) return this._pageStage.b;
@@ -10599,7 +10599,7 @@ export class Fp3dEditor extends LitElement {
     const floor = newFloor("page", "", 0);
     floor.rooms = [{ id: "page", name: "", area_id: null, points: [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]], wall_heights: [0, 0, 0, 0] } as Room];
     floor.furniture = [{ id: "page", type: `pack:plan:${item.id}`, x: 0, z: 0, rotation: 0, w, d, h: item.size[2], variant: null }];
-    const b: Building = { ...this._doc, floors: [floor], settings: { ...this._doc.settings, items: { [item.id]: item }, roof: { ...this._doc.settings.roof, type: "none", sections: [] } } };
+    const b: Building = { ...this._doc, floors: [floor], settings: { ...this._doc.settings, items: { [item.id]: item }, roof: { ...this._doc.settings.roof, type: "none", sections: [] }, surroundings: null, terrain: null, start_view: null, pets: null, winter: null } };
     this._pageStage = { item, b };
     return b;
   }
