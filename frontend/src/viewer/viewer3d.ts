@@ -31,7 +31,7 @@ export { FloorMap, WalkCamera, type WalkState } from "./walk.ts";
 export const funLib = { Group, Mesh, MeshBasicMaterial, CanvasTexture, Color, PlaneGeometry, BufferGeometry: Geometry, Float32BufferAttribute, DoubleSide };
 
 export type { PipeTube };
-import { groundUnder, isCooktopZone, mountBase, packItem, packMotion, packSpinAxis, setPacks, type FurniturePack } from "../packs.ts";
+import { groundUnder, isCooktopZone, mountBase, packItem, packMotion, packSpinAxis, setPacks, setPlanItems, type FurniturePack } from "../packs.ts";
 import { withVehicles } from "../parking.ts";
 import { buildRoof, type RoofGeometry, type RoofWindowState } from "./roof.ts";
 import { SunFx } from "./sun-fx.ts";
@@ -550,6 +550,8 @@ export function isLowEnd(): boolean {
 
 /** This browser turned the view too slowly once on "Auto" (#952); also kept here when storage is blocked. */
 let slowHere = false;
+/** Viewers made so far: each tells the items of its own plan apart (see setPlanItems). */
+let viewers = 0;
 function measuredSlow(): boolean {
   if (slowHere) return true;
   try {
@@ -972,10 +974,14 @@ export class FloorplanViewer {
     }
   }
 
+  private readonly planSource = `v${++viewers}`;
+
   setBuilding(building: Building): void {
     const first = this.building === null;
     this.lastWake = performance.now();
     this.building = building;
+    // this bundle's own copy of the items the plan carries itself
+    setPlanItems(this.planSource, building.settings.items);
     this.controls.rightClickBack = !!building.settings.right_click_back;
     this.placeRealSky();
     // this bundle's own copy of the ground (outdoor areas, earth around cellars)
@@ -2643,6 +2649,7 @@ export class FloorplanViewer {
   }
 
   dispose(): void {
+    setPlanItems(this.planSource, null);
     this.sky.dispose();
     this.projections.dispose();
     this.disposed = true;
@@ -3558,7 +3565,8 @@ export class FloorplanViewer {
       // winter: the fairy lights along the eaves of this part, riding with it
       if (this.roofLights !== "off") {
         const mine = [...faces.values()].filter((face) => (face.section ? geo.sections?.includes(face.section) : geo === geos[0]));
-        const bulbs = roofLightPoints(mine, geo.floor.elevation + geo.base, this.roofLights === "color", this.roofOutline);
+        const all = [...faces.values()];
+        const bulbs = roofLightPoints(mine, geo.floor.elevation + geo.base, this.roofLights === "color", this.roofOutline, all.filter((face) => !mine.includes(face)));
         if (bulbs) {
           const g = new BufferGeometry();
           g.setAttribute("position", new Float32BufferAttribute(bulbs.positions, 3));
@@ -7059,6 +7067,8 @@ function makeGroundTexture(): CanvasTexture {
 }
 
 export { furnitureFront, furniturePreview, type FrontPicture, type PreviewItem } from "./preview.ts";
+// the pictures above know a plan's own items only when told (the editor's wall view)
+export { setPlanItems };
 
 export function createViewer(host: HTMLElement, options?: ViewerOptions): FloorplanViewer {
   return new FloorplanViewer(host, options);

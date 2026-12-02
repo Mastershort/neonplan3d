@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { isLamp, newFloor, setTerrain, type Building, type Furniture } from "./model.ts";
-import { isCooktopZone, isPackCooktop, isPackSensor, furnitureSize, isElectric, mountBase, packDisplay, packItem, packItemName, packName, packType, setPacks, type FurniturePack } from "./packs.ts";
+import { isCooktopZone, isPackCooktop, isPackSensor, fixedSize, furnitureSize, isElectric, mountBase, packDisplay, packItem, packItemName, packName, packsVersion, packType, setPacks, setPlanItems, type FurniturePack } from "./packs.ts";
 
 const pack: FurniturePack = {
   id: "demo.pack",
@@ -141,4 +141,72 @@ test("an LED strip without a height of its own hangs under its room's ceiling (#
   assert.ok(Math.abs(mountBase(floor, { ...strip, x: 2 }) - 2.84) < 1e-9, "under the room's own ceiling");
   assert.ok(Math.abs(mountBase(floor, { ...strip, x: 6 }) - 3.93) < 1e-9, "under the storey's height as before");
   assert.equal(mountBase(floor, { ...strip, x: 2, mount_y: 1.5 }), 1.5, "a height set by hand counts");
+});
+
+test("a plan's own items resolve like pack items, per plan shown, and stay when the packs change", () => {
+  const part = { shape: "box" as const, x: 0, z: 0, w: 1, d: 1, y: 0, h: 1, color: "wood" };
+  const stair = { id: "s1", name: { de: "Treppe", en: "Stairs" }, size: [1, 4, 2.8] as [number, number, number], hole: true, holes: [[[-0.5, -2], [0.5, -2], [0.5, 1]]] as [number, number][][], parts: [part] };
+  const bench = { id: "b1", name: { en: "Bench" }, size: [2, 0.5, 0.5] as [number, number, number], parts: [part] };
+  setPacks([pack]);
+  setPlanItems("one", { s1: stair });
+  setPlanItems("two", { b1: bench });
+  assert.equal(packItem("pack:plan:s1"), stair);
+  assert.equal(packItem("pack:plan:b1"), bench);
+  assert.deepEqual(furnitureSize("pack:plan:s1"), [1, 4, 2.8]);
+  assert.equal(packItemName(packItem("pack:plan:s1")!, "de"), "Treppe");
+  // new packs: the plans' items stay; a pack's own items too
+  setPacks([]);
+  assert.equal(packItem("pack:plan:s1"), stair);
+  setPacks([pack]);
+  assert.ok(packItem("pack:demo.pack:tv") && packItem("pack:plan:b1"));
+  // one plan gets another set, drops its items or is gone: the other plan's stay
+  const wide = { ...stair, size: [1.2, 4, 2.8] as [number, number, number] };
+  setPlanItems("one", { s1: wide });
+  assert.equal(packItem("pack:plan:s1"), wide);
+  setPlanItems("one", {});
+  assert.equal(packItem("pack:plan:s1"), undefined);
+  assert.equal(packItem("pack:plan:b1"), bench);
+  setPlanItems("one", null);
+  setPlanItems("two", undefined);
+  assert.equal(packItem("pack:plan:b1"), undefined);
+});
+
+test("an item whose size its module sets keeps it: no size fields, no handles; every other item stays resizable", () => {
+  const part = { shape: "box" as const, x: 0, z: 0, w: 1, d: 1, y: 0, h: 1, color: "wood" };
+  const made = { id: "s1", name: { en: "Stairs" }, size: [1, 4, 2.8] as [number, number, number], fixed_size: true, parts: [part] };
+  const free = { id: "b1", name: { en: "Bench" }, size: [2, 0.5, 0.5] as [number, number, number], parts: [part] };
+  setPacks([pack]);
+  setPlanItems("one", { s1: made, b1: free });
+  assert.equal(fixedSize("pack:plan:s1"), true);
+  assert.equal(fixedSize("pack:plan:b1"), false);
+  assert.equal(fixedSize("pack:demo.pack:tv"), false);
+  assert.equal(fixedSize("sofa"), false);
+  // the item gone (the module's plan not shown): nothing is held fixed
+  setPlanItems("one", null);
+  assert.equal(fixedSize("pack:plan:s1"), false);
+});
+
+test("two plans with an item of the same id: the one shown last counts, the other comes back when it leaves", () => {
+  const part = { shape: "box" as const, x: 0, z: 0, w: 1, d: 1, y: 0, h: 1, color: "wood" };
+  const a = { id: "s1", name: { en: "A" }, size: [1, 1, 1] as [number, number, number], parts: [part] };
+  const b = { id: "s1", name: { en: "B" }, size: [2, 2, 2] as [number, number, number], parts: [part] };
+  setPlanItems("one", { s1: a });
+  setPlanItems("two", { s1: b });
+  assert.equal(packItem("pack:plan:s1"), b);
+  // set again with another object, "one" is the last one shown
+  setPlanItems("one", { s1: a });
+  assert.equal(packItem("pack:plan:s1"), a);
+  setPlanItems("one", null);
+  assert.equal(packItem("pack:plan:s1"), b);
+  setPlanItems("two", null);
+  assert.equal(packItem("pack:plan:s1"), undefined);
+});
+
+test("showing a plan's items leaves the packs' version alone (nothing is drawn again for it)", () => {
+  const before = packsVersion();
+  const set = { x1: { id: "x1", name: { en: "X" }, size: [1, 1, 1] as [number, number, number], parts: [] } };
+  setPlanItems("one", set);
+  setPlanItems("one", set);
+  setPlanItems("one", null);
+  assert.equal(packsVersion(), before);
 });

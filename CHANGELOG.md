@@ -4,6 +4,25 @@ All notable changes to NeonPlan 3D. The full notes in German and English are on 
 [releases page](https://github.com/Mastershort/neonplan3d/releases). Ideas and votes:
 [Discussions → Ideas](https://github.com/Mastershort/neonplan3d/discussions/categories/ideas).
 
+## 4.0.6
+
+A fix round with one new touch: a neon sign can show a value, a flat roof drawn on the floor's outline closes cleanly, fairy lights stay out from under other roofs, and a wall tablet waking up no longer builds the house again.
+
+### New
+- **A neon sign can show a value:** pick an entity under *Show the value of* and its value stands behind the sign's text – or where the text says `{}`, for example "Diesel {}" for a fuel price or the temperature outside. A sign without one stays as it was.
+- Plans can carry furniture of their own, made by modules; their openings into the floor above follow their real shape, and their size stays as the module made it (no size fields or handles for them). A module can offer entries in the furniture library, and a pack's plan symbol can draw a line strong like the arrow of the built-in stairs.
+
+### Changed
+- **A walk through the house starts looking across its room,** not out of it through a terrace door.
+
+### Fixed
+- **A wall stood up through a free-shaped flat roof:** a flat roof that took the floor's outline ends exactly on the outer wall faces, and a wall on that edge counted as beside the roof, so it rose through it with a slanting top. The roof now covers its own edge (#1389, reported by rolandarends; the same cause as the slanting wall under a higher parapet roof in #1355, reported by murilokasper).
+- **A balcony had a railing on all four sides** when the house behind it was two rooms, or a room and a covered patio: the railing was left out only where the middle of the back edge met a room. Now the whole edge counts – along rooms, inside them, or along a terrace or pergola – and a balcony standing on a terrace keeps its railing (#1393, reported by heger01).
+- **A camera model from the library could not be linked to a camera,** so the live director offered no camera at the door: its *Device* field listed no cameras. A camera or doorbell model now takes a Home Assistant camera there and becomes that camera's look – placed, with field of view and live director, as if the camera had been placed first. The live director also says that only placed cameras are listed (#1395, reported by Mcoolen101 and skywalker0403; #1325, reported by Majomat0807).
+- **Fairy lights on the roof hung where one roof runs under another** – along a dormer's edges inside the main roof, on the eave of a wing under the roof it meets. No bulb hangs any more where another roof is above the spot (#1315, reported by Atomiiik).
+- **"Take the floor's outline" did nothing for a flat roof** when a room has sides left open, such as a carport beside a garage: the walls did not close, so there was no outline. Open sides now count like walls for it (#1390, reported by BudBundi).
+- **A wall tablet showed "Loading" after its screen timeout** and put the house up anew for seconds each time the page came back. A plan that has not changed meanwhile is now kept as it is; one saved elsewhere is still taken (#1386, reported by skywalker0403).
+
 ## 4.0.5
 
 A fix round: locating hears a Bluetooth stick plugged into the Home Assistant machine, dormers meet the roof in clean valleys, snow lies the same on every device, the editor stays quick with large lawns, and the library offers the bundle only for packs that are in it.

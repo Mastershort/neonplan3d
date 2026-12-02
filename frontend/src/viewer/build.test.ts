@@ -6,7 +6,7 @@ import { newFloor, pointInPolygon, stairsULayout } from "../model.ts";
 import { generateWalls } from "../geometry/walls.ts";
 import { buildFloorGeometry, clipAlong, facingGroups, packStairHole, stairHoles, stairHoleParts, wallHeight } from "./build.ts";
 import { setNaturalPalette } from "./palette.ts";
-import type { PackItem } from "../packs.ts";
+import { setPlanItems, type PackItem } from "../packs.ts";
 
 const EXT = 0.24;
 const INT = 0.12;
@@ -466,4 +466,66 @@ test("beside a window only the reveal is drawn: no wall face under the sill or o
   }
   // the reveal itself stays closed: 1.3 m high across the wall's thickness
   near(reveal, 1.3 * EXT, 1e-5);
+});
+
+test("an item that says what it cuts opens the floor above there: turned, mirrored and stretched with it", () => {
+  // an L of two outlines in the item's own metres (2 × 3 m): the right half over its whole depth, the back strip
+  const holes = [
+    [[0, -1.5], [1, -1.5], [1, 1.5], [0, 1.5]],
+    // (the other way round: the winding is put right)
+    [[-1, -1.5], [-1, -0.5], [0, -0.5], [0, -1.5]],
+  ] as [number, number][][];
+  const part = { shape: "box" as const, x: 0, z: 0, w: 1, d: 1, y: 0, h: 1, color: "wood" };
+  const item = { id: "s", name: { en: "S" }, size: [2, 3, 2.8], hole: true, holes, parts: [part] } as unknown as PackItem;
+  const stair = { id: "s", type: "pack:plan:s", x: 10, z: 20, w: 2, d: 3, h: 2.8, rotation: 0 } as unknown as Furniture;
+  const inside = (p: Vec2, rings: Vec2[][]) => rings.some((ring) => pointInPolygon(p, ring));
+  const signed = (r: Vec2[]) => r.reduce((a, p, i) => a + p[0] * r[(i + 1) % r.length][1] - r[(i + 1) % r.length][0] * p[1], 0) / 2;
+  const check = (f: Furniture, open: Vec2[], closed: Vec2[], total: number) => {
+    const rings = packStairHole(f, item);
+    assert.equal(rings.length, 2);
+    for (const p of open) assert.ok(inside(p, rings), `${p} is open (rotation ${f.rotation}, mirror ${!!f.mirror})`);
+    for (const p of closed) assert.ok(!inside(p, rings), `${p} keeps its floor (rotation ${f.rotation}, mirror ${!!f.mirror})`);
+    // every outline the same way round, and nothing lost or added
+    for (const r of rings) assert.ok(signed(r) > 0);
+    near(rings.reduce((a, r) => a + signed(r), 0), total, 1e-9);
+  };
+  // as it stands: not the whole box (the front left stays), unlike the parts' footprint
+  check(stair, [[10.5, 21], [10.5, 18.8], [9.5, 19]], [[9.5, 20.5], [9.5, 21.4], [11.1, 20]], 4);
+  // a quarter turn: the item's right (+x) points down the plan (+z), its back (-z) to the right (+x)
+  check({ ...stair, rotation: 90 }, [[9, 20.5], [11.2, 20.5], [11, 19.5]], [[9.5, 19.5], [8.6, 19.5], [10, 21.1]], 4);
+  // a half turn
+  check({ ...stair, rotation: 180 }, [[9.5, 19], [9.5, 21.2], [10.5, 21]], [[10.5, 19.5], [10.5, 18.6], [8.9, 20]], 4);
+  // mirrored: left and right swap, front and back stay
+  check({ ...stair, mirror: true }, [[9.5, 21], [9.5, 18.8], [10.5, 19]], [[10.5, 20.5], [10.5, 21.4], [8.9, 20]], 4);
+  // mirrored and turned a quarter: mirrored first, then turned (as the parts are drawn)
+  check({ ...stair, mirror: true, rotation: 90 }, [[9, 19.5], [11.2, 19.5], [11, 20.5]], [[9.5, 20.5], [8.6, 20.5], [10, 18.9]], 4);
+  // made 3 m wide and 4.5 m deep: the outlines stretch with the parts
+  check({ ...stair, w: 3, d: 4.5 }, [[11.4, 22.1], [10.1, 17.8], [8.6, 18]], [[9.9, 19.3], [8.6, 19.3], [11.6, 20]], 4 * 1.5 * 1.5);
+});
+
+test("touching outlines of such an item become one opening in the floor above, cut out of its floor", () => {
+  const holes = [
+    [[0, -1.5], [1, -1.5], [1, 1.5], [0, 1.5]],
+    [[-1, -1.5], [0, -1.5], [0, -0.5], [-1, -0.5]],
+  ] as [number, number][][];
+  const part = { shape: "box" as const, x: 0, z: 0, w: 1, d: 1, y: 0, h: 1, color: "wood" };
+  const item = { id: "cut", name: { en: "S" }, size: [2, 3, 2.75], hole: true, holes, parts: [part] } as unknown as PackItem;
+  setPlanItems("test", { cut: item });
+  try {
+    const stair = { id: "s", type: "pack:plan:cut", x: 3, z: 3, w: 2, d: 3, h: 2.75, rotation: 90, variant: null } as unknown as Furniture;
+    const lower = { ...floorWith([rect("a", 0, 0, 6, 6)], [], [stair]), id: "eg" };
+    const upper = { ...floorWith([rect("b", 0, 0, 6, 6)]), id: "og", elevation: 2.75 };
+    const merged = stairHoles([lower, upper], upper);
+    assert.equal(merged.length, 1, "one outline");
+    // an L (six corners; a corner of one outline on the other's edge may stay as a point on the straight line)
+    assert.ok(merged[0].length >= 6 && merged[0].length <= 7);
+    const whole = area(buildFloorGeometry(upper, EXT, INT).floor);
+    const cut = area(buildFloorGeometry(upper, EXT, INT, stairHoleParts([lower, upper], upper)).floor);
+    // 3 m² + 1 m², minus the 3 mm inset along its 10 m of edge
+    near(whole - cut, 3.97, 1e-3);
+    // a stair that does not reach the floor above cuts nothing
+    assert.deepEqual(stairHoles([{ ...lower, furniture: [{ ...stair, h: 1.2 }] }, upper], upper), []);
+  } finally {
+    setPlanItems("test", null);
+  }
 });

@@ -3,7 +3,9 @@
 import pytest
 import voluptuous as vol
 
+from custom_components.neonplan3d.packs import ITEM_SCHEMA
 from custom_components.neonplan3d.schema import (
+    BUILDING_SCHEMA,
     ENERGY_SCHEMA,
     FREE_WALL_SCHEMA,
     FURNITURE_SCHEMA,
@@ -461,3 +463,91 @@ def test_image_ids_include_what_a_module_keeps_with_an_item() -> None:
     settings = {"mods": {"some.module": {"logo": "pic_house001"}}}
     building = {"floors": [{"furniture": [item], "outdoor": [area]}], "settings": settings}
     assert image_ids(building) == {"pic_ab12cd34", "pic_zz99zz99", "pic_area0001", "pic_house001"}
+
+
+def _plan_item(item_id: str = "s1", parts: int = 3) -> dict:
+    part = {"shape": "box", "x": 0, "z": 0.25, "w": 1, "d": 0.1, "y": 0.5, "h": 0.05, "color": "wood"}
+    return {
+        "id": item_id,
+        "name": {"de": "Treppe", "en": "Stairs"},
+        "size": [1, 4, 2.8],
+        "hole": True,
+        "parts": [dict(part) for _ in range(parts)],
+        "symbol": [{"shape": "line", "x1": 0, "z1": 0.5, "x2": 0, "z2": -0.5}],
+        "holes": [[[-0.5, -2], [0.5, -2], [0.5, 1], [-0.5, 1]]],
+    }
+
+
+def test_plan_items_are_saved_with_the_plan() -> None:
+    """A plan carries items of its own (made by a module): furniture "pack:plan:<id>" is drawn from them."""
+    base = {"wall_exterior": 0.24, "wall_interior": 0.12, "grid": 0.05}
+    assert "items" not in SETTINGS_SCHEMA(base)
+    assert SETTINGS_SCHEMA({**base, "items": None})["items"] is None
+    item = _plan_item()
+    stair = {"id": "f1", "type": "pack:plan:s1", "x": 2, "z": 3, "rotation": 90, "w": 1, "d": 4, "h": 2.8}
+    stair |= {"variant": None, "mirror": True, "mods": {"some.module": {"spec": {"flights": [{"steps": 15}]}}}}
+    floor = {"id": "eg", "name": "EG", "elevation": 0, "height": 2.5, "cut_height": 1.2, "rooms": [], "openings": []}
+    floor |= {"furniture": [stair], "placements": [], "background": None}
+    building = {"version": 1, "floors": [floor], "settings": {**base, "items": {"s1": item}}}
+    saved = BUILDING_SCHEMA(building)
+    kept = saved["settings"]["items"]["s1"]
+    assert kept["holes"] == [[[-0.5, -2.0], [0.5, -2.0], [0.5, 1.0], [-0.5, 1.0]]]
+    assert kept["size"] == [1.0, 4.0, 2.8] and kept["hole"] is True and kept["symbol"][0]["shape"] == "line"
+    # a part is stored as it came: none of the format's "not this" defaults with each of hundreds of parts
+    assert kept["parts"][0] == item["parts"][0]
+    assert saved["floors"][0]["furniture"][0]["type"] == "pack:plan:s1"
+    # saved again, it stays as it is
+    assert BUILDING_SCHEMA(saved)["settings"]["items"] == saved["settings"]["items"]
+    # an item whose size its module sets says so; without the flag nothing is added
+    fixed = BUILDING_SCHEMA({**building, "settings": {**base, "items": {"s1": {**item, "fixed_size": True}}}})
+    assert fixed["settings"]["items"]["s1"]["fixed_size"] is True
+    assert "fixed_size" not in kept
+    # a walking line drawn strong, like a built-in stair's arrow
+    walk = {"shape": "line", "x1": 0, "z1": 0.5, "x2": 0, "z2": -0.4, "strong": True}
+    strong = BUILDING_SCHEMA({**building, "settings": {**base, "items": {"s1": {**item, "symbol": [walk]}}}})
+    assert strong["settings"]["items"]["s1"]["symbol"][0]["strong"] is True
+    assert "strong" not in kept["symbol"][0]
+
+
+def test_plan_items_have_limits_of_their_own() -> None:
+    base = {"wall_exterior": 0.24, "wall_interior": 0.12, "grid": 0.05}
+
+    def ok(items: dict) -> dict:
+        return SETTINGS_SCHEMA({**base, "items": items})["items"]
+
+    def refused(items: object) -> None:
+        with pytest.raises(vol.Invalid):
+            SETTINGS_SCHEMA({**base, "items": items})
+
+    # up to 400 parts, 160 symbol shapes, 80 items, 32 openings of 3 to 16 points within 25 m
+    big = {**_plan_item(parts=400), "symbol": _plan_item()["symbol"] * 160, "holes": _plan_item()["holes"] * 32}
+    assert len(ok({"s1": big})["s1"]["parts"]) == 400
+    assert len(ok({f"s{i}": _plan_item(f"s{i}") for i in range(80)})) == 80
+    refused({"s1": _plan_item(parts=401)})
+    refused({"s1": {**_plan_item(), "parts": []}})
+    refused({"s1": {**_plan_item(), "symbol": _plan_item()["symbol"] * 161}})
+    refused({"s1": {**_plan_item(), "holes": _plan_item()["holes"] * 33}})
+    refused({f"s{i}": _plan_item(f"s{i}") for i in range(81)})
+    refused({"s1": {**_plan_item(), "holes": [[[0, 0], [1, 0]]]}})
+    refused({"s1": {**_plan_item(), "holes": [[[0, 0]] * 17]}})
+    refused({"s1": {**_plan_item(), "holes": [[[0, 0], [1, 0], [1, 25.5]]]}})
+    refused({"s1": {**_plan_item(), "holes": [[[0, 0], [1, 0], [1, 1, 1]]]}})
+    # an item is kept under its own id, and it is a pack item: nothing else gets in
+    refused({"other": _plan_item()})
+    refused({"s1": {**_plan_item(), "code": "alert(1)"}})
+    refused({"s1": {**_plan_item(), "parts": [{**_plan_item()["parts"][0], "x": 0.6}]}})
+    refused({"s1": "stairs"})
+    refused(["s1"])
+
+
+def test_real_packs_keep_their_limits() -> None:
+    """What a plan may carry changes nothing for packs: 60 parts, 40 symbol shapes, no openings of their own."""
+    item = {k: v for k, v in _plan_item(parts=60).items() if k != "holes"}
+    assert len(ITEM_SCHEMA(item)["parts"]) == 60
+    for wrong in (
+        {**item, "parts": item["parts"] * 2},
+        {**item, "symbol": item["symbol"] * 41},
+        {**item, "holes": _plan_item()["holes"]},
+    ):
+        with pytest.raises(vol.Invalid):
+            ITEM_SCHEMA(wrong)

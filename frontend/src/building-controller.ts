@@ -5,12 +5,14 @@ import type { ReactiveController, ReactiveControllerHost } from "lit";
 import { fetchBuilding, isStalePlan, listPacks, listPlans, MAIN_PLAN, saveBuilding, subscribeBuilding, subscribePlans, type PlanEntry } from "./api.ts";
 import { initDiagnostics } from "./diagnostics.ts";
 import { normalizeBuilding, type Building } from "./model.ts";
-import { setPacks, type FurniturePack } from "./packs.ts";
+import { setPacks, setPlanItems, type FurniturePack } from "./packs.ts";
 import type { HomeAssistant } from "./types.ts";
 
 export type SaveState = "idle" | "saving" | "saved" | "error";
 
 const SAVE_DELAY = 700;
+/** Controllers made so far (a panel and cards on one page each have their own plan). */
+let controllers = 0;
 /** Edits that could not be saved are kept here, so a reload does not lose them. */
 const DRAFT_KEY = "neonplan3d.unsaved";
 
@@ -60,7 +62,16 @@ export function choosePlan(wanted: string | null | undefined, plans: readonly { 
 }
 
 export class BuildingController implements ReactiveController {
-  building: Building | null = null;
+  /** The plan shown; the items it carries itself are known to this bundle as soon as it is set. */
+  get building(): Building | null {
+    return this.shown;
+  }
+  set building(b: Building | null) {
+    this.shown = b;
+    setPlanItems(this.source, b?.settings?.items);
+  }
+  private shown: Building | null = null;
+  private readonly source = `plan${++controllers}`;
   error: string | null = null;
   saveState: SaveState = "idle";
   /** Why the last save failed (message from the backend). */
@@ -344,7 +355,9 @@ export class BuildingController implements ReactiveController {
       const res = await fetchBuilding(this.hass, plan);
       // switched while loading: the newer load wins
       if (plan !== this.planId) return;
-      this.building = normalizeBuilding(res.building);
+      // the plan as it already stands here: the object stays, so nothing is built again – a wall tablet woken by its
+      // motion sensor asked every time and showed the house being put up anew for seconds (#1386)
+      if (!this.building || res.revision !== this.revision) this.building = normalizeBuilding(res.building);
       this.backendVersion = res.version ?? null;
       if (this.draft === null && !this.pending) this.draft = readDraft(plan);
       this.revision = res.revision;

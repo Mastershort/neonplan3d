@@ -196,9 +196,12 @@ export interface ModuleHost {
   cameras?(): PlanCamera[];
   /**
    * Asks the user to tap a spot in the 3D view (`hint` shows meanwhile): the point on the opened floor, or null when
-   * cancelled (a tap on the hint, or a minute without a tap).
+   * cancelled (a tap on the hint, or a minute without a tap). The editor answers at once with the place where it puts
+   * new furniture itself: the middle of the selected room, else of the plan in view, on the floor shown.
    */
   pickSpot?(hint: string): Promise<{ floorId: string; x: number; z: number } | null>;
+  /** Shows a piece of furniture to the user (one the module just added): the editor opens its floor and selects it. */
+  select?(furnitureId: string): void;
 }
 
 /**
@@ -216,6 +219,20 @@ export interface ModuleSheet {
   chips?: { label: string; onTap(): void | Promise<void> }[];
   input?: { placeholder: string; button: string; mic?: boolean; onSubmit(text: string): void | Promise<void> };
   lines?: string[];
+}
+
+/**
+ * An entry a module offers in the editor's furniture library: a card in the section `kind` (a section of the
+ * library: "stairs", "lamp" …) with the picture of the furniture type `picture`; a tap runs `onTap` instead of
+ * placing a piece of furniture.
+ */
+export interface ModuleLibraryEntry {
+  label: string;
+  kind: string;
+  picture: string;
+  /** What the card says under the label (who offers it). */
+  note?: string;
+  onTap(): void;
 }
 
 export interface PlanCamera {
@@ -559,6 +576,8 @@ export interface NeonModule {
   roomSheets?(host: ModuleHost, place: { floorId: string; roomId: string }): ModuleSheet[];
   /** Sheets the ⭐ menu offers. */
   menuSheets?(host: ModuleHost): ModuleSheet[];
+  /** Entries the module offers in the editor's furniture library. */
+  libraryEntries?(host: ModuleHost): ModuleLibraryEntry[];
   /** The module's knowledge about drawing pipes (the host's pipe tools show only with it). */
   pipes?: PipeRules;
   /** Pool Pro: the pools as the voice modules ask for them. */
@@ -712,6 +731,10 @@ export function moduleRoomSheets(host: ModuleHost, place: { floorId: string; roo
 
 export function moduleMenuSheets(host: ModuleHost): ModuleSheet[] {
   return collect((m) => m.menuSheets?.(host));
+}
+
+export function moduleLibraryEntries(host: ModuleHost): ModuleLibraryEntry[] {
+  return collect((m) => m.libraryEntries?.(host));
 }
 
 /** Every loaded module with settings, with its pack id (the 3D view's ⚙ menu lists them). */
