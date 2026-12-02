@@ -1992,6 +1992,7 @@
  "director_doorbell_entity": "Sonnette",
  "director_doorbell_camera": "Caméra à la porte",
  "director_no_doorbell": "Aucune sonnette trouvée. Choisissez l'entité événement ou capteur binaire de votre sonnette.",
+ "director_no_camera": "Seules les caméras placées dans le plan apparaissent ici. Dans l’éditeur, choisissez la pièce où se trouve la caméra et placez-la avec « Placer ».",
  "director_motion": "Une caméra voit quelqu'un",
  "director_motion_off": "Désactivé",
  "director_motion_person": "Personnes uniquement",

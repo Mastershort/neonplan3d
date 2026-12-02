@@ -12546,6 +12546,8 @@ export class Fp3dEditor extends LitElement {
     const bells = hass ? doorbellEntities(hass) : [];
     const bell = hass ? (d.doorbell_entity ?? bells[0] ?? null) : null;
     const autoCam = hass && bell ? doorbellCamera(hass, bell, placed) : null;
+    // the camera lists offer placed cameras only (the view flies to where one hangs): say so while there is none (#1395)
+    const noCam = placed.some((id) => id.startsWith("camera.")) ? nothing : html`<p class="fp3d-sub fp3d-wide">${this.t("director_no_camera")}</p>`;
     const check = (label: I18nKey, on: boolean, change: (on: boolean) => void, disabled = !pro) =>
       html`<label class="fp3d-check fp3d-wide"
         ><input type="checkbox" .checked=${on} ?disabled=${disabled} @change=${(e: Event) => change((e.target as HTMLInputElement).checked)} /> ${this.t(label)}</label
@@ -12569,6 +12571,7 @@ export class Fp3dEditor extends LitElement {
             ${this.entitySelect(this.t("director_doorbell_camera"), d.doorbell_camera ?? null, autoCam, this.entityOptions((id) => id.startsWith("camera.") && placed.includes(id)), (v) =>
               set({ doorbell_camera: v === "none" ? null : v }),
             )}
+            ${noCam}
             ${!bells.length && !d.doorbell_entity ? html`<p class="fp3d-sub fp3d-wide">${this.t("director_no_doorbell")}</p>` : nothing}`
           : nothing}
         <label class="fp3d-field fp3d-wide"
@@ -12577,6 +12580,7 @@ export class Fp3dEditor extends LitElement {
             ${(["off", "person", "all"] as const).map((m) => html`<option value=${m} ?selected=${(d.motion ?? "off") === m}>${this.t(`director_motion_${m}`)}</option>`)}
           </select></label
         >
+        ${(d.motion ?? "off") !== "off" && !d.doorbell ? noCam : nothing}
         ${check("director_appliances", !!d.appliances, (on) => set({ appliances: on }))}
         ${check("director_alerts", !!d.alerts, (on) => set({ alerts: on }))}
         ${this.renderDirectorTriggers(d, placed)}

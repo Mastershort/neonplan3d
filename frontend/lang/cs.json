@@ -1992,6 +1992,7 @@
  "director_doorbell_entity": "Zvonek",
  "director_doorbell_camera": "Kamera u dveří",
  "director_no_doorbell": "Nenalezen žádný zvonek. Vyber entitu události nebo binárního senzoru svého zvonku.",
+ "director_no_camera": "Nabízejí se jen kamery umístěné v plánu. V editoru vyber místnost, kde kamera visí, a vlož ji do plánu tlačítkem „Umístit“.",
  "director_motion": "Kamera někoho vidí",
  "director_motion_off": "Vyp.",
  "director_motion_person": "Jen osoby",

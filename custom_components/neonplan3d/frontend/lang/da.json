@@ -1992,6 +1992,7 @@
  "director_doorbell_entity": "Dørklokke",
  "director_doorbell_camera": "Kamera ved døren",
  "director_no_doorbell": "Ingen dørklokke fundet. Vælg din dørklokkes hændelses- eller binære sensor-entitet.",
+ "director_no_camera": "Her vises kun kameraer, der er placeret i planen. Vælg i editoren rummet, hvor kameraet hænger, og sæt det i planen med „Placér“.",
  "director_motion": "Et kamera ser nogen",
  "director_motion_off": "Fra",
  "director_motion_person": "Kun personer",

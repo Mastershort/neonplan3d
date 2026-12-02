@@ -1992,6 +1992,7 @@
  "director_doorbell_entity": "Zvonec",
  "director_doorbell_camera": "Kamera pri vratih",
  "director_no_doorbell": "Zvonca ni bilo mogoče najti. Izberi entiteto dogodka ali binarnega senzorja svojega zvonca.",
+ "director_no_camera": "Tu so samo kamere, postavljene v tloris. V urejevalniku izberi prostor, kjer je kamera, in jo postavi v tloris z gumbom »Postavi«.",
  "director_motion": "Kamera nekoga vidi",
  "director_motion_off": "Izklop",
  "director_motion_person": "Samo osebe",

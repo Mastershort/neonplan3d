@@ -1992,6 +1992,7 @@
  "director_doorbell_entity": "Sonerie",
  "director_doorbell_camera": "Camera de la ușă",
  "director_no_doorbell": "Nu s-a găsit nicio sonerie. Alege entitatea eveniment sau senzor binar a soneriei tale.",
+ "director_no_camera": "Aici apar doar camerele plasate în plan. În editor alege camera în care se află camera video și pune-o în plan cu „Plasează”.",
  "director_motion": "O cameră vede pe cineva",
  "director_motion_off": "Oprit",
  "director_motion_person": "Doar persoane",

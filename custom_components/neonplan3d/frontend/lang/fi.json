@@ -1992,6 +1992,7 @@
  "director_doorbell_entity": "Ovikello",
  "director_doorbell_camera": "Oven kamera",
  "director_no_doorbell": "Ovikelloa ei löytynyt. Valitse ovikellosi tapahtuma- tai binäärianturientiteetti.",
+ "director_no_camera": "Tässä näkyvät vain pohjapiirrokseen sijoitetut kamerat. Valitse editorissa huone, jossa kamera on, ja lisää se piirrokseen painikkeella ”Sijoita”.",
  "director_motion": "Kamera näkee jonkun",
  "director_motion_off": "Pois",
  "director_motion_person": "Vain ihmiset",

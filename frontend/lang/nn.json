@@ -1992,6 +1992,7 @@
  "director_doorbell_entity": "Dørklokke",
  "director_doorbell_camera": "Kamera ved døra",
  "director_no_doorbell": "Fann inga dørklokke. Vel hendings- eller binærsensorentiteten til dørklokka.",
+ "director_no_camera": "Her blir berre kamera som er plasserte i planen viste. Vel rommet kameraet heng i i editoren, og set det i planen med «Plasser».",
  "director_motion": "Eit kamera ser nokon",
  "director_motion_off": "Av",
  "director_motion_person": "Berre personar",

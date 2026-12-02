@@ -1992,6 +1992,7 @@
  "director_doorbell_entity": "Campanello",
  "director_doorbell_camera": "Telecamera alla porta",
  "director_no_doorbell": "Nessun campanello trovato. Scegli l'entità evento o sensore binario del tuo campanello.",
+ "director_no_camera": "Qui compaiono solo le telecamere posizionate nella planimetria. Nell’editor scegli la stanza in cui si trova la telecamera e inseriscila con «Posiziona».",
  "director_motion": "Una telecamera vede qualcuno",
  "director_motion_off": "Spento",
  "director_motion_person": "Solo persone",

@@ -1992,6 +1992,7 @@
  "director_doorbell_entity": "Campainha",
  "director_doorbell_camera": "Câmara da porta",
  "director_no_doorbell": "Nenhuma campainha encontrada. Escolhe a entidade de evento ou sensor binário da tua campainha.",
+ "director_no_camera": "Aqui só aparecem as câmaras colocadas na planta. No editor, escolhe a divisão onde está a câmara e coloca-a na planta com «Colocar».",
  "director_motion": "Uma câmara vê alguém",
  "director_motion_off": "Desligado",
  "director_motion_person": "Só pessoas",

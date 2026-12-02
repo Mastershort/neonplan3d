@@ -1992,6 +1992,7 @@
  "director_doorbell_entity": "Csengő",
  "director_doorbell_camera": "Kamera az ajtónál",
  "director_no_doorbell": "Nem található csengő. Válaszd ki a csengőd esemény- vagy bináris érzékelő-entitását.",
+ "director_no_camera": "Itt csak az alaprajzon elhelyezett kamerák jelennek meg. A szerkesztőben válaszd ki a helyiséget, ahol a kamera van, és tedd be az „Elhelyezés” gombbal.",
  "director_motion": "Egy kamera lát valakit",
  "director_motion_off": "Ki",
  "director_motion_person": "Csak személyek",

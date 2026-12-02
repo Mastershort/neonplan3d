@@ -1992,6 +1992,7 @@
  "director_doorbell_entity": "Deurbel",
  "director_doorbell_camera": "Camera bij de deur",
  "director_no_doorbell": "Geen deurbel gevonden. Kies de event- of binaire-sensorentiteit van je deurbel.",
+ "director_no_camera": "Hier staan alleen camera’s die in de plattegrond geplaatst zijn. Kies in de editor de ruimte waar de camera hangt en zet hem met „Plaatsen” in de plattegrond.",
  "director_motion": "Een camera ziet iemand",
  "director_motion_off": "Uit",
  "director_motion_person": "Alleen personen",

@@ -36,24 +36,47 @@ function onRoom(floor: Floor, poly: Vec2[]): boolean {
   return floor.rooms.some((r) => r.points.length >= 3 && (poly.some((p) => pointInPolygon(p, r.points)) || r.points.some((p) => pointInPolygon(p, poly))));
 }
 
-/** Whether an edge runs along a room's outline on this floor (a balcony needs no railing at the house wall). */
-function againstWall(floor: Floor, p: Vec2, q: Vec2): boolean {
-  const mid: Vec2 = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+/** Whether a point lies within 40 cm of a parallel edge of an outline. */
+function nearParallelEdge(points: Vec2[], x: number, z: number, dx: number, dz: number, len: number): boolean {
+  return points.some((a, i) => {
+    const b = points[(i + 1) % points.length];
+    const ex = b[0] - a[0];
+    const ez = b[1] - a[1];
+    const el = Math.hypot(ex, ez) || 1;
+    if (Math.abs((dx * ez - dz * ex) / (len * el)) > 0.05) return false;
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * ex + (z - a[1]) * ez) / (el * el)));
+    return Math.hypot(a[0] + ex * t - x, a[1] + ez * t - z) < 0.4;
+  });
+}
+
+/**
+ * Whether a balcony edge leans on the house: most of it runs along a room's outline on this floor or lies inside a
+ * room, or along or inside a terrace or pergola (a covered patio behind a deck, #1393). Such an edge gets no railing,
+ * so the doors behind it stay open to view (#253). Checked along the whole edge, not only at its middle: a balcony
+ * often spans two rooms or a room and a patio.
+ */
+function againstWall(floor: Floor, self: OutdoorArea, p: Vec2, q: Vec2): boolean {
   const dx = q[0] - p[0];
   const dz = q[1] - p[1];
   const len = Math.hypot(dx, dz) || 1;
-  return floor.rooms.some((r) =>
-    r.points.some((a, i) => {
-      const b = r.points[(i + 1) % r.points.length];
-      const ex = b[0] - a[0];
-      const ez = b[1] - a[1];
-      const el = Math.hypot(ex, ez) || 1;
-      // parallel, and the edge's middle within 40 cm of the room's edge
-      if (Math.abs((dx * ez - dz * ex) / (len * el)) > 0.05) return false;
-      const t = Math.max(0, Math.min(1, ((mid[0] - a[0]) * ex + (mid[1] - a[1]) * ez) / (el * el)));
-      return Math.hypot(a[0] + ex * t - mid[0], a[1] + ez * t - mid[1]) < 0.4;
-    }),
-  );
+  // a terrace the balcony stands on (its middle inside) is no neighbour: every edge would lie in it
+  const mid = centroid(self.points);
+  const outlines = [
+    ...floor.rooms.filter((r) => r.points.length >= 3).map((r) => r.points),
+    ...(floor.outdoor ?? [])
+      .filter((o) => o !== self && (o.type === "terrace" || o.type === "pergola") && o.points.length >= 3 && !pointInPolygon(mid, o.points))
+      .map((o) => o.points),
+  ];
+  if (!outlines.length) return false;
+  const steps = Math.max(4, Math.min(60, Math.round(len / 0.1)));
+  let leaning = 0;
+  for (let k = 0; k <= steps; k++) {
+    const t = (k + 0.5) / (steps + 1);
+    const x = p[0] + dx * t;
+    const z = p[1] + dz * t;
+    if (outlines.some((o) => nearParallelEdge(o, x, z, dx, dz, len) || pointInPolygon([x, z], o))) leaning++;
+  }
+  return leaning / (steps + 1) >= 0.6;
 }
 
 const GATE_SIDE = 0x31467d;
@@ -387,7 +410,7 @@ export function pushOutdoor(buf: GeoBuffer, lines: LineBuffer, floor: Floor, wat
         for (let i = 0; i < poly.length; i++) {
           const p = poly[i];
           const q = poly[(i + 1) % poly.length];
-          if (againstWall(floor, p, q)) continue;
+          if (againstWall(floor, a, p, q)) continue;
           const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
           const y0 = g + look.top;
           lines.seg([p[0], y0 + rail, p[1]], [q[0], y0 + rail, q[1]], top, ALWAYS);

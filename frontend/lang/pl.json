@@ -1992,6 +1992,7 @@
  "director_doorbell_entity": "Dzwonek",
  "director_doorbell_camera": "Kamera przy drzwiach",
  "director_no_doorbell": "Nie znaleziono dzwonka. Wybierz encję zdarzenia lub czujnika binarnego swojego dzwonka.",
+ "director_no_camera": "Tu widać tylko kamery umieszczone na planie. W edytorze wybierz pomieszczenie, w którym wisi kamera, i wstaw ją przyciskiem „Umieść”.",
  "director_motion": "Kamera kogoś widzi",
  "director_motion_off": "Wył.",
  "director_motion_person": "Tylko osoby",

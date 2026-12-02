@@ -1992,6 +1992,7 @@
  "director_doorbell_entity": "Timbre",
  "director_doorbell_camera": "Cámara de la puerta",
  "director_no_doorbell": "No se encontró ningún timbre. Elige la entidad de evento o sensor binario de tu timbre.",
+ "director_no_camera": "Aquí solo aparecen las cámaras colocadas en el plano. En el editor, elige la habitación donde está la cámara y ponla en el plano con «Colocar».",
  "director_motion": "Una cámara ve a alguien",
  "director_motion_off": "Desactivado",
  "director_motion_person": "Solo personas",

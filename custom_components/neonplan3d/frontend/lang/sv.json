@@ -1992,6 +1992,7 @@
  "director_doorbell_entity": "Dörrklocka",
  "director_doorbell_camera": "Kamera vid dörren",
  "director_no_doorbell": "Ingen dörrklocka hittades. Välj din dörrklockas händelse- eller binärsensorentitet.",
+ "director_no_camera": "Här visas bara kameror som är placerade i planen. Välj rummet där kameran sitter i redigeraren och sätt den i planen med ”Placera”.",
  "director_motion": "En kamera ser någon",
  "director_motion_off": "Av",
  "director_motion_person": "Bara personer",

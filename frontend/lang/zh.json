@@ -1992,6 +1992,7 @@
  "director_doorbell_entity": "门铃",
  "director_doorbell_camera": "门口的摄像头",
  "director_no_doorbell": "未找到门铃。请选择门铃的事件或二元传感器实体。",
+ "director_no_camera": "这里只列出已放置在平面图中的摄像头。在编辑器中选择摄像头所在的房间，用“放置”把它放进平面图。",
  "director_motion": "摄像头看到有人",
  "director_motion_off": "关闭",
  "director_motion_person": "仅限人员",

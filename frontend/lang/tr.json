@@ -737,6 +737,7 @@
  "director_doorbell_entity": "Kapı zili",
  "director_doorbell_camera": "Kapıdaki kamera",
  "director_no_doorbell": "Kapı zili bulunamadı. Kapı zilinin olay ya da ikili sensör varlığını seç.",
+ "director_no_camera": "Burada yalnızca plana yerleştirilmiş kameralar görünür. Düzenleyicide kameranın bulunduğu odayı seç ve „Yerleştir” ile plana koy.",
  "director_motion": "Bir kamera birini görüyor",
  "director_motion_off": "Kapalı",
  "director_motion_person": "Yalnızca kişiler",
