@@ -269,6 +269,59 @@ export function pushLoft(buf: GeoBuffer, lo: Vec2[], hi: Vec2[], y0: number, y1:
 }
 
 /**
+ * A prism lying in any direction: the flat polygon `face` (world points, any order of turn) pushed along `dir`. A
+ * winder's wedge (pushed up), a stringer's side view or a sloped handrail (pushed across): one piece instead of
+ * layers of boxes. Faces are lit like the boxes' sides by where they look; those looking up take `top`.
+ */
+export function pushSlab(buf: GeoBuffer, face: [number, number, number][], dir: [number, number, number], side: number, top: number): void {
+  const n = face.length;
+  const len = Math.hypot(dir[0], dir[1], dir[2]);
+  if (n < 3 || len < 1e-5) return;
+  const sub = (a: number[], b: number[]) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const cross = (a: number[], b: number[]) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  // a basis of the face's plane: u × v points against dir, the outside of the first face
+  const dh = dir.map((v) => v / len);
+  const u0 = sub(face[1], face[0]);
+  const ul = Math.hypot(u0[0], u0[1], u0[2]) || 1;
+  const u = u0.map((v) => v / ul);
+  const v = cross(u, dh);
+  const flat: Vec2[] = face.map((p) => [dot(sub(p, face[0]), u), dot(sub(p, face[0]), v)]);
+  // counter-clockwise in (u, v) from here on
+  if (ringArea(flat) < 0) {
+    face = [...face].reverse();
+    flat.reverse();
+  }
+  const topC = new Color(top);
+  const k = (y: number) => 0.5 + 0.5 * Math.min(1, Math.max(0, y / 1.6));
+  const tint = (nrm: number[], y: number): Color => {
+    const l = Math.hypot(nrm[0], nrm[1], nrm[2]) || 1;
+    const ny = nrm[1] / l;
+    if (ny < -0.7) return shade(side, 0.55);
+    const hl = Math.hypot(nrm[0], nrm[2]);
+    const facing = hl > 1e-6 ? ((nrm[0] / hl) * LIGHT[0] + (nrm[2] / hl) * LIGHT[1] + 1) / 2 : 0.5;
+    return shade(side, k(y) * (0.8 + 0.28 * facing)).lerp(topC, Math.max(0, ny));
+  };
+  const far = face.map((p) => [p[0] + dir[0], p[1] + dir[1], p[2] + dir[2]]);
+  const put = (a: number[], b: number[], c: number[]) => {
+    const nrm = cross(sub(b, a), sub(c, a));
+    buf.tri(a, b, c, tint(nrm, a[1]), tint(nrm, b[1]), tint(nrm, c[1]));
+  };
+  for (const [i, j, l] of triangulate(flat)) {
+    // (the triangulation keeps no turn: each triangle is turned so the first face looks out, against dir)
+    const ccwTri = (flat[j][0] - flat[i][0]) * (flat[l][1] - flat[i][1]) - (flat[j][1] - flat[i][1]) * (flat[l][0] - flat[i][0]) > 0;
+    const [a, b, c] = ccwTri ? [i, j, l] : [i, l, j];
+    put(face[a], face[b], face[c]);
+    put(far[a], far[c], far[b]);
+  }
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    put(face[i], far[j], face[j]);
+    put(face[i], far[i], far[j]);
+  }
+}
+
+/**
  * A cylinder lying along the x or z axis (wheels, rollers, pipes): `at` maps the along-axis value
  * and the across value to world (x, z); `c` is the across-centre, `cy` the centre height.
  */

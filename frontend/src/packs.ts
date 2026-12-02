@@ -18,8 +18,17 @@ export function isPackCooktop(type: string): boolean {
 }
 
 export interface PackPart {
-  /** A box, a cylinder, or a loft: a box whose top face is another rectangle (sloped sides). */
-  shape: "box" | "cyl" | "loft";
+  /**
+   * A box, a cylinder, a loft (a box whose top face is another rectangle: sloped sides), or a polygon `pts` pushed
+   * along `axis` (4.0.7: a winder's wedge, a stringer's side view in one piece).
+   */
+  shape: "box" | "cyl" | "loft" | "poly";
+  /**
+   * poly: the outline in the part's own box, each point in fractions of it (-0.5..0.5): along x and z for the axis
+   * "y" (a plate, pushed up from y), x and y for "z" (pushed along z over d), z and y for "x" (pushed along x over w).
+   * Without the shape (an older NeonPlan) the box is drawn.
+   */
+  pts?: [number, number][];
   /** Centre across and in depth (fractions -0.5..0.5 of the item's width and depth, front at +z). */
   x: number;
   z: number;
@@ -54,7 +63,7 @@ export interface PackPart {
   tz?: number;
   tw?: number;
   td?: number;
-  /** Cylinder axis: upright (y, default) or lying along x or z (wheels, pipes, rollers). */
+  /** Cylinder axis: upright (y, default) or lying along x or z (wheels, pipes, rollers); for a poly the axis it is pushed along. */
   axis?: "x" | "y" | "z";
   /** Turn of the part around its own centre (degrees around the vertical axis). */
   rot?: number;
