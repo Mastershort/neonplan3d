@@ -12,6 +12,9 @@ The furniture workshop: a page of its own to build furniture with a 3D view besi
 - **Furniture workshop (supporter beta):** the module "Furniture workshop: Stair kit" builds stairs to measure – straight, L and U shapes, winders, landings, space-saving and spiral stairs – on a page of its own under *Settings → Extensions*, with the stair in 3D beside the form that stays while you change it. Finished stairs appear in the furniture library under the new section *My furniture*, ready to place, also more than once; a change in the workshop applies to every copy in the plan.
 - For modules: a settings page of their own with a 3D preview and text fields, entries under *My furniture*, and a new kind of part – a polygon pushed along an axis (a plate of any outline, or a side view pushed across), drawn as one closed piece instead of layers of boxes.
 
+### Changed
+- **The editor and the card's visual editor load faster:** they take their texts from NeonPlan's main part, which is always there before them, instead of bringing a second copy – the editor is 141 KB smaller, the card's editor 196 KB → 55 KB, and a language file is fetched once.
+
 ### Fixed
 - **Fairy lights hung in the air over the house** when the view came close: the roof fades out then, but its fairy lights and its snow stayed, floating in the roof's shape. They now fade with the roof (#1315, reported by Atomiiik).
 
