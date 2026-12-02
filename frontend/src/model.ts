@@ -1541,6 +1541,7 @@ export const FURNITURE_TYPES = [
   "lamp_uplight",
   "lamp_bollard",
   "lamp_garden",
+  "lamp_flood",
   "radiator",
   "ac_unit",
   "sofa",
@@ -1614,7 +1615,7 @@ export const FURNITURE_TYPES = [
 
 /** Furniture library sections (the editor lists them in this order). */
 export const FURNITURE_GROUPS: Record<string, FurnitureType[]> = {
-  lights: ["lamp_ceiling", "lamp_downlight", "lamp_spot", "lamp_panel", "lamp_pendant", "lamp_fan", "lamp_floor", "lamp_uplight", "lamp_table", "lamp_wall", "led_strip", "lamp_bollard", "lamp_garden"],
+  lights: ["lamp_ceiling", "lamp_downlight", "lamp_spot", "lamp_panel", "lamp_pendant", "lamp_fan", "lamp_floor", "lamp_uplight", "lamp_table", "lamp_wall", "led_strip", "lamp_bollard", "lamp_garden", "lamp_flood"],
   living: ["sofa", "sofa_l", "sofa_u", "armchair", "stool", "coffee_table", "tv_board", "tv_wall", "sideboard", "shelf", "plant", "rug", "neon_sign"],
   dining: ["table", "table_round", "chair", "bench", "corner_bench", "bar_stool"],
   kitchen: ["kitchen", "kitchen_wall", "kitchen_tall", "island", "worktop", "sink", "stove", "dishwasher", "fridge"],
@@ -1651,10 +1652,13 @@ export const LAMP_TYPES = new Set<string>([
   "led_strip",
   "lamp_bollard",
   "lamp_garden",
+  "lamp_flood",
 ]);
 
 /** Default height of the bottom of a wall light above the floor (metres). */
 export const WALL_LAMP_Y = 1.75;
+/** Default height of the bottom of an outdoor floodlight above the floor (metres): high on the wall. */
+export const FLOOD_LAMP_Y = 2.6;
 
 /**
  * Items whose height above the floor can be set (a wall cabinet, a shelf, a wall light, an LED strip, a beam
@@ -1949,6 +1953,7 @@ export const FURNITURE_SIZE: Record<FurnitureType, [number, number, number]> = {
   lamp_uplight: [0.35, 0.35, 1.8],
   lamp_bollard: [0.16, 0.16, 0.8],
   lamp_garden: [0.12, 0.12, 0.3],
+  lamp_flood: [0.22, 0.14, 0.18],
   radiator: [1.0, 0.1, 0.6],
   ac_unit: [0.85, 0.22, 0.3],
   // width along the wall, the projection (how far it reaches out fully extended), the cassette
@@ -2276,6 +2281,7 @@ export const LAMP_MODEL: Record<string, LampModel> = {
   lamp_uplight: "uplight",
   lamp_bollard: "bollard",
   lamp_garden: "garden",
+  lamp_flood: "flood",
   lamp_pendant: "pendant",
   lamp_fan: "fan",
   lamp_floor: "floor",

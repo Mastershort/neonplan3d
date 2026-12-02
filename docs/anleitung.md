@@ -359,7 +359,7 @@ Ein ausgewähltes Gerät hat:
 
 ### 4.11 Leuchten
 
-Leuchten sind Möbel mit einem verknüpften Licht. Es gibt Deckenleuchte, Einbauspot, Aufbau-Spot, LED-Panel, Pendelleuchte, Deckenventilator mit Licht, Stehlampe, Deckenfluter, Tischlampe, Wandleuchte, LED-Streifen, Wegleuchte und Garten-Spot.
+Leuchten sind Möbel mit einem verknüpften Licht. Es gibt Deckenleuchte, Einbauspot, Aufbau-Spot, LED-Panel, Pendelleuchte, Deckenventilator mit Licht, Stehlampe, Deckenfluter, Tischlampe, Wandleuchte, LED-Streifen, Wegleuchte, Garten-Spot und Außenstrahler. Der **Außenstrahler** ist ein Fluter für die Fassade: Er hängt mit dem Rücken an der Wand, von sich aus auf 2,60 m (eigene **Höhe über Boden** im Formular), sein Gehäuse ist um 45° nach unten geneigt, und sein Licht fällt vor ihm auf den Boden – die Einfahrt, den Hof. Die Drehung bestimmt, wohin er strahlt.
 
 - Das 3D-Modell leuchtet in Farbe und Helligkeit des Lichts. Boden und Wände des Raums werden mit beleuchtet, zwei farbige Deckenleuchten mischen sich dazwischen. In den Nachbarraum fällt das Licht nur durch Türen. Eine Lampe über einer Treppe oder Deckenöffnung (bis 1,5 m daneben) leuchtet auch durch die Öffnung in die Etage darunter.
 - Farbeffekte wie ein Farbwechsel werden in 3D animiert.

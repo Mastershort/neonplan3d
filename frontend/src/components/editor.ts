@@ -247,14 +247,14 @@ type SettingsTopic = "plans" | "house" | "weather" | "director" | "voice" | "loc
 /** Wall view side bar: what stands or hangs at a wall, by kind. */
 const WALL_CATS: Record<string, string[]> = {
   base: ["kitchen", "sink", "stove", "dishwasher", "sideboard", "dresser", "tv_board", "nightstand", "washbasin", "washer", "dryer", "worktop", "desk"],
-  hang: ["kitchen_wall", "tv_wall", "shelf", "lamp_wall", "radiator", "ac_unit", "led_strip"],
+  hang: ["kitchen_wall", "tv_wall", "shelf", "lamp_wall", "lamp_flood", "radiator", "ac_unit", "led_strip"],
   tall: ["kitchen_tall", "fridge", "wardrobe", "tall_cabinet", "shelf", "coat_rack"],
   living: ["sofa", "armchair", "bed", "bunk_bed", "bench", "corner_bench", "plant"],
-  light: ["lamp_wall", "lamp_floor", "led_strip", "lamp_table"],
+  light: ["lamp_wall", "lamp_flood", "lamp_floor", "led_strip", "lamp_table"],
   switches: ["wall_switch", "wall_socket", "wifi_ap", "water_heater"],
 };
 /** Hanging pieces (they go into a gap high on the wall). */
-const HANGING = new Set(["kitchen_wall", "tv_wall", "lamp_wall", "shelf", "led_strip", "ac_unit"]);
+const HANGING = new Set(["kitchen_wall", "tv_wall", "lamp_wall", "lamp_flood", "shelf", "led_strip", "ac_unit"]);
 /** Cabinets built to measure: in a gap they take its width. */
 const WALL_FIT = new Set(["kitchen", "kitchen_wall", "kitchen_tall", "sideboard", "dresser", "tv_board", "worktop", "wardrobe", "tall_cabinet", "shelf", "desk"]);
 /** The narrowest a fitted piece may become (a 29 cm desk is no desk). */

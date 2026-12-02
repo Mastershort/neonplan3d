@@ -1137,6 +1137,7 @@ const LAMP_NAMES: Record<string, RegExp> = {
   lamp_uplight: /(fluter|uplight|steh)/i,
   lamp_bollard: /(weg|garten|garden|path|poller|außen|aussen|outdoor)/i,
   lamp_garden: /(garten|garden|spot|außen|aussen|outdoor|baum|tree)/i,
+  lamp_flood: /(strahler|fluter|flood)/i,
   lamp_pendant: /(pendel|pendant|hänge|esstisch|dining)/i,
   lamp_fan: /(ventilator|fan|lüfter|luefter|decke|ceiling)/i,
   lamp_floor: /(steh|floor)/i,
