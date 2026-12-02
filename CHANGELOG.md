@@ -4,6 +4,14 @@ All notable changes to NeonPlan 3D. The full notes in German and English are on 
 [releases page](https://github.com/Mastershort/neonplan3d/releases). Ideas and votes:
 [Discussions → Ideas](https://github.com/Mastershort/neonplan3d/discussions/categories/ideas).
 
+## 4.0.7
+
+The furniture workshop: a page of its own to build furniture with a 3D view beside its form – the first kit is the stair kit, as a beta for supporters first.
+
+### New
+- **Furniture workshop (supporter beta):** the module "Furniture workshop: Stair kit" builds stairs to measure – straight, L and U shapes, winders, landings, space-saving and spiral stairs – on a page of its own under *Settings → Extensions*, with the stair in 3D beside the form that stays while you change it. Finished stairs appear in the furniture library under the new section *My furniture*, ready to place, also more than once; a change in the workshop applies to every copy in the plan.
+- For modules: a settings page of their own with a 3D preview and text fields, entries under *My furniture*, and a new kind of part – a polygon pushed along an axis (a plate of any outline, or a side view pushed across), drawn as one closed piece instead of layers of boxes.
+
 ## 4.0.6
 
 A fix round with one new touch: a neon sign can show a value, a flat roof drawn on the floor's outline closes cleanly, fairy lights stay out from under other roofs, and a wall tablet waking up no longer builds the house again.
