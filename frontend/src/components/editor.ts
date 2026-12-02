@@ -5228,6 +5228,28 @@ export class Fp3dEditor extends LitElement {
     this.selectItem("furniture", item.id);
   }
 
+  /**
+   * A camera model set from the library takes a Home Assistant camera (#1395): the camera's pin goes where the model
+   * stands, and the model becomes its look – as if the camera had been placed first and then given this model.
+   */
+  private furnitureToCameraLook(f: Furniture, id: string): void {
+    if (!this.isAdmin) return;
+    this.change((doc, floor) => {
+      for (const fl of doc.floors) {
+        if (fl !== floor) fl.placements = fl.placements.filter((p) => p.entity_id !== id);
+        fl.furniture = fl.furniture.filter((m) => m.look_of !== id);
+      }
+      const item = floor.furniture.find((m) => m.id === f.id);
+      if (!item) return;
+      Object.assign(item, { entity: "none", look_of: id });
+      const pl = floor.placements.find((p) => p.entity_id === id);
+      if (pl) Object.assign(pl, { x: item.x, z: item.z, rotation: item.rotation });
+      else floor.placements.push({ entity_id: id, x: item.x, z: item.z, y: null, rotation: item.rotation });
+    });
+    this._furnitureId = null;
+    this.selectItem("device", id);
+  }
+
   /** Turn a furniture item linked by hand back into a plain device pin at its place. */
   private furnitureToDevice(f: Furniture): void {
     const id = f.entity;
@@ -13156,7 +13178,10 @@ export class Fp3dEditor extends LitElement {
     // "Device", with media players, switches and status sensors to choose from
     const tvLike = media && (!isPackType(f.type) || packDisplay(f.type));
     const lamp = isLamp(f.type);
+    // a camera model from a pack also takes a camera: it then becomes that camera's look (#1395)
+    const cameraModel = !f.look_of && /camera|doorbell/.test(f.type);
     const entities = this.entityOptions((id) =>
+      (cameraModel && id.startsWith("camera.")) ||
       lamp
         ? // a lamp can follow a light or a plain switch (e.g. a relay that switches the ceiling light)
           /^(light|switch|input_boolean)\./.test(id)
@@ -13190,7 +13215,7 @@ export class Fp3dEditor extends LitElement {
         ${f.type === "grid_point"
           ? html`<p class="fp3d-sub fp3d-wide">${this.t("grid_point_hint")}</p>`
           : this.entitySelect(this.t(lamp ? "furn_entity_light" : packMotion(f.type) ? "motor_cover" : tvLike ? "furn_entity_tv" : f.type === "awning" ? "awning_cover" : f.type === "radiator" || f.type === "ac_unit" ? "furn_entity_climate" : isRobotVacuum(f.type) ? "furn_entity_vacuum" : "furn_entity"), f.entity ?? null, autoPick("entity"), entities, (v) =>
-              this.updateFurniture({ entity: v }),
+              cameraModel && v?.startsWith("camera.") ? this.furnitureToCameraLook(f, v) : this.updateFurniture({ entity: v }),
             )}
         ${f.type === "lamp_fan" || (lamp && packSpinAxis(packItem(f.type)))
           ? html`${this.entitySelect(this.t("fan_entity"), f.fan ?? null, undefined, this.entityOptions((id) => id.startsWith("fan.")), (v) => this.updateFurniture({ fan: v && v !== "none" ? v : null }))}
