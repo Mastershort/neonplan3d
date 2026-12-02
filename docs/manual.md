@@ -1480,7 +1480,7 @@ In the **furniture workshop** you build furniture yourself instead of taking a r
 
 **How to build stairs:**
 
-1. **Open the workshop:** **⚙ Settings → Extensions → Furniture workshop**, or in the furniture library under **My furniture → Build new stairs**.
+1. **Open the workshop:** **⚙ Settings → Extensions → Furniture workshop: Stairs**, or in the furniture library under **My furniture → Build new stairs**.
 2. **Create:** under **Template for new stairs** pick a shape – straight, L or U shape, with a landing or winders, S shape, space-saving stairs or **spiral stairs** – and **Create new stairs**.
 3. **Adjust:** the stairs stand in 3D on the left, to turn and zoom; the view stays while you change things on the right. You set the steps, width and going (with several flights also per flight), turns, open or closed construction, underside, stringers, railings on the left and right (wood, bars, glass, balustrade), a handrail on the wall and colours. Spiral stairs have a diameter, a turn, a direction and a column instead; their railing is on the outside. Every change is saved at once. When something does not fit (too steep, too little headroom, too narrow), one sentence says why – the stairs stay as they last fitted.
 4. **Into the plan:** **Put into the plan**, or tap the stairs' card in the furniture library under **My furniture**. They go into the middle of the selected room on the open floor; the height follows the storey, and the opening in the floor above is cut by itself.

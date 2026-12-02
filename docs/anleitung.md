@@ -1480,7 +1480,7 @@ In der **Möbelwerkstatt** baust du Möbel selbst zusammen, statt ein fertiges a
 
 **So baust du eine Treppe:**
 
-1. **Werkstatt öffnen:** **⚙ Einstellungen → Erweiterungen → Möbelwerkstatt**, oder in der Möbelliste unter **Meine Möbel → Neue Treppe bauen**.
+1. **Werkstatt öffnen:** **⚙ Einstellungen → Erweiterungen → Möbelwerkstatt: Treppen**, oder in der Möbelliste unter **Meine Möbel → Neue Treppe bauen**.
 2. **Anlegen:** Unter **Vorlage für neue Treppen** eine Form wählen – gerade, L- oder U-Form, mit Podest oder gewendelt, S-Form, Raumspartreppe oder **Spindeltreppe** – und **Neue Treppe anlegen**.
 3. **Einstellen:** Links steht die Treppe in 3D, zum Drehen und Zoomen; sie bleibt stehen, während du rechts änderst. Einstellbar sind Stufen, Breite und Auftritt (bei mehreren Läufen auch je Lauf), Wendungen, offene oder geschlossene Bauart, Unterseite, Wangen, Geländer links und rechts (Holz, Stäbe, Glas, Brüstung), Handlauf an der Wand und Farben. Eine Spindeltreppe hat stattdessen Durchmesser, Drehwinkel, Drehrichtung und Säule; ihr Geländer steht außen. Jede Änderung ist sofort gespeichert. Passt etwas nicht zusammen (zu steil, zu wenig Kopfhöhe, zu schmal), steht in einem Satz, warum – die Treppe bleibt dann, wie sie zuletzt gepasst hat.
 4. **In den Plan:** **In den Plan setzen**, oder in der Möbelliste unter **Meine Möbel** die Karte der Treppe antippen. Sie kommt in die Mitte des gewählten Raums auf der offenen Etage; die Höhe folgt dem Geschoss, und die Öffnung im Boden darüber entsteht von selbst.
