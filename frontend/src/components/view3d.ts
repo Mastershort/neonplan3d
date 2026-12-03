@@ -49,7 +49,7 @@ import { neonSignPicture, signLight, signLines, signText, signValue } from "../n
 import { applianceIdle, applianceOf, type ApplianceKind, binColors, calendarItems, type DayEvent, fetchDayEvents, binDue, binNext, binOut, binOutToggleable, binTagsShown, doorsOf, fetchPickups, FinishedMemory, fridgeOpenTooLong, groupTags, hassCountry, isFinishedState, mailboxPost, nextFridgeCheck, plantThirsty, remainingMinutes, remainingText, servicesDue, setHouseholdCountry, wasteCalendars, isPackPlant, type HouseholdItem, type HouseholdTag, type Pickup } from "../household.ts";
 import { deviceSensors, energySummary, pvWithStrings, stringsPower, fetchSolarRows, fetchTodayChange, fieldLevels, fieldPowers, findConsumers, flowColor, flowSegments, gridPoint, powerSensorFor, readPower, solarCurvePath, solarDayFromStats, type Consumer, type EnergySummary, type StatRow } from "../energy.ts";
 import { fieldFace, fieldSize, roofFaces, roofWindowRoom } from "../solar.ts";
-import { type CustomButton, type EntityRef, DEFAULT_HOLOGRAM, lockAlong, type PoolPipe, type RoofWindow, type SolarField, uid } from "../model.ts";
+import { type CustomButton, type EntityRef, DEFAULT_HOLOGRAM, lockAlong, onDecorativeRoom, type PoolPipe, type RoofWindow, type SolarField, uid } from "../model.ts";
 
 /** A hologram card: the house's balance on the main plant, one plant (a balcony plant) on its own, or a device. */
 /** The unit a meter counts in (m³ when it does not say). */
@@ -137,7 +137,7 @@ import { load3d } from "../load3d.ts";
 import { loadFun } from "../load-fun.ts";
 import { detectionKind, scaleGlow, buildMarkers, cameraMotionSensors, openMoreInfo, setCameraSensors, stateText, toggleEntity } from "../markers.ts";
 import { activeSections, roofUnderAt, sectionAbove, sectionCutsBelow } from "../roof-sections.ts";
-import { centroid, furnitureFootprint, gangEntities, gangsOf, GANG_TYPES, STAIR_TYPES, TECH_TYPES, isLamp, setTerrain, poolFloorY, LAMP_MODEL, LIFT_SPOTS, outdoorGround, pointInPolygon, poolWaterY, spotDepth, surfaceHeight, zonesOf, type Building, type Floor, type Furniture, type Pet, type StartView } from "../model.ts";
+import { centroid, furnitureFootprint, gangEntities, gangsOf, GANG_TYPES, STAIR_TYPES, TECH_TYPES, isDecorative, isLamp, setTerrain, poolFloorY, LAMP_MODEL, LIFT_SPOTS, outdoorGround, pointInPolygon, poolWaterY, spotDepth, surfaceHeight, zonesOf, type Building, type Floor, type Furniture, type Pet, type StartView } from "../model.ts";
 
 import { pathLength, pipePath, pointAlong, type P3 } from "../geometry/runs.ts";
 import { pipePieces, poolAreas, poolNodeAt, poolWallNormal, underBasin, PIPE_IDLE, type PipePiece } from "../pool-runs.ts";
@@ -362,6 +362,7 @@ export class Fp3dView3d extends LitElement {
     cleanButton: { attribute: false },
     roomLabels: { attribute: false },
     floorStack: { attribute: false },
+    decorativeFloors: { attribute: false },
     panelOpen: { attribute: false },
     controlsRight: { attribute: false },
     keepView: { attribute: false },
@@ -587,6 +588,8 @@ export class Fp3dView3d extends LitElement {
   declare roomLabels: boolean;
   /** Floors below an opened floor: dimmed, stacked (the house up to it) or hidden. */
   declare floorStack: FloorStack;
+  /** Decorative floors are inert (default); the editor works on them like on any other floor. */
+  declare decorativeFloors: boolean;
   private declare _thumbs: { floorId: string; url: string }[];
   /** The phone's house check is under way: no glass card may lie over the window it shows. */
   private declare _cardsQuiet: boolean;
@@ -862,6 +865,7 @@ export class Fp3dView3d extends LitElement {
     this.cleanButton = false;
     this.roomLabels = true;
     this.floorStack = "dim";
+    this.decorativeFloors = true;
     this._low = false;
     this.panelOpen = false;
     this.controlsRight = false;
@@ -1076,8 +1080,11 @@ export class Fp3dView3d extends LitElement {
         onContextLost: () => noteContextLost(GUARD_VERSION, startedAt, Date.now(), document.hidden),
         onRoomTap: (floorId, roomId) => this.fire("room-tap", { floorId, roomId }),
         onFloorTap: (floorId) => this.fire("floor-tap", { floorId }),
-        floorInfo: (floor) =>
-          floor.rooms.length === 1 ? translate(this.hass, "floor_rooms_one") : translate(this.hass, "floor_rooms", { n: floor.rooms.length }),
+        floorInfo: (floor) => {
+          // decoration is not counted (a floor with only a garden of one's own names no rooms)
+          const n = floor.rooms.filter((r) => !r.decorative).length;
+          return !n ? "" : n === 1 ? translate(this.hass, "floor_rooms_one") : translate(this.hass, "floor_rooms", { n });
+        },
         onBack: () => this.fire("back", {}),
         onDeviceTap: (id, x, y) => this.onDeviceTap(id, x, y),
         onDeviceHold: (id, x, y) => this.onDeviceHold(id, x, y),
@@ -1112,6 +1119,7 @@ export class Fp3dView3d extends LitElement {
       this.viewer.setFurnishTypes(this.furnishTypes ?? null);
       this.viewer.setAnchorCallback((i, x, y, on, scale, facing) => this.placeHolo(i, x, y, on, scale, facing));
       this.viewer.setFloorStack(this.floorStack);
+      this.viewer.setDecorativeFloors(this.decorativeFloors);
       this.viewer.setStats(this.showStats || diagnosticsActive());
       countView("3d");
       this.viewer.setAutoOrbit(this.autoOrbit ? 0.06 : 0);
@@ -1254,6 +1262,7 @@ export class Fp3dView3d extends LitElement {
     if (changed.has("keepRoof")) v.setKeepRoof(this.keepRoof);
     if (changed.has("hideRoof") || changed.has("rooms")) v.setHideRoof(this.roofHidden);
     if (changed.has("floorStack")) v.setFloorStack(this.floorStack);
+    if (changed.has("decorativeFloors")) v.setDecorativeFloors(this.decorativeFloors);
     // the newest setting wins: a style chosen anew for this screen (device, card, template) ends one set by voice or an action
     const restyled = (["theme", "themeEvening", "themeNight"] as const).some((k) => changed.has(k) && changed.get(k) !== undefined);
     if (restyled && this._styleOverride) this.setStyleOverride("reset", null);
@@ -4473,7 +4482,11 @@ export class Fp3dView3d extends LitElement {
     const v = this.viewer;
     if (!b || !v || this._walk) return;
     const roomId = this.roomId;
-    const withRooms = b.floors.filter((f) => f.rooms.some((r) => r.points.length >= 3));
+    // a floor of the home's own: the walk starts in one's own flat, not in a decorative floor (all of them in a house drawn
+    // as decoration only)
+    const drawn = b.floors.filter((f) => f.rooms.some((r) => r.points.length >= 3));
+    const own = drawn.filter((f) => !isDecorative(f));
+    const withRooms = own.length ? own : drawn;
     const byRoom = roomId ? withRooms.find((f) => f.rooms.some((r) => r.id === roomId)) : undefined;
     const floor = byRoom ?? withRooms.find((f) => f.id === this.floorId) ?? [...withRooms].sort((x, y) => Math.abs(x.elevation) - Math.abs(y.elevation))[0];
     if (!floor) return;
@@ -5320,7 +5333,8 @@ export class Fp3dView3d extends LitElement {
       const rooms = new Map(zonesOf(floor).map((r) => [r.id, r.name] as const));
       for (const o of floor.openings) {
         const e = this.openingLinks?.get(o.id);
-        if (!e) continue;
+        // decoration (a neighbour's window) is no window of one's own to report
+        if (!e || onDecorativeRoom(b, floor.id, o.room_id)) continue;
         const kind = o.type === "garage" ? "garage" : o.type === "door" ? "door" : "window";
         // open as the 3D view shows it: the sash or door turned, a garage door up; tilted on its own
         const s = openingState(hass, e, o.type);
