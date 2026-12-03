@@ -293,6 +293,29 @@ def test_studio_key_signs_studio_furniture_only(monkeypatch: pytest.MonkeyPatch)
         assert err.value.code == "bad_signature"
 
 
+def test_poly_parts_are_accepted_with_their_outline() -> None:
+    """A poly (4.0.7): 3 to 24 points inside its box, pushed along an axis; a point outside or too few are refused."""
+    private, keys = _key()
+    shaped = copy.deepcopy(PAYLOAD)
+    box = {"x": 0, "z": 0.2, "w": 1, "d": 0.6, "y": 0, "h": 0.5, "color": "wood"}
+    shaped["items"][0]["parts"] = [
+        {"shape": "poly", **box, "pts": [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5]], "edges": True},
+        {"shape": "poly", "axis": "z", **box, "pts": [[-0.5, -0.5], [0.5, 0], [0.5, 0.5], [-0.5, 0]]},
+    ]
+    payload = packs.verify_pack(_sign(private, keys, shaped), keys)
+    assert payload["items"][0]["parts"][0]["pts"] == [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5]]
+    assert payload["items"][0]["parts"][1]["axis"] == "z"
+    for pts in (
+        [[-0.5, -0.5], [0.6, -0.5], [-0.5, 0.5]],
+        [[-0.5, -0.5], [0.5, -0.5]],
+        [[0, 0, 0], [0.1, 0, 0], [0, 0.1, 0]],
+    ):
+        bad = copy.deepcopy(shaped)
+        bad["items"][0]["parts"][0]["pts"] = pts
+        with pytest.raises(packs.PackError):
+            packs.verify_pack(_sign(private, keys, bad), keys)
+
+
 def test_a_newer_part_shape_asks_for_an_update() -> None:
     """An unknown value of a newer pack asks for an update (voluptuous and Probatio); other faults stay errors."""
     item = copy.deepcopy(PAYLOAD["items"][0])

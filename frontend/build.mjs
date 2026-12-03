@@ -3,6 +3,7 @@
 import { build, context } from "esbuild";
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { resolve as resolvePath } from "node:path";
 
 const out = "../custom_components/neonplan3d/frontend";
 const watch = process.argv.includes("--watch");
@@ -28,7 +29,25 @@ const langHash = createHash("sha256")
   .update(LANGS.map((l) => (existsSync(`lang/${l}.json`) ? readFileSync(`lang/${l}.json`, "utf8").replace(/\r\n/g, "\n") : "")).join("\n"))
   .digest("hex")
   .slice(0, 12);
-const cardEditorConfig = { ...common, entryPoints: ["src/card-editor.ts"], outfile: `${out}/neonplan3d-card-editor.js`, define: { __FP3D_LANG_HASH__: JSON.stringify(langHash) } };
+// the editor and the card's visual editor take the texts from the main bundle, which is always loaded before them
+// (main.ts puts its module on globalThis.__fp3dI18n): src/i18n.ts is not bundled into them a second time
+const I18N = resolvePath("src/i18n.ts");
+const I18N_EXPORTS = ["languageCode", "languageReady", "loadLanguage", "addTexts", "translate", "formatNumber"];
+const sharedI18n = {
+  name: "shared-i18n",
+  setup(b) {
+    b.onResolve({ filter: /(^|[\\/])i18n\.ts$/ }, (args) => (resolvePath(args.resolveDir, args.path) === I18N ? { path: "i18n", namespace: "fp3d-shared" } : undefined));
+    b.onLoad({ filter: /.*/, namespace: "fp3d-shared" }, () => ({
+      loader: "js",
+      contents: [
+        "const m = () => globalThis.__fp3dI18n || (() => { throw new Error('NeonPlan 3D: the editor needs the main bundle loaded first'); })();",
+        "export const EXTRA_LANGUAGES = m().EXTRA_LANGUAGES;",
+        ...I18N_EXPORTS.map((n) => `export const ${n} = (...a) => m().${n}(...a);`),
+      ].join("\n"),
+    }));
+  },
+};
+const cardEditorConfig = { ...common, entryPoints: ["src/card-editor.ts"], outfile: `${out}/neonplan3d-card-editor.js`, define: { __FP3D_LANG_HASH__: JSON.stringify(langHash) }, plugins: [sharedI18n] };
 const version = JSON.parse(readFileSync("../custom_components/neonplan3d/manifest.json", "utf8")).version;
 // the editor is only needed by admins who open it, so it is a bundle of its own as well
 // (it draws furniture previews with the 3D bundle, so it knows that bundle's hash too; card templates use the card editor)
@@ -36,6 +55,7 @@ const editorConfig = (viewerHash, locateHash, cardEditorHash, osmHash) => ({
   ...common,
   entryPoints: ["src/components/editor.ts"],
   outfile: `${out}/neonplan3d-editor.js`,
+  plugins: [sharedI18n],
   define: {
     __FP3D_VIEWER_HASH__: JSON.stringify(viewerHash),
     __FP3D_LANG_HASH__: JSON.stringify(langHash),
@@ -181,7 +201,7 @@ function copyFonts() {
 // 3D 928 KB on 2026-11-21: a finger or the mouse on a pin, a name or a glass card turns and zooms the house (#1248, #1271)
 // 3D 940 KB on 2026-11-23: the fixes of 4.0.2 (camera cones over steps, a terrace's row on the map, robots across floors)
 // locate 170 KB on 2026-11-25: it carries the wall maths of the plan, which grew by the rule for walls in line (#1326) – it had stood at 160.0
-const BUDGET = { "neonplan3d.js": 870 * 1024, "neonplan3d-fun.js": 40 * 1024, "neonplan3d-voice.js": 60 * 1024, "neonplan3d-locate.js": 170 * 1024, "neonplan3d-osm.js": 20 * 1024, "neonplan3d-timetravel.js": 120 * 1024, "neonplan3d-3d.js": 940 * 1024, "neonplan3d-editor.js": 1160 * 1024, "neonplan3d-card-editor.js": 340 * 1024 };
+const BUDGET = { "neonplan3d.js": 870 * 1024, "neonplan3d-fun.js": 40 * 1024, "neonplan3d-voice.js": 60 * 1024, "neonplan3d-locate.js": 170 * 1024, "neonplan3d-osm.js": 20 * 1024, "neonplan3d-timetravel.js": 120 * 1024, "neonplan3d-3d.js": 944 * 1024, "neonplan3d-editor.js": 1160 * 1024, "neonplan3d-card-editor.js": 340 * 1024 };
 
 copyFonts();
 if (watch) {

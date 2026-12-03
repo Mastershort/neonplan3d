@@ -11,7 +11,7 @@ import { fitParts } from "../pack-scale.ts";
 import { hasLiveParts, liveKey, type PartBind } from "../live-parts.ts";
 import { binColors, binShape, householdCountry, mailboxShape, type BinShape, type MailboxShape } from "../household.ts";
 import type { Floor } from "../model.ts";
-import { ALWAYS, DEG, EDGE_TOP, GeoBuffer, LineBuffer, pushLoft, pushLyingCyl, pushPrism, shade } from "./geo.ts";
+import { ALWAYS, DEG, EDGE_TOP, GeoBuffer, LineBuffer, pushLoft, pushLyingCyl, pushPrism, pushSlab, shade } from "./geo.ts";
 import { hexColor, naturalPalette, palette } from "./palette.ts";
 import { finishTargetOf, finishTargets } from "../finishes.ts";
 
@@ -143,6 +143,27 @@ class Builder {
         this.line(lo[i], hi[i], y0, y1, edges);
       }
     }
+  }
+
+  /** A prism from one face (local x, y, z points) pushed along `dir`; `edges` outlines it (no bottom outline when pushed up). */
+  slab(face: [number, number, number][], dir: [number, number, number], side: number, top = side, edges: Color | null = null): void {
+    const o = this.tf(0, 0);
+    const e = this.tf(dir[0], dir[2]);
+    const d: [number, number, number] = [e[0] - o[0], dir[1], e[1] - o[1]];
+    const f = face.map(([x, y, z]): [number, number, number] => {
+      const p = this.tf(x, z);
+      return [p[0], y, p[1]];
+    });
+    pushSlab(this.buf, f, d, side, top);
+    if (!edges) return;
+    const up = Math.abs(d[0]) + Math.abs(d[2]) < 1e-6;
+    const far = (a: number[]) => [a[0] + d[0], a[1] + d[1], a[2] + d[2]];
+    f.forEach((a, i) => {
+      const b = f[(i + 1) % f.length];
+      if (!up) this.lines.seg(a, b, edges, ALWAYS);
+      this.lines.seg(far(a), far(b), edges, ALWAYS);
+      this.lines.seg(a, far(a), edges, ALWAYS);
+    });
   }
 
   /** Box with bevelled top and bottom edges (cushions, mattresses, arm rests). */
@@ -2006,7 +2027,15 @@ function packModel(
     const edges = p.edges === "glow" ? EDGE_TOP : p.edges === "faint" ? EDGE_FAINT : p.edges ? EDGE_FURN : null;
     // a turned part draws through a builder whose coordinates turn around the part's centre
     const bb = p.rot ? b.rotated(p.x * w, p.z * d, p.rot) : b;
-    if (p.shape === "cyl" && (p.axis === "x" || p.axis === "z")) {
+    if (p.shape === "poly" && (p.pts?.length ?? 0) >= 3) {
+      // a polygon in the part's own box (fractions of it), pushed along its axis: up (a plate), across x or along z
+      const X = (a: number) => (p.x + a * p.w) * w;
+      const Z = (c: number) => (p.z + c * p.d) * d;
+      const Y = (c: number) => y0 + (c + 0.5) * (y1 - y0);
+      const ax = p.axis ?? "y";
+      const face = p.pts!.map(([a, c]): [number, number, number] => (ax === "y" ? [X(a), y0, Z(c)] : ax === "z" ? [X(a), Y(c), Z(-0.5)] : [X(-0.5), Y(c), Z(a)]));
+      bb.slab(face, ax === "y" ? [0, y1 - y0, 0] : ax === "z" ? [0, 0, p.d * d] : [p.w * w, 0, 0], side, top, edges);
+    } else if (p.shape === "cyl" && (p.axis === "x" || p.axis === "z")) {
       bb.lyingCyl(p.axis, p.x * w, p.z * d, y0, y1, p.axis === "x" ? p.w * w : p.d * d, p.axis === "x" ? p.d * d : p.w * w, side, top, 14, edges);
     } else if (p.shape === "cyl") bb.cyl(p.x * w, p.z * d, (Math.min(p.w * w, p.d * d)) / 2, y0, y1, side, top, 14, edges);
     else if (p.shape === "loft") {

@@ -276,8 +276,10 @@ export class FurnitureLibrary extends LitElement {
     const recent = this._recent.map((k) => byKey.get(k)).filter((e): e is LibraryEntry => !!e && hitKeys.has(e.key));
     const favs = this._fav.map((k) => byKey.get(k)).filter((e): e is LibraryEntry => !!e && hitKeys.has(e.key));
     const sections = KINDS.map((kind) => ({ kind, cards: cardsOf(hits, kind) })).filter((s) => s.cards.length);
-    // with nothing open among the sections that have hits, the first one opens by itself
-    const firstOpen = sections.length && !sections.some((s) => this._open.has(s.kind)) ? sections[0].kind : null;
+    // with nothing open among the sections that have hits, the first one opens by itself ("My furniture", the user's
+    // own pieces from a workshop, is always open on top, like the favourites)
+    const regular = sections.filter((s) => s.kind !== "mine");
+    const firstOpen = regular.length && !regular.some((s) => this._open.has(s.kind)) ? regular[0].kind : null;
     const anyLocked = this.entries.some((e) => e.locked);
     return html`${this.renderDetail()}<input
         class="fp3d-search"
@@ -315,7 +317,7 @@ export class FurnitureLibrary extends LitElement {
       ${!hits.length ? html`<p class="fp3d-lib-hint">${t("furniture_search_none")}</p>` : nothing}
       ${recent.length ? this.section("recent", `🕘 ${t("lib_recent")}`, recent.map(single), searching, true) : nothing}
       ${favs.length ? this.section("fav", `★ ${t("lib_favorites")}`, favs.map(single), searching, true) : nothing}
-      ${sections.map((s) => this.section(s.kind, t(`lib_kind_${s.kind}`), s.cards, searching || s.kind === firstOpen, false))}`;
+      ${sections.map((s) => this.section(s.kind, t(`lib_kind_${s.kind}`), s.cards, searching || s.kind === firstOpen, s.kind === "mine"))}`;
   }
 
   private section(key: string, title: string, cards: LibraryCard[], searching: boolean, special: boolean) {

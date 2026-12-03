@@ -54,7 +54,7 @@ _METRES = vol.All(vol.Coerce(float), vol.Range(min=0.01, max=10))
 # and height of the item height. A cylinder's diameter is the smaller of w and d.
 PART_SCHEMA = vol.Schema(
     {
-        vol.Required("shape"): vol.In(["box", "cyl", "loft"]),
+        vol.Required("shape"): vol.In(["box", "cyl", "loft", "poly"]),
         vol.Required("x"): _FRACTION,
         vol.Required("z"): _FRACTION,
         vol.Required("w"): _SPAN,
@@ -77,8 +77,13 @@ PART_SCHEMA = vol.Schema(
         vol.Optional("tz"): _FRACTION,
         vol.Optional("tw"): _SPAN,
         vol.Optional("td"): _SPAN,
-        # cylinder axis: upright (default) or lying along x or z (wheels, rollers)
+        # cylinder axis: upright (default) or lying along x or z (wheels, rollers); a poly is pushed along it
         vol.Optional("axis"): vol.In(["x", "y", "z"]),
+        # poly (4.0.7): its outline in the part's own box, 3 to 24 points in fractions of it (a winder's wedge, a
+        # stringer's side view); an older NeonPlan draws the box
+        vol.Optional("pts"): vol.All(
+            [vol.All(vol.ExactSequence([_FRACTION, _FRACTION]), vol.Coerce(list))], vol.Length(min=3, max=24)
+        ),
         # turn of the part around its own centre (degrees around the vertical axis): spiral steps, diagonals
         vol.Optional("rot"): vol.All(vol.Coerce(float), vol.Range(min=-360, max=360)),
         # free sizes (1.23): the measures that stay when the item is resized ("w", "d", "h" or several): legs,

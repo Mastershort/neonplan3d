@@ -3,6 +3,7 @@
 // checked its signature and binding like a furniture pack's, so what runs here is what we signed.
 
 import type { Building, Floor, Furniture, OutdoorArea, PoolPipe, PoolPort, Room, Vec2 } from "./model.ts";
+import type { PackItem } from "./packs.ts";
 import type { PipePlanner } from "./pipe-planner.ts";
 import type { HomeAssistant } from "./types.ts";
 
@@ -202,6 +203,21 @@ export interface ModuleHost {
   pickSpot?(hint: string): Promise<{ floorId: string; x: number; z: number } | null>;
   /** Shows a piece of furniture to the user (one the module just added): the editor opens its floor and selects it. */
   select?(furnitureId: string): void;
+  /** Opens one of the module's pages (see `NeonModule.pages`) in the editor's settings. */
+  openPage?(pageId: string): void;
+}
+
+/**
+ * A page of its own a module adds to the editor's settings, under Extensions (a workshop to build furniture in): its
+ * fields, and beside them an item in 3D that can be turned and looked at from every side while the fields change it.
+ */
+export interface ModulePage {
+  /** Unique among all modules (best the module's id and a name). */
+  id: string;
+  title: string;
+  fields: ModuleField[];
+  /** What stands in the 3D view beside the fields, on a floor of its own; none: no 3D view. */
+  preview?: PackItem | null;
 }
 
 /**
@@ -507,6 +523,8 @@ export type ModuleField =
   | { kind: "entity"; label: string; value: string | null; auto?: string | null; filter(id: string): boolean; set(v: string | null): void }
   | { kind: "select"; label: string; value: string; options: { id: string; label: string }[]; set(v: string): void }
   | { kind: "check"; label: string; value: boolean; set(v: boolean): void }
+  /** A line of text (a name), set when the field is left. */
+  | { kind: "input"; label: string; value: string; placeholder?: string; set(v: string): void }
   /** A plain number (a fixed flow rate stamped on a pump, #987); empty = none. */
   | { kind: "number"; label: string; value: number | null; step?: number; min?: number; max?: number; placeholder?: string; hint?: string; set(v: number | null): void }
   | { kind: "button"; label: string; primary?: boolean; title?: string; onTap(): void }
@@ -578,6 +596,8 @@ export interface NeonModule {
   menuSheets?(host: ModuleHost): ModuleSheet[];
   /** Entries the module offers in the editor's furniture library. */
   libraryEntries?(host: ModuleHost): ModuleLibraryEntry[];
+  /** Pages of its own in the editor's settings, under Extensions. */
+  pages?(host: ModuleHost): ModulePage[];
   /** The module's knowledge about drawing pipes (the host's pipe tools show only with it). */
   pipes?: PipeRules;
   /** Pool Pro: the pools as the voice modules ask for them. */
@@ -767,6 +787,11 @@ export function modulePipeRules(): PipeRules | null {
 /** Whether any module is loaded (the view then asks it on every change). */
 export function anyModule(): boolean {
   return loaded.size > 0;
+}
+
+/** The pages every module adds to the settings. */
+export function modulePages(host: ModuleHost): ModulePage[] {
+  return collect((m) => m.pages?.(host));
 }
 
 function collect<T>(pick: (m: NeonModule) => T[] | undefined | null): T[] {

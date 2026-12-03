@@ -10,6 +10,8 @@ import { isElectric, packItemName, packName, packType, type FurniturePack, type 
 
 /** What an item is; the library's sections, in this order. */
 export const KINDS = [
+  // furniture the user built (a module's workshop) comes first
+  "mine",
   "sofa",
   "seating",
   "table",
@@ -389,6 +391,7 @@ const OUTDOOR_ROOMS = new Set<Room>(["garden"]);
 
 /** Everyday words (German and English) that find a kind: "Lampe" finds the lights, "Schrank" the cabinets. */
 const KIND_WORDS: Record<Kind, string> = {
+  mine: "meine eigene werkstatt mine own workshop",
   sofa: "sofa couch",
   seating: "stuhl sessel hocker bank sitz chair stool bench seat",
   table: "tisch table",
