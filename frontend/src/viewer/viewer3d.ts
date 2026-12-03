@@ -9,7 +9,7 @@ import type { HassEntity } from "../types.ts";
 import { AdditiveBlending, CustomBlending, DstColorFactor, OneMinusDstColorFactor, NormalBlending, OneFactor, OneMinusSrcAlphaFactor, RingGeometry, Fog, CircleGeometry, Box3, CanvasTexture, ClampToEdgeWrapping, Color, BackSide, DoubleSide, FrontSide, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MultiplyBlending, OrthographicCamera, PerspectiveCamera, Points, PointsMaterial, PlaneGeometry, Raycaster, RepeatWrapping, Scene, SRGBColorSpace, TextureLoader, type Texture, Float32BufferAttribute, Uint32BufferAttribute, DynamicDrawUsage, BufferGeometry as Geometry, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget, type Material, BufferGeometry } from "three";
 import type { Building, Floor, Furniture, Room, StartView, Vec2 } from "../model.ts";
 import { markLit, recolorLamps, SHADE_SENTINEL, shadeFactors } from "./lamp-colors.ts";
-import { centroid, GANG_TYPES, labelPoint, gateSpans, outdoorSurface, outdoorTopAt, outdoorZones, pointInPolygon, openingStyle, setTerrain, WALL_LAMP_Y, zonesOf } from "../model.ts";
+import { centroid, GANG_TYPES, labelPoint, gateSpans, outdoorSurface, outdoorTopAt, outdoorZones, pointInPolygon, openingStyle, setTerrain, FLOOD_LAMP_Y, WALL_LAMP_Y, zonesOf } from "../model.ts";
 import { placeWallPlate } from "../geometry/walls.ts";
 import { buildEarth } from "./earth.ts";
 import { clampIntoRoom } from "../geometry/snap.ts";
@@ -196,7 +196,7 @@ export interface TrailSpot {
   age: number;
 }
 
-export type LampModel = "ceiling" | "downlight" | "spot" | "panel" | "pendant" | "fan" | "floor" | "uplight" | "table" | "wall" | "strip" | "bollard" | "garden";
+export type LampModel = "ceiling" | "downlight" | "spot" | "panel" | "pendant" | "fan" | "floor" | "uplight" | "table" | "wall" | "strip" | "bollard" | "garden" | "flood";
 
 /** Piece of energy cable (floor-local coordinates); the flow runs from a to b. */
 /** A ray from the camera through the pointer, in building coordinates (heights above the ground). */
@@ -386,6 +386,9 @@ const LAMP_SHADE = 0x1d2946;
 /** Lamps that hang from the ceiling (hidden in the cut view). */
 /** LED strips mounted below this height (metres) light upwards instead of down. */
 const LOW_STRIP = 1.0;
+/** Outdoor floodlight: how far it looks down (degrees) and how far ahead its light falls (metres). */
+const FLOOD_TILT = 45;
+const FLOOD_REACH = 2.2;
 const HANGING = new Set<LampModel>(["ceiling", "downlight", "spot", "panel", "pendant", "fan", "strip"]);
 const FLASH_MS = 450;
 const EFFECT_MS = 125;
@@ -407,6 +410,7 @@ const LAMP_SIZE: Record<LampModel, [number, number, number]> = {
   table: [0.26, 0.26, 0.45],
   wall: [0.22, 0.12, 0.2],
   strip: [2, 0.04, 0.03],
+  flood: [0.22, 0.14, 0.18],
 };
 
 interface FloorMaterials {
@@ -2997,6 +3001,8 @@ export class FloorplanViewer {
         strip: [base + Math.max(0.02, h) - 0.01, base < LOW_STRIP ? "up" : "ceiling"],
         bollard: [base + h - 0.08, "ceiling"],
         garden: [base + h, "up"],
+        // an outdoor floodlight: the light falls on the ground in front of the wall (see below)
+        flood: [base + h / 2, "ceiling"],
       };
       const [y0, kind] = d.lamp ? kinds[d.lamp] : [d.y, "omni" as LightKind];
       const y = d.lightY ?? y0;
@@ -3022,6 +3028,13 @@ export class FloorplanViewer {
           continue;
         }
         // a wall lamp from a pack shines from its glowing parts (the lantern's glass), not from in front of it (#680)
+        if (d.lamp === "flood") {
+          // a floodlight shines away from the wall and down: the source stands out in front of it
+          const a = (d.rotation ?? 0) * DEG;
+          const ahead = FLOOD_REACH * Math.cos(FLOOD_TILT * DEG);
+          out.push({ x: d.x - Math.sin(a) * ahead, y, z: d.z + Math.cos(a) * ahead, color, level: Math.min(1, glow.level * 1.25), kind, room });
+          continue;
+        }
         const at = this.packLightAt(d);
         out.push({ x: at ? at[0] : d.x, y: at ? at[1] : y, z: at ? at[2] : d.z, color, level: glow.level, kind, room });
       }
@@ -4324,6 +4337,7 @@ export class FloorplanViewer {
         strip: base + Math.max(0.02, h) - 0.01,
         bollard: base + h - 0.08,
         garden: base + h - 0.03,
+        flood: base + h / 2,
       }[d.lamp];
       const many = this.packLightsAt(d);
       // a wall light glows in front of the wall
@@ -4344,6 +4358,7 @@ export class FloorplanViewer {
             hc.push(...glow.color.map((c) => c * glow.level * 0.7 * 0.6));
           } else push(d.x + Math.cos(ang) * w * t, d.z + Math.sin(ang) * w * t, 0.6);
         }
+      else if (d.lamp === "flood") push(d.x - Math.sin(ang) * (dd / 2 + 0.04), d.z + Math.cos(ang) * (dd / 2 + 0.04));
       else if (d.lamp === "wall") {
         const at = this.packLightAt(d);
         if (at) {
@@ -4353,6 +4368,31 @@ export class FloorplanViewer {
       }
       else if (many.length) for (const p of many) push(p[0], p[2], 0.8);
       else push(d.x, d.z);
+      if (this.highQuality && d.lamp === "flood") {
+        // a soft beam from the glass down to the ground in front of the wall
+        const top = new Color(...glow.color.map((c) => c * 0.07 * glow.level) as [number, number, number]);
+        const bottom = new Color(0, 0, 0);
+        const fx = -Math.sin(ang);
+        const fz = Math.cos(ang);
+        const ahead = Math.max(0.5, y / Math.tan(FLOOD_TILT * DEG));
+        const cx0 = d.x + fx * (dd / 2);
+        const cz0 = d.z + fz * (dd / 2);
+        const cx1 = d.x + fx * ahead;
+        const cz1 = d.z + fz * ahead;
+        const r0 = Math.max(0.05, w / 2);
+        const r1 = (0.9 + 0.5 * glow.level) * Math.max(1, ahead / 3);
+        const n = 16;
+        for (let i = 0; i < n; i++) {
+          const a0 = (i / n) * Math.PI * 2;
+          const a1 = ((i + 1) / n) * Math.PI * 2;
+          const t0 = [cx0 + Math.cos(a0) * r0 * fz, y + Math.sin(a0) * r0, cz0 - Math.cos(a0) * r0 * fx];
+          const t1 = [cx0 + Math.cos(a1) * r0 * fz, y + Math.sin(a1) * r0, cz0 - Math.cos(a1) * r0 * fx];
+          const b0 = [cx1 + Math.cos(a0) * r1, 0.02, cz1 + Math.sin(a0) * r1];
+          const b1 = [cx1 + Math.cos(a1) * r1, 0.02, cz1 + Math.sin(a1) * r1];
+          cones.tri(t0, b0, b1, top, bottom, bottom);
+          cones.tri(t0, b1, t1, top, bottom, top);
+        }
+      }
       if (this.highQuality && (d.lamp === "downlight" || d.lamp === "spot")) {
         // soft cone from the lamp to the floor, fading towards the floor – one under each spot of a track (#1034)
         const top = new Color(...glow.color.map((c) => c * 0.09 * glow.level) as [number, number, number]);
@@ -7189,6 +7229,47 @@ export function pushLampModel(
       const y0 = d.base ?? WALL_LAMP_Y;
       box(-w / 2 + 0.03, w / 2 - 0.03, -dd / 2, -dd / 2 + 0.02, y0, y0 + h, LAMP_BODY);
       box(-w / 2, w / 2, -dd / 2 + 0.02, dd / 2, y0 + h * 0.15, y0 + h * 0.85, shadeCol);
+      break;
+    }
+    case "flood": {
+      // an outdoor floodlight: a plate on the wall (back at -z), a short arm, and a flat housing tilted down
+      // with its glass facing away from the wall
+      const y0 = d.base ?? FLOOD_LAMP_Y;
+      const cy = y0 + h / 2;
+      box(-0.03, 0.03, -dd / 2, -dd / 2 + 0.02, cy - 0.05, cy + 0.05, LAMP_BODY);
+      box(-0.012, 0.012, -dd / 2 + 0.02, -dd / 2 + 0.06, cy - 0.012, cy + 0.012, LAMP_BODY);
+      const tilt = FLOOD_TILT * DEG;
+      const ct = Math.cos(tilt);
+      const st = Math.sin(tilt);
+      // local: x across, y up, z out from the wall; the housing turns about x so its front looks down
+      const zc = -dd / 2 + 0.06 + (dd - 0.06) / 2;
+      const depth = Math.max(0.03, dd - 0.06);
+      const P = (lx: number, ly: number, lz: number): number[] => {
+        // turned about x so that the front (+z) dips: a point ahead of the centre goes down
+        const y = ly * ct - lz * st;
+        const z = ly * st + lz * ct + zc;
+        return [d.x + lx * ca - z * sa, cy + y, d.z + lx * sa + z * ca];
+      };
+      const hw = w / 2;
+      const hh = h / 2;
+      const hd = depth / 2;
+      const quad = (a: number[], b: number[], c: number[], e: number[], col: number) => {
+        const cc = new Color(col);
+        buf.tri(a, b, c, cc, cc, cc);
+        buf.tri(a, c, e, cc, cc, cc);
+        buf.tri(a, c, b, cc, cc, cc);
+        buf.tri(a, e, c, cc, cc, cc);
+      };
+      const c = [P(-hw, -hh, -hd), P(hw, -hh, -hd), P(hw, hh, -hd), P(-hw, hh, -hd), P(-hw, -hh, hd), P(hw, -hh, hd), P(hw, hh, hd), P(-hw, hh, hd)];
+      quad(c[0], c[1], c[2], c[3], LAMP_BODY);
+      quad(c[0], c[1], c[5], c[4], LAMP_BODY);
+      quad(c[3], c[2], c[6], c[7], LAMP_BODY);
+      quad(c[0], c[3], c[7], c[4], LAMP_BODY);
+      quad(c[1], c[2], c[6], c[5], LAMP_BODY);
+      // the glass: a little inset on the front
+      const g = [P(-hw + 0.015, -hh + 0.015, hd + 0.002), P(hw - 0.015, -hh + 0.015, hd + 0.002), P(hw - 0.015, hh - 0.015, hd + 0.002), P(-hw + 0.015, hh - 0.015, hd + 0.002)];
+      quad(c[4], c[5], c[6], c[7], LAMP_BODY);
+      quad(g[0], g[1], g[2], g[3], shadeCol);
       break;
     }
     case "strip": {

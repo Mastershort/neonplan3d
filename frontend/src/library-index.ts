@@ -140,6 +140,7 @@ const BASIC: Record<string, [Kind, Room[]]> = {
   led_strip: ["lamp", []],
   lamp_bollard: ["lamp", ["garden"]],
   lamp_garden: ["lamp", ["garden"]],
+  lamp_flood: ["lamp", ["garden"]],
   radiator: ["heating", []],
   ac_unit: ["heating", []],
   sofa: ["sofa", ["living"]],

@@ -3973,7 +3973,7 @@ export class Fp3dView3d extends LitElement {
       ? outdoorGround(floor, f.x, f.z) + (f.mount_y ?? 0)
       : f.mount_y != null && !item
       ? f.mount_y
-      : item || model === "wall" || model === "strip"
+      : item || model === "wall" || model === "flood" || model === "strip"
       ? mountBase(floor, f)
       : model === "table"
         ? surfaceHeight(floor, f.x, f.z, f.h)
@@ -4008,6 +4008,7 @@ export class Fp3dView3d extends LitElement {
       strip: f.upright ? base + f.w + 0.15 : Math.max(0.3, base - 0.2),
       bollard: base + f.h + 0.25,
       garden: base + f.h + 0.25,
+      flood: base + f.h + 0.2,
     }[model];
     return {
       // a lamp without a light keeps a key of its own (it is drawn, but not tappable)

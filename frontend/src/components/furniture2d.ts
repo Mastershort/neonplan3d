@@ -203,6 +203,9 @@ export function furnitureSymbol(type: string, w: number, d: number): Part[] | ty
     }
     case "lamp_wall":
       return [rect(-w / 2, -d / 2, w / 2, -d / 2 + 0.03, "fp3d-sym-fill"), ellipse(0, 0.01, w * 0.4, d * 0.4)];
+    case "lamp_flood":
+      // the plate on the wall, the housing, and its beam fanning out away from the wall
+      return [rect(-w / 2, -d / 2, w / 2, -d / 2 + 0.03, "fp3d-sym-fill"), rect(-w / 2, -d / 2 + 0.05, w / 2, d / 2), line(-w / 2, d / 2, -w, d / 2 + 0.35), line(w / 2, d / 2, w, d / 2 + 0.35)];
     case "led_strip":
       return [line(-w / 2, 0, w / 2, 0, "fp3d-sym-strong")];
     case "wall_switch":

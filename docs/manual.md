@@ -359,7 +359,7 @@ A selected device has:
 
 ### 4.11 Lamps
 
-Lamps are furniture with a linked light: ceiling light, downlight, surface spot, LED panel, pendant, ceiling fan with light, floor lamp, uplight, table lamp, wall light, LED strip, path light and garden spot.
+Lamps are furniture with a linked light: ceiling light, downlight, surface spot, LED panel, pendant, ceiling fan with light, floor lamp, uplight, table lamp, wall light, LED strip, path light, garden spot and floodlight. The **floodlight** is a light for the facade: it hangs with its back on the wall, at 2.60 m by itself (its own **height above the floor** in the form), its housing tilts 45° down, and its light falls on the ground in front of it – the drive, the yard. Its turn sets where it shines.
 
 - The 3D model glows in the light's colour and brightness. The room's floor and walls are lit too, two coloured ceiling lights mix in between. Light reaches the next room only through doors. A lamp over a stairwell or floor opening (up to 1.5 m beside it) also shines through the opening into the floor below.
 - Colour effects such as a colour loop are animated in 3D.
