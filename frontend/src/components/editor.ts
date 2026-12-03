@@ -27,6 +27,7 @@ import { isOutageSource } from "../outage.ts";
 import { SHOW_PRESENCE } from "../flags.ts";
 import { hasFeature, labOn, manualUrl, registerUrl, released, shopUrl, UNRELEASED } from "../features.ts";
 import { fitText, type HintKey } from "../fit-hints.ts";
+import { REPO_URL, STAR_KEY, starAskDue } from "../star-ask.ts";
 import { FINISH_ROLES, FINISH_SWATCHES, finishHex, finishRolesOf, type FinishRole } from "../finishes.ts";
 import { hasLiveParts, type PackSlot } from "../live-parts.ts";
 import { loadLocate } from "../load-locate.ts";
@@ -476,6 +477,7 @@ export class Fp3dEditor extends LitElement {
     _fixedHint: { state: true },
     _phoneHint: { state: true },
     _diagInvite: { state: true },
+    _starAsk: { state: true },
     _floorMenu: { state: true },
     _openingPreset: { state: true },
     _measureLen: { state: true },
@@ -713,6 +715,8 @@ export class Fp3dEditor extends LitElement {
   /** A one-time invitation for admins to switch on the usage reports (while they are off and it was not closed). */
   private declare _diagInvite: boolean;
   private diagInviteChecked = false;
+  private declare _starAsk: boolean;
+  private starAskChecked = false;
   private fixedPan = false;
   /** Frame the 3D half again after the next render (the roof tool shows the whole house). */
   private reframe3d = false;
@@ -847,6 +851,7 @@ export class Fp3dEditor extends LitElement {
     this._openingPreset = "door";
     this._phoneHint = true;
     this._diagInvite = false;
+    this._starAsk = false;
     this._mapStartOff = false;
     try {
       this._phoneHint = localStorage.getItem("neonplan3d.phoneHint") !== "0";
@@ -1385,8 +1390,32 @@ export class Fp3dEditor extends LitElement {
     }
   }
 
+  /** Once per page: two weeks after the first visit, an admin with a drawn plan is asked for a star (star-ask.ts). */
+  private checkStarAsk(): void {
+    if (this.starAskChecked || !this.hass || !this.isAdmin) return;
+    this.starAskChecked = true;
+    try {
+      const rooms = this._doc.floors.reduce((n, f) => n + f.rooms.length, 0);
+      const due = starAskDue(localStorage.getItem(STAR_KEY), Date.now(), rooms);
+      if (due.store) localStorage.setItem(STAR_KEY, due.store);
+      this._starAsk = due.show;
+    } catch {
+      // no storage: never asked
+    }
+  }
+
+  private closeStarAsk(): void {
+    this._starAsk = false;
+    try {
+      localStorage.setItem(STAR_KEY, "0");
+    } catch {
+      // no storage: gone for this visit
+    }
+  }
+
   protected updated(): void {
     this.checkDiagInvite();
+    this.checkStarAsk();
     // the settings dialog shows its section unfolded (its summary is hidden there)
     if (this._settingsDialog) for (const d of this.renderRoot.querySelectorAll<HTMLDetailsElement>(".fp3d-dialog details")) d.open = true;
     // the item preview is placed in window coordinates; with the 3D view beside the plan an ancestor becomes its
@@ -6344,6 +6373,16 @@ export class Fp3dEditor extends LitElement {
                       ${this.t("diag_invite_look")}
                     </button>
                     <button class="fp3d-btn" @click=${() => this.closeDiagInvite()}>${this.t("diag_invite_later")}</button>
+                  </span>
+                </div>`
+              : nothing}
+            ${this._starAsk && !this._diagInvite
+              ? html`<div class="fp3d-diag-invite" role="note">
+                  <span><b>${this.t("star_title")}</b> ${this.t("star_text")}</span>
+                  <span class="fp3d-diag-invite-buttons">
+                    <a class="fp3d-btn primary" style="text-decoration:none" href=${REPO_URL} target="_blank" rel="noopener" @click=${() => this.closeStarAsk()}>${this.t("star_go")}</a>
+                    <button class="fp3d-btn" @click=${() => this.closeStarAsk()}>${this.t("star_done")}</button>
+                    <button class="fp3d-btn" @click=${() => this.closeStarAsk()}>${this.t("star_no")}</button>
                   </span>
                 </div>`
               : nothing}
