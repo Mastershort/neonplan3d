@@ -18,7 +18,7 @@ import { buildFloorGeometry, SLAB, stairHoleParts, type FloorGeometry } from "./
 import { OrbitControls, type OrbitView } from "./controls.ts";
 import { makeFoldable, type FoldMasks } from "./fold.ts";
 import { CameraProjections, PROJECTION_LAYER, type ProjectionSurface, type ProjectorPose } from "./projection.ts";
-import { pushPackLive } from "./furniture.ts";
+import { pushPackLive, setFarFinish } from "./furniture.ts";
 import { bindValue, hasLiveParts, liveGroups, slotEntity, type PartBind } from "../live-parts.ts";
 import { MIN_SIZE, packGlowCentre, packGlowCentres, pushAwning, pushCameraModel, pushPackGlow, pushPackRobot, pushPackLamp, pushPackMotion, pushPackSpin, screenRect, screenPictureSize, pushFridgeDoors, setLightLook, hasFixedColors } from "./furniture.ts";
 import { pushPipeTube, type PipeTube } from "./pipes.ts";
@@ -1658,7 +1658,14 @@ export class FloorplanViewer {
     } finally {
       this.usePalette();
     }
-    const own = build();
+    // own-colour parts that follow a finish take it in the far build too, or they lag behind the blend (#1250)
+    setFarFinish(true);
+    let own: T;
+    try {
+      own = build();
+    } finally {
+      setFarFinish(false);
+    }
     pairColors(own, nat);
     return own;
   }

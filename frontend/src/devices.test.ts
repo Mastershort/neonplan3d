@@ -13,7 +13,7 @@ test("a lamp switched by a relay takes colour and brightness from its colour ent
   // the bulb unavailable: the relay's own (plain) glow
   assert.deepEqual(lightGlow(relay as never, { ...bulb, state: "unavailable" } as never)!.color, [1, 0.71, 0.28]);
 });
-import { chargerStatus, slatTilt, slatsInverted, coverTiltButtons, isPulseDrive, isRelevant, apOnline, fanSpeed, climateModeGlow, cooktopLevel, onlyColor, fixedGlowColor, colorCapable, appColor, carLocked, areaEntities, otherAreaEntities, roomClimateSensors, roomClimateValue, unassignedEntities, autoPlace, entityName, fridgeDoors, furnitureEntities, groupByDevice, isActive, kindOf, lightGlow, openingEntities, openingOpen, openingState, powerSensorsOf, primaryEntities, roomPanelEntities, windowPosition, confirmEntities, robotRoom, robotRoomAcross, robotRoomSensor, roomKey, vacuumCleaning } from "./devices.ts";
+import { chargerStatus, displayOn, meteredSwitch, waterHeating, slatTilt, slatsInverted, coverTiltButtons, isPulseDrive, isRelevant, apOnline, fanSpeed, climateModeGlow, cooktopLevel, onlyColor, fixedGlowColor, colorCapable, appColor, carLocked, areaEntities, otherAreaEntities, roomClimateSensors, roomClimateValue, unassignedEntities, autoPlace, entityName, fridgeDoors, furnitureEntities, groupByDevice, isActive, kindOf, lightGlow, openingEntities, openingOpen, openingState, powerSensorsOf, primaryEntities, roomPanelEntities, windowPosition, confirmEntities, robotRoom, robotRoomAcross, robotRoomSensor, roomKey, vacuumCleaning } from "./devices.ts";
 import type { Floor, Opening, Room } from "./model.ts";
 import { centroid, newFloor, outdoorZones, pointInPolygon } from "./model.ts";
 import type { HomeAssistant } from "./types.ts";
@@ -95,6 +95,31 @@ test("kinds, active states and light glow", () => {
   assert.ok(lightGlow({ ...hass.states["light.decke"], attributes: { ...hass.states["light.decke"].attributes, brightness: 26 } })!.level > 0.4);
   assert.ok(glow.color[0] > glow.color[2], "2700 K is warm");
   assert.equal(lightGlow(hass.states["light.stehlampe"]), null);
+});
+
+test("a smart plug with a power sensor: the watts light displays and water heaters, not the plug (#1233)", () => {
+  const plug = (id: string, state = "on") => ({ entity_id: id, state, attributes: {}, last_changed: "", last_updated: "" });
+  // only a switch or input_boolean beside a power reading counts as metered
+  assert.equal(meteredSwitch("switch.mikrowelle", 1.2), true);
+  assert.equal(meteredSwitch("input_boolean.pumpe", 0), true);
+  assert.equal(meteredSwitch("switch.mikrowelle", null), false);
+  assert.equal(meteredSwitch("media_player.receiver", 40), false);
+  assert.equal(meteredSwitch(null, 40), false);
+  // a built-in microwave, an AV receiver, a water pump, an integrated dishwasher: their display follows the watts
+  const sw = plug("switch.receiver");
+  assert.equal(displayOn(sw, true, false), false);
+  assert.equal(displayOn(sw, true, true), true);
+  // without a power sensor nothing changes: the plug lights it
+  assert.equal(displayOn(sw, false, false), true);
+  assert.equal(displayOn(plug("switch.receiver", "off"), false, false), false);
+  // a hot water tank on a metered plug: on with 2 W standby is neither heating nor on, 2 kW heats
+  assert.deepEqual(waterHeating(plug("switch.boiler"), 2, 30), { heating: false, on: false });
+  assert.deepEqual(waterHeating(plug("switch.boiler"), 2000, 30), { heating: true, on: true });
+  // without a power sensor the plug heats as before; a water_heater entity keeps its own action and state
+  assert.deepEqual(waterHeating(plug("switch.boiler"), null, 30), { heating: true, on: true });
+  assert.deepEqual(waterHeating({ ...plug("water_heater.boiler", "eco"), attributes: { hvac_action: "idle" } }, 2, 30), { heating: false, on: true });
+  assert.deepEqual(waterHeating({ ...plug("water_heater.boiler", "eco"), attributes: { hvac_action: "heating" } }, 2, 30), { heating: true, on: true });
+  assert.deepEqual(waterHeating(undefined, 500, 30), { heating: true, on: true });
 });
 
 const room: Room = { id: "r", name: "R", area_id: null, points: [[0, 0], [5, 0], [5, 4], [0, 4]], floor_material: "wood" };

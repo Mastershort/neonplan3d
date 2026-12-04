@@ -1273,6 +1273,15 @@ export class Fp3dEditor extends LitElement {
     }
   }
 
+  /**
+   * A style tile in ⚙ Styles: shown in the preview there and taken as the editor's style on this device (#1187: a tile
+   * alone was only the dialog's preview, so the editor came back in Neon the next time).
+   */
+  private pickStyleTile(id: string): void {
+    this._styleSel = id;
+    this.setStyle3d(id);
+  }
+
   private setNames3d(on: boolean): void {
     this._names3d = on;
     try {
@@ -14628,7 +14637,7 @@ export class Fp3dEditor extends LitElement {
                 ${styles
                   .filter((x) => x.group === g)
                   .map(
-                    (x) => html`<button class="fp3d-style-tile" aria-pressed=${x.id === sel} @click=${() => (this._styleSel = x.id)}>
+                    (x) => html`<button class="fp3d-style-tile" aria-pressed=${x.id === sel} @click=${() => this.pickStyleTile(x.id)}>
                       <span class="fp3d-style-dot" style="background:linear-gradient(135deg, ${x.bg?.[0] ?? CLASSIC_BG[x.base][0]}, ${x.palette?.light ?? (x.natural ? "#e9e2d6" : CLASSIC_PALETTE[x.base].light)} 60%, ${x.palette?.line ?? (x.natural ? "#b3885f" : CLASSIC_PALETTE[x.base].line)})"></span>
                       ${name(x)}
                     </button>`,

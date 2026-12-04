@@ -42,6 +42,37 @@ const BASE = palette({
  * homely styles only (the neon looks colour every item themselves).
  */
 let finish: Partial<Record<keyof typeof BASE, number>> | null = null;
+/**
+ * The same finish in a neon look, only for the parts in a colour of their own that follow it (a gaming chair's red
+ * cover) – while farFinish is on, see setFarFinish.
+ */
+let ownFinish: Partial<Record<keyof typeof BASE, number>> | null = null;
+let farFinish = false;
+
+/**
+ * A zoom style builds the house twice and blends from the neon build (far) to the homely one (near). A part in a
+ * colour of its own that follows a finish kept its stock colour in the neon build (a gaming chair's bright red cover)
+ * and only reached the chosen colour (black) right at the end of the blend, long after the rest of the furniture
+ * looked homely (#1250). While on, the neon build gives such parts the placed item's finish as well; plain neon
+ * (no zoom style) keeps their own colour.
+ */
+export function setFarFinish(on: boolean): void {
+  farFinish = on;
+}
+
+/** Builds with the placed item's finish in place (and the neon one of its own-colour parts under a zoom style). */
+function withFinish<T>(f: Pick<Furniture, "finish">, build: () => T): T {
+  const before = finish;
+  const beforeOwn = ownFinish;
+  finish = finishColors(f);
+  ownFinish = farFinish && !finish ? finishColors(f, true) : null;
+  try {
+    return build();
+  } finally {
+    finish = before;
+    ownFinish = beforeOwn;
+  }
+}
 const C = new Proxy(BASE, { get: (t, k) => (finish && typeof k === "string" && k in finish ? finish[k as keyof typeof BASE] : Reflect.get(t, k)) }) as typeof BASE;
 
 /**
@@ -49,8 +80,8 @@ const C = new Proxy(BASE, { get: (t, k) => (finish && typeof k === "string" && k
  * and carcass (#1177): "front" parts take the front finish, "white" parts the carcass finish or, without one, the
  * front finish as before.
  */
-function finishColors(f: Pick<Furniture, "finish">): Partial<Record<keyof typeof BASE, number>> | null {
-  if (!f.finish || !naturalPalette()) return null;
+function finishColors(f: Pick<Furniture, "finish">, always = false): Partial<Record<keyof typeof BASE, number>> | null {
+  if (!f.finish || (!always && !naturalPalette())) return null;
   const out: Partial<Record<keyof typeof BASE, number>> = {};
   const t = finishTargets(f);
   const wood = finishSafe(hexColor(t.wood));
@@ -1686,13 +1717,7 @@ function pushUpright(buf: GeoBuffer, lines: LineBuffer, shadow: GeoBuffer, f: Fu
 }
 
 function buildFurniture(buf: GeoBuffer, lines: LineBuffer, shadow: GeoBuffer, f: Furniture, base: number, still = false): void {
-  const before = finish;
-  finish = finishColors(f);
-  try {
-    buildModel(buf, lines, shadow, f, base, still);
-  } finally {
-    finish = before;
-  }
+  withFinish(f, () => buildModel(buf, lines, shadow, f, base, still));
 }
 
 function buildModel(buf: GeoBuffer, lines: LineBuffer, shadow: GeoBuffer, f: Furniture, base: number, still = false): void {
@@ -2013,13 +2038,15 @@ function packModel(
     // a part in a colour of its own that follows a finish (a gaming chair's red cover, a table's oak top, #1175) takes
     // the placed item's colour for that finish; without one it keeps its own
     const own = p.finish ? finishTargetOf(p.finish) : null;
-    const ownSide = own ? finish?.[own] : undefined;
+    // under a zoom style the neon build takes the finish here as well (#1250)
+    const fin = finish ?? (p.color?.startsWith("#") ? ownFinish : null);
+    const ownSide = own ? fin?.[own] : undefined;
     const side = lit ? glow : (ownSide ?? packColor(p.color, false) ?? C.body);
     // a worktop (a wood part with the packs' dark worktop colour on top) takes a wood finish on its top as well, not
     // only on its front edge (#1143); without a finish it keeps its own top
     const finishedTop = ownSide !== undefined || (p.top === WORKTOP_TOP && finish?.[`${p.color}Top` as keyof typeof BASE] !== undefined);
     // without a top colour, the top is the role's top shade or a little lighter
-    const top = lit ? glow : ownSide !== undefined ? (finish?.[`${own}Top` as keyof typeof BASE] ?? ownSide) : ((finishedTop ? null : packColor(p.top, false)) ?? packColor(p.color, true) ?? shade(side, 1.25).getHex());
+    const top = lit ? glow : ownSide !== undefined ? (fin?.[`${own}Top` as keyof typeof BASE] ?? ownSide) : ((finishedTop ? null : packColor(p.top, false)) ?? packColor(p.color, true) ?? shade(side, 1.25).getHex());
     const y0 = base + p.y * h;
     const y1 = base + Math.min(h, (p.y + p.h) * h);
     const c0 = b.colors.length;
@@ -2222,13 +2249,7 @@ export function pushPackLamp(buf: GeoBuffer, item: PackItem, f: Pick<Furniture, 
   // lamps have no outlines: their edges are dropped; a ceiling fan's turning blades are drawn by pushPackSpin
   const skip = !still && (packSpinAxis(item) || hasLiveParts(item)) ? (p: PackPart) => !!p.spin || !!p.bind : null;
   // the lamp's body takes the placed item's finish like any furniture (#1175); its glowing parts keep the light's colour
-  const before = finish;
-  finish = finishColors(f);
-  try {
-    packModel(new Builder(buf, new LineBuffer(), tf), item, Math.max(MIN_SIZE, f.w), Math.max(MIN_SIZE, f.d), Math.max(0.005, f.h), base, glow, null, skip);
-  } finally {
-    finish = before;
-  }
+  withFinish(f, () => packModel(new Builder(buf, new LineBuffer(), tf), item, Math.max(MIN_SIZE, f.w), Math.max(MIN_SIZE, f.d), Math.max(0.005, f.h), base, glow, null, skip));
 }
 
 /**
@@ -2262,13 +2283,7 @@ export function pushPackLive(buf: GeoBuffer, item: PackItem, w: number, d: numbe
   const lit = bind.kind === "blink" || bind.kind === "glow";
   // the edges move with the part (a neon door keeps its glowing outline); a status light has none
   const b = new Builder(buf, lit ? new LineBuffer() : lines, (x, z) => [x - pivot[0], z - pivot[2]]);
-  const before = finish;
-  finish = finishColors(placed);
-  try {
-    packModel(b, { ...item, size: [W, D, H], parts: lit ? parts.map((p) => ({ ...p, glow: true })) : parts }, W, D, H, -pivot[1], lit ? 0xffffff : null);
-  } finally {
-    finish = before;
-  }
+  withFinish(placed, () => packModel(b, { ...item, size: [W, D, H], parts: lit ? parts.map((p) => ({ ...p, glow: true })) : parts }, W, D, H, -pivot[1], lit ? 0xffffff : null));
   // its own colour: what a status light or a glowing part shows while no entity is linked
   return { pivot, bind, depth: D, rest: packColor(parts[0].color, false) ?? 0xffffff };
 }

@@ -12,6 +12,12 @@ Try all extensions free for 7 days – started in NeonPlan, without payment deta
 - **7-day trial of all extensions:** accounts without a purchase find a card on the extensions page; *Start the trial* installs every Pro add-on and module for 7 days (no payment details, no automatic payment, once per account and installation). The furniture workshop's kits come as a preview (build and look, no saving), furniture packs are not part of it. During the trial the page shows the days left and marks each extension from it with *Trial*; a short note shows once two days before the end and once after it. When it ends the trial extensions go away by themselves – settings and plans stay. Tapping a locked Pro feature offers the trial first (needs the shop's matching update).
 - For packs: a signed pack may carry `valid_until` (it is not loaded after that moment and is removed; an expired pack is refused on install and import) and `preview`; a module reads the latter as `host.preview`, and the editor marks a preview module's pages.
 
+### Fixed
+- **Zoom style with the map's surroundings:** with the map ground on, walls and furniture stayed in the neon look when zooming in; now the whole house turns homely (#1372, thanks blitzwurst).
+- **Zoom style and own colours:** a part with a finish of its own (like a red gaming chair's cover in black) no longer shows its stock colour while the looks blend (#1250, thanks daene85).
+- **Smart plug with a power sensor:** a built-in microwave, oven tall unit, AV receiver, water pump, integrated dishwasher and hot water tank now light their display and count as running by the watts, not by the plug being on (#1233, thanks daene85).
+- **Style in the editor:** a style picked under *Settings → Styles* is now kept for the editor on this device; before, it was only a preview and the editor came back in Neon (#1187, thanks l-vizz).
+
 ## 4.0.9
 
 The furniture workshop's kits show up for everyone now: in the extensions list they are marked "Only with the Supporter Pass" and lead to the pass.

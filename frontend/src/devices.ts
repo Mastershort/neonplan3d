@@ -458,6 +458,38 @@ export function vacuumCleaning(state: string | undefined): boolean {
   return state === "cleaning" || /clean|sweep|mop/.test(state.toLowerCase());
 }
 
+/**
+ * A smart plug with a power sensor: a switch (or input_boolean) linked to an item together with a power reading. The
+ * plug is on all day, so the watts say whether the thing behind it runs and glows, as "running from (watts)" says –
+ * not the plug (#1233).
+ */
+export function meteredSwitch(entity: string | null | undefined, watts: number | null): boolean {
+  return !!entity && watts !== null && /^(switch|input_boolean)\./.test(entity);
+}
+
+/**
+ * Whether an item's own display or status light is lit by its linked entity: behind a metered smart plug by the watts
+ * (`running`), otherwise while the entity is active. A built-in microwave, an AV receiver, a water pump or an integrated
+ * dishwasher lit their display by the plug alone, while everything without a display already went by the watts (#1233).
+ */
+export function displayOn(st: HassEntity | undefined, metered: boolean, running: boolean): boolean {
+  return metered ? running : isActive(st);
+}
+
+/**
+ * A water heater (D582) heats by its own action, a switch that is on, or the power it draws; it is "on" (a faint glow)
+ * while its entity is not off. Behind a metered smart plug only the watts count: the plug on alone is neither (#1233).
+ */
+export function waterHeating(st: HassEntity | undefined, watts: number | null, runW: number): { heating: boolean; on: boolean } {
+  if (st && meteredSwitch(st.entity_id, watts)) {
+    const heating = (watts ?? 0) > runW;
+    return { heating, on: heating };
+  }
+  const switched = !!st && kindOf(st.entity_id) === "switch" && st.state === "on";
+  const heating = st?.attributes.hvac_action === "heating" || switched || (watts ?? 0) > runW;
+  return { heating, on: heating || (!!st && !["off", "unavailable", "unknown"].includes(st.state)) };
+}
+
 /** "Active" drives the glow of a device marker: light on, cover open, heating, playing, window open … */
 export function isActive(st: HassEntity | undefined): boolean {
   if (!st) return false;

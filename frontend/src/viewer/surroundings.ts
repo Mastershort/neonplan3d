@@ -92,15 +92,22 @@ export function pushSurroundings(buf: GeoBuffer, lines: LineBuffer, s: PlacedSur
   const AREA_Y = { green: -0.12, wood: -0.1, water: -0.08 } as const;
   const WAY_Y = { water: -0.065, path: -0.05, rail: -0.04, road: -0.025 } as const;
   // the ground itself, under everything, in the homely styles: where the map knows no area, the sky's haze showed
-  // between streets and lawns like a hole in the ground (#1320). The neon looks keep their grid there
-  if (L.ground !== null && s.ground) {
+  // between streets and lawns like a hole in the ground (#1320). The neon looks keep their grid there: they draw no
+  // ground, but still give its triangles, each folded onto one point (nothing to see). A zoom style builds the house
+  // in both looks and pairs their colours only where both have as many vertices; a ground in the homely build alone
+  // left the whole floor's walls and furniture in the far look (#1372)
+  if (s.ground) {
     const outer = ccw(s.ground.outer);
     // holes run the other way round than the outline
     const holes = s.ground.holes.map((ring) => [...ccw(ring)].reverse());
     const all = [...outer, ...holes.flat()];
     const y = ground - 0.16;
-    const c = new Color(L.ground);
-    for (const [i, j, k] of triangulate(outer, holes)) buf.tri([all[i][0], y, all[i][1]], [all[k][0], y, all[k][1]], [all[j][0], y, all[j][1]], c, c, c, undefined, ALWAYS);
+    const c = new Color(L.ground ?? 0);
+    for (const [i, j, k] of triangulate(outer, holes)) {
+      const a: [number, number, number] = [all[i][0], y, all[i][1]];
+      if (L.ground === null) buf.tri(a, a, a, c, c, c, undefined, ALWAYS);
+      else buf.tri(a, [all[k][0], y, all[k][1]], [all[j][0], y, all[j][1]], c, c, c, undefined, ALWAYS);
+    }
   }
   for (const a of s.areas) flat(buf, a.p, ground + AREA_Y[a.k], new Color(L[a.k]));
   for (const w of s.ways) {

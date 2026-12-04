@@ -41,6 +41,9 @@ import { carState, type CarState, heatSensorOn, roomClimateValue,
   isPulseDrive,
   entityAreaId,
   chargerStatus,
+  displayOn,
+  meteredSwitch,
+  waterHeating,
 } from "../devices.ts";
 import type { NowInput, NowTarget } from "../now.ts";
 import { roomTiles } from "../room-bar.ts";
@@ -3201,7 +3204,7 @@ export class Fp3dView3d extends LitElement {
         const standby = typeof f.run_w === "number" && f.run_w > 0 && power !== null && power <= f.run_w;
         // a smart plug with a power sensor: the plug is on all day, so the watts say whether the thing behind it runs –
         // by the plug alone it glowed and counted as running on standby, against what "running from (watts)" says
-        const metered = !!link.entity && /^(switch|input_boolean)\./.test(link.entity) && power !== null;
+        const metered = meteredSwitch(link.entity, power);
         const running = (power ?? 0) > runW || (!metered && (st?.state === "on" || st?.state === "running" || (isStatusSensor(st) && isActive(st))));
         // the live director notices a program ending (a washer done) from the same reading
         if (appliance) this.appliances.set(f.id, { floorId: floor.id, x: f.x, z: f.z, entity: link.entity ?? link.power ?? f.id, running });
@@ -3293,7 +3296,8 @@ export class Fp3dView3d extends LitElement {
               : null
             : lit
               ? lit.color
-              : isActive(st)
+              : // a display behind a metered smart plug lights by the watts, like the rest of the item (#1233)
+                displayOn(st, metered, running)
                 ? ([0.22, 0.88, 1] as [number, number, number])
                 : null;
           const picture = live && kindOf(st.entity_id) === "media" ? ((st.attributes.entity_picture as string | undefined) ?? null) : null;
@@ -3597,12 +3601,11 @@ export class Fp3dView3d extends LitElement {
       };
     }
     // water heater: heating by its action, a switch that is on, or the power it draws
-    const kind = st ? kindOf(st.entity_id) : null;
     const pw = ref(f.power);
     const watts = pw ? readPower(hass.states[pw]) : null;
     const runW = typeof f.run_w === "number" && f.run_w > 0 ? f.run_w : 30;
-    const heating = (st?.attributes.hvac_action === "heating") || (kind === "switch" && st?.state === "on") || (watts ?? 0) > runW;
-    const on = heating || (!!st && !["off", "unavailable", "unknown"].includes(st.state));
+    // behind a metered smart plug the watts decide, not the plug (#1233)
+    const { heating, on } = waterHeating(st, watts, runW);
     if (on) screens.set(f.id, { color: [1, 0.45, 0.15], level: heating ? 0.9 : 0.3, faces: [{ part: "band", color: [1, 0.45, 0.15], level: heating ? 0.9 : 0.3 }] });
     const tempId = ref(f.water_temp);
     const ts = tempId ? hass.states[tempId] : undefined;

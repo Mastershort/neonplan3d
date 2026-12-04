@@ -5,7 +5,7 @@ import { mountBase, packItem, setPacks, type FurniturePack } from "../packs.ts";
 import { liveKey } from "../live-parts.ts";
 import { newFloor } from "../model.ts";
 import { Color } from "three";
-import { finishSafe, hasFixedColors, packGlowCentre, packMotionParts, pushFurniture, pushPackLamp, pushPackLive, pushPackSpin, screenPictureSize, setLightLook } from "./furniture.ts";
+import { finishSafe, hasFixedColors, packGlowCentre, packMotionParts, pushFurniture, pushPackLamp, pushPackLive, pushPackSpin, screenPictureSize, setFarFinish, setLightLook } from "./furniture.ts";
 import { packMotion, type PackItem } from "../packs.ts";
 import { GeoBuffer, LineBuffer } from "./geo.ts";
 
@@ -474,6 +474,38 @@ test("a part in a colour of its own keeps it until the item gets the finish it f
   } finally {
     setLightLook(false);
     setNaturalPalette(false);
+    setPacks([]);
+  }
+});
+
+test("under a zoom style the neon build gives an own-colour part its finish, so it blends with the rest (#1250)", () => {
+  const parts = [
+    { shape: "box", x: 0, z: 0, w: 1, d: 1, y: 0, h: 0.4, color: "fabric" },
+    { shape: "box", x: 0, z: 0, w: 0.8, d: 0.8, y: 0.4, h: 0.1, color: "#8a1f2e", top: "#a8283a", finish: "fabric" },
+  ] as PackItem["parts"];
+  setPacks([{ id: "t.gc", name: "Chairs", publisher: "t", licensee: null, items: [{ id: "gaming", name: { en: "Gaming" }, size: [0.7, 0.7, 1], parts }] }]);
+  const draw = (finish: Furniture["finish"]) => {
+    const buf = new GeoBuffer();
+    pushFurniture(buf, new LineBuffer(), new GeoBuffer(), { id: "c", type: "pack:t.gc:gaming", x: 0, z: 0, rotation: 0, w: 0.7, d: 0.7, h: 1, variant: null, finish } as Furniture);
+    return buf.c;
+  };
+  // the cover after the frame (a box on the floor has no bottom face: 10 triangles)
+  const cover = (c: number[]) => c.slice(10 * 9);
+  const red = (c: number[]) => cover(c).every((v, i, a) => i % 3 !== 0 || v > a[i + 2] * 3);
+  try {
+    const plain = draw({ fabric: "#111111" });
+    // plain neon keeps the stock red, finish or not
+    assert.equal(red(plain), true);
+    setFarFinish(true);
+    const far = draw({ fabric: "#111111" });
+    // the far build of a zoom style: the chosen black, not the red
+    assert.equal(red(far), false);
+    assert.ok(Math.max(...cover(far)) < 0.1);
+    // the frame (a palette role) keeps its neon colour, and without a finish the cover stays red
+    assert.deepEqual(far.slice(0, 10 * 9), plain.slice(0, 10 * 9));
+    assert.equal(red(draw(null)), true);
+  } finally {
+    setFarFinish(false);
     setPacks([]);
   }
 });
