@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+from datetime import datetime
 import json
 from types import SimpleNamespace
 
@@ -365,6 +366,35 @@ def test_the_trial_is_read_strictly() -> None:
         {**offer, "active": True},
     ):
         assert lic._trial(bad) is None, bad
+
+
+async def test_a_bought_pack_is_never_swapped_for_a_trial_file(
+    hass: HomeAssistant, hass_ws_client, aioclient_mock, monkeypatch
+) -> None:
+    """Time travel bought (installed without an end), then a key whose trial lists it with a newer release: the bought
+    file stays, nothing is fetched, and it is not removed when the trial ends."""
+    _private, keys = _key()
+    monkeypatch.setattr(packs, "PACK_PUBLIC_KEYS", keys)
+    monkeypatch.setattr(lic, "PACK_PAUSE", 0.0)
+    await _setup(hass)
+    client = await hass_ws_client(hass)
+    data = hass.data[DOMAIN]
+    await data.async_add_pack({**PAYLOAD, "id": "mastershort.pro_timetravel", "release": 1})
+    until = "2099-12-11T21:00:00Z"
+    running = {"available": False, "active": True, "until": until, "used": True, "days": 7}
+    entry = {"id": "mastershort.pro_timetravel", "name": "Zeitreise", "release": 5, "url": "https://shop/tt"}
+    entry["trial"] = True
+    aioclient_mock.post(f"{lic.SHOP_API}/catalog", json={"licensee": "Anna", "packs": [entry], "trial": running})
+    await client.send_json_auto_id({"type": "neonplan3d/license/activate", "key": "NP-ABCD-EFGH-2345-6789"})
+    assert (await client.receive_json())["success"]
+    aioclient_mock.clear_requests()
+    aioclient_mock.post(f"{lic.SHOP_API}/catalog", json={"licensee": "Anna", "packs": [entry], "trial": running})
+    await lic.async_refresh(hass, data)
+    assert not any(str(c[1]).endswith("/pack") for c in aioclient_mock.mock_calls)
+    (kept,) = data.packs
+    assert kept["id"] == "mastershort.pro_timetravel" and "valid_until" not in kept
+    assert await data.async_drop_expired(datetime.fromisoformat("2100-01-01T00:00:00+00:00")) == []
+    assert [p["id"] for p in data.packs] == ["mastershort.pro_timetravel"]
 
 
 async def test_the_free_trial_installs_its_packs_and_they_end(

@@ -554,8 +554,13 @@ async def async_refresh(
         ends = {p["id"] for p in data.packs if valid_until(p) is not None}
         fetched = 0
         for p in catalog["packs"]:
+            # a pack installed without an end (bought) is never swapped for a trial file, whatever release the
+            # catalog lists: that file would end, and the bought pack would go with it (another key on the same
+            # installation, a shop mistake)
+            bought_here = p["id"] in installed and p["id"] not in ends
             update = p["id"] in installed and (
-                p["release"] > installed[p["id"]] or (p["id"] in ends and not p.get("trial"))
+                (p["release"] > installed[p["id"]] and not (p.get("trial") and bought_here))
+                or (p["id"] in ends and not p.get("trial"))
             )
             fresh = install_trial and p.get("trial") and p["id"] not in installed
             if (install_updates and update) or fresh:
