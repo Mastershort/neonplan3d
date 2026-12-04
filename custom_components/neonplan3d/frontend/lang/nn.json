@@ -2654,7 +2654,7 @@
  "trial_running_one": "Prøve: 1 dag att (til {date})",
  "trial_badge": "Prøve",
  "license_error_trial_used": "Prøveperioden er alt brukt med denne kontoen eller på denne installasjonen.",
- "license_error_trial_not_free": "Prøveperioden er for kontoar utan kjøp – denne kontoen har alt utvidingar.",
+ "license_error_trial_not_free": "Denne kontoen har alt alle utvidingar – det er ingenting igjen å prøve.",
  "license_error_trial_version": "Prøveperioden krev ein nyare versjon av NeonPlan 3D. Oppdater først og start Home Assistant på nytt.",
  "license_error_expired": "Prøveperioden for denne utvidinga er ute.",
  "pack_error_expired": "Prøveperioden for denne utvidinga er ute.",

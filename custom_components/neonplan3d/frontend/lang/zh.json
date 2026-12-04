@@ -2654,7 +2654,7 @@
  "trial_running_one": "试用：还剩 1 天（至 {date}）",
  "trial_badge": "试用",
  "license_error_trial_used": "此账户或此安装已使用过试用。",
- "license_error_trial_not_free": "试用仅适用于未购买过的账户——此账户已有扩展。",
+ "license_error_trial_not_free": "此账户已拥有全部扩展——没有可试用的内容了。",
  "license_error_trial_version": "试用需要更新版本的 NeonPlan 3D。请先更新并重启 Home Assistant。",
  "license_error_expired": "此扩展的试用已结束。",
  "pack_error_expired": "此扩展的试用已结束。",

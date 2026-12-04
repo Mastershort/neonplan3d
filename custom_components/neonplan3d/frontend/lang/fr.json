@@ -2654,7 +2654,7 @@
  "trial_running_one": "Essai : encore 1 jour (jusqu'au {date})",
  "trial_badge": "Essai",
  "license_error_trial_used": "L'essai a déjà été utilisé avec ce compte ou sur cette installation.",
- "license_error_trial_not_free": "L'essai est réservé aux comptes sans achat – ce compte possède déjà des extensions.",
+ "license_error_trial_not_free": "Ce compte possède déjà toutes les extensions – il n'y a plus rien à essayer.",
  "license_error_trial_version": "L'essai nécessite une version plus récente de NeonPlan 3D. Mets d'abord à jour et redémarre Home Assistant.",
  "license_error_expired": "L'essai de cette extension est terminé.",
  "pack_error_expired": "L'essai de cette extension est terminé.",

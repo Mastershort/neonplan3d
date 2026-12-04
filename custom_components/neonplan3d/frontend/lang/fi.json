@@ -2654,7 +2654,7 @@
  "trial_running_one": "Kokeilu: 1 päivä jäljellä ({date} asti)",
  "trial_badge": "Kokeilu",
  "license_error_trial_used": "Kokeilu on jo käytetty tällä tilillä tai tässä asennuksessa.",
- "license_error_trial_not_free": "Kokeilu on tileille, joilla ei ole ostoksia – tällä tilillä on jo laajennuksia.",
+ "license_error_trial_not_free": "Tällä tilillä on jo kaikki laajennukset – kokeiltavaa ei ole jäljellä.",
  "license_error_trial_version": "Kokeilu vaatii NeonPlan 3D:n uudemman version. Päivitä ensin ja käynnistä Home Assistant uudelleen.",
  "license_error_expired": "Tämän laajennuksen kokeilu on päättynyt.",
  "pack_error_expired": "Tämän laajennuksen kokeilu on päättynyt.",

@@ -2654,7 +2654,7 @@
  "trial_running_one": "Próba: még 1 nap ({date}-ig)",
  "trial_badge": "Próba",
  "license_error_trial_used": "A próbát ezzel a fiókkal vagy ezen a telepítésen már igénybe vették.",
- "license_error_trial_not_free": "A próba vásárlás nélküli fiókoknak szól – ennek a fióknak már vannak kiegészítői.",
+ "license_error_trial_not_free": "Ennek a fióknak már minden bővítménye megvan – nincs mit kipróbálni.",
  "license_error_trial_version": "A próbához a NeonPlan 3D újabb verziója kell. Előbb frissíts, majd indítsd újra a Home Assistantot.",
  "license_error_expired": "Ennek a kiegészítőnek lejárt a próbaideje.",
  "pack_error_expired": "Ennek a kiegészítőnek lejárt a próbaideje.",

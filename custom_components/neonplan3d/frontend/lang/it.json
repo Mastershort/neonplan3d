@@ -2654,7 +2654,7 @@
  "trial_running_one": "Prova: ancora 1 giorno (fino al {date})",
  "trial_badge": "Prova",
  "license_error_trial_used": "La prova è già stata usata con questo account o su questa installazione.",
- "license_error_trial_not_free": "La prova è per account senza acquisti: questo account ha già delle estensioni.",
+ "license_error_trial_not_free": "Questo account ha già tutte le estensioni: non resta nulla da provare.",
  "license_error_trial_version": "La prova richiede una versione più recente di NeonPlan 3D. Aggiorna prima e riavvia Home Assistant.",
  "license_error_expired": "La prova di questa estensione è terminata.",
  "pack_error_expired": "La prova di questa estensione è terminata.",

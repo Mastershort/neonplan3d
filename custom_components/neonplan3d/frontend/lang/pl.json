@@ -2654,7 +2654,7 @@
  "trial_running_one": "Okres próbny: jeszcze 1 dzień (do {date})",
  "trial_badge": "Próba",
  "license_error_trial_used": "Okres próbny został już wykorzystany na tym koncie lub w tej instalacji.",
- "license_error_trial_not_free": "Okres próbny jest dla kont bez zakupów – to konto ma już rozszerzenia.",
+ "license_error_trial_not_free": "To konto ma już wszystkie rozszerzenia – nie ma nic więcej do wypróbowania.",
  "license_error_trial_version": "Okres próbny wymaga nowszej wersji NeonPlan 3D. Najpierw zaktualizuj i uruchom ponownie Home Assistant.",
  "license_error_expired": "Okres próbny tego rozszerzenia się zakończył.",
  "pack_error_expired": "Okres próbny tego rozszerzenia się zakończył.",

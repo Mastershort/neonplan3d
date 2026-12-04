@@ -2654,7 +2654,7 @@
  "trial_running_one": "Provperiod: 1 dag kvar (till {date})",
  "trial_badge": "Prov",
  "license_error_trial_used": "Provperioden har redan använts med det här kontot eller på den här installationen.",
- "license_error_trial_not_free": "Provperioden är för konton utan köp – det här kontot har redan tillägg.",
+ "license_error_trial_not_free": "Det här kontot har redan alla tillägg – det finns inget kvar att prova.",
  "license_error_trial_version": "Provperioden kräver en nyare version av NeonPlan 3D. Uppdatera först och starta om Home Assistant.",
  "license_error_expired": "Provperioden för det här tillägget har gått ut.",
  "pack_error_expired": "Provperioden för det här tillägget har gått ut.",

@@ -2654,7 +2654,7 @@
  "trial_running_one": "Zkušební doba: zbývá 1 den (do {date})",
  "trial_badge": "Zkouška",
  "license_error_trial_used": "Zkušební doba už byla využita s tímto účtem nebo na této instalaci.",
- "license_error_trial_not_free": "Zkušební doba je pro účty bez nákupu – tento účet už rozšíření má.",
+ "license_error_trial_not_free": "Tento účet už má všechna rozšíření – není co zkoušet.",
  "license_error_trial_version": "Zkušební doba vyžaduje novější verzi NeonPlan 3D. Nejprve aktualizuj a restartuj Home Assistant.",
  "license_error_expired": "Zkušební doba tohoto rozšíření skončila.",
  "pack_error_expired": "Zkušební doba tohoto rozšíření skončila.",

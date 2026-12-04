@@ -2654,7 +2654,7 @@
  "trial_running_one": "Deneme: 1 gün kaldı ({date} tarihine kadar)",
  "trial_badge": "Deneme",
  "license_error_trial_used": "Deneme bu hesapla ya da bu kurulumda zaten kullanıldı.",
- "license_error_trial_not_free": "Deneme, satın alma yapılmamış hesaplar içindir – bu hesapta zaten eklentiler var.",
+ "license_error_trial_not_free": "Bu hesap zaten tüm uzantılara sahip – denenecek bir şey kalmadı.",
  "license_error_trial_version": "Deneme için NeonPlan 3D'nin daha yeni bir sürümü gerekiyor. Önce güncelle ve Home Assistant'ı yeniden başlat.",
  "license_error_expired": "Bu eklentinin deneme süresi doldu.",
  "pack_error_expired": "Bu eklentinin deneme süresi doldu.",

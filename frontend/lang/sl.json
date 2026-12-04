@@ -2654,7 +2654,7 @@
  "trial_running_one": "Preizkus: še 1 dan (do {date})",
  "trial_badge": "Preizkus",
  "license_error_trial_used": "Preizkus je bil s tem računom ali na tej namestitvi že uporabljen.",
- "license_error_trial_not_free": "Preizkus je za račune brez nakupa – ta račun že ima razširitve.",
+ "license_error_trial_not_free": "Ta račun že ima vse razširitve – ničesar ni več za preizkusiti.",
  "license_error_trial_version": "Preizkus potrebuje novejšo različico NeonPlan 3D. Najprej posodobi in znova zaženi Home Assistant.",
  "license_error_expired": "Preizkus te razširitve se je iztekel.",
  "pack_error_expired": "Preizkus te razširitve se je iztekel.",

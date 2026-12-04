@@ -2654,7 +2654,7 @@
  "trial_running_one": "Probă: mai este 1 zi (până pe {date})",
  "trial_badge": "Probă",
  "license_error_trial_used": "Perioada de probă a fost deja folosită cu acest cont sau pe această instalare.",
- "license_error_trial_not_free": "Perioada de probă este pentru conturi fără cumpărături – acest cont are deja extensii.",
+ "license_error_trial_not_free": "Acest cont are deja toate extensiile – nu mai este nimic de încercat.",
  "license_error_trial_version": "Perioada de probă necesită o versiune mai nouă de NeonPlan 3D. Actualizează mai întâi și repornește Home Assistant.",
  "license_error_expired": "Perioada de probă a acestei extensii s-a încheiat.",
  "pack_error_expired": "Perioada de probă a acestei extensii s-a încheiat.",
