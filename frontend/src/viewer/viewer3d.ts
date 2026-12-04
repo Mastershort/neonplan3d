@@ -3552,8 +3552,9 @@ export class FloorplanViewer {
       // winter: the fairy lights along the eaves of this part, riding with it
       if (this.roofLights !== "off") {
         const mine = [...faces.values()].filter((face) => (face.section ? geo.sections?.includes(face.section) : geo === geos[0]));
-        const all = [...faces.values()];
-        const bulbs = roofLightPoints(mine, geo.floor.elevation + geo.base, this.roofLights === "color", this.roofOutline, all.filter((face) => !mine.includes(face)));
+        // (against all the roof's faces: a dormer and the roof it sits on are one part, and the dormer's edges inside
+        // that roof stayed lit – each face is only left out for its own section's edges, #1315)
+        const bulbs = roofLightPoints(mine, geo.floor.elevation + geo.base, this.roofLights === "color", this.roofOutline, [...faces.values()]);
         if (bulbs) {
           const g = new BufferGeometry();
           g.setAttribute("position", new Float32BufferAttribute(bulbs.positions, 3));

@@ -348,3 +348,67 @@ test("fairy lights stop where a roof runs under another: no chain inside the mai
   const front = (b: { positions: Float32Array }) => b.positions.filter((_, i) => i % 3 === 2 && b.positions[i] < 0).length;
   assert.equal(front(roofLightPoints(mine, 0, false, true, others)!), front(roofLightPoints(mine, 0, false, true)!));
 });
+
+test("fairy lights against the whole roof: a dormer's edges inside the roof it sits on stay dark, its own and the main roof's stay lit (#1315)", async () => {
+  const { roofLightPoints } = await import("./viewer/snow.ts");
+  const main: RoofSection = { id: "m", x0: 0, z0: 0, x1: 10, z1: 8, shape: "gable", axis: "x", eave_a: 2.5, eave_b: 2.5, pitch_a: 40, pitch_b: 40, base: 2.5, overhang: 0.4 };
+  // drawn deep into the slope, as the reporter's: its ridge meets the slope well before its rear end
+  const dormer: RoofSection = { id: "d", x0: 2, x1: 4, z0: 4.5, z1: 8, shape: "gable", axis: "z", eave_a: 3.2, eave_b: 3.2, pitch_a: 35, pitch_b: 35, base: 3.2, dormer: true };
+  const b = house({ type: "custom", pitch: 40, overhang: 0.4, sections: [main, dormer] });
+  const faces = roofFaces(b);
+  // a dormer rides in one part with the roof it sits on: the viewer has to weigh each face against the whole roof,
+  // the other parts' faces alone left the dormer's rear lit inside the slope
+  const { buildRoof } = await import("./viewer/roof.ts");
+  assert.deepEqual(buildRoof(b).map((g) => g.sections), [["m", "d"]]);
+  const pts = (r: { positions: Float32Array } | null) => {
+    const out: number[][] = [];
+    for (let i = 0; r && i < r.positions.length; i += 3) out.push([r.positions[i], r.positions[i + 1], r.positions[i + 2]]);
+    return out;
+  };
+  // the main slope's top surface over a point of the front side (z > 4)
+  const mainA = faces.find((f) => f.section === "m" && f.facing[1] > 0)!;
+  const slope = (z: number) => {
+    const dz = z - mainA.o[2];
+    return mainA.o[1] + (mainA.es[1] * dz) / mainA.es[2];
+  };
+  const own = faces.filter((f) => f.section === "d");
+  const alone = pts(roofLightPoints(own, 0, false, true));
+  // the viewer gives the whole roof, the dormer's own faces among them: those must not hide its edges
+  const lit = pts(roofLightPoints(own, 0, false, true, faces));
+  assert.ok(alone.some((p) => p[1] < slope(p[2]) - 0.3), "the dormer alone runs on inside the slope");
+  assert.ok(lit.length > 10 && lit.length < alone.length);
+  for (const p of lit) assert.ok(p[1] > slope(p[2]) - 0.15, `bulb ${p} lies inside the main roof`);
+  // its front (the gable over the eave) keeps every bulb
+  const front = (q: number[][]) => q.filter((p) => p[2] > 7.9).length;
+  assert.equal(front(lit), front(alone));
+  // the main roof's own chain is the same with the dormer about or without it
+  const mainFaces = faces.filter((f) => f.section === "m");
+  assert.equal(pts(roofLightPoints(mainFaces, 0, false, true, faces)).length, pts(roofLightPoints(mainFaces, 0, false, true)).length);
+});
+
+test("a flat roof with the floor's outline taken over is lit along that outline, not round the box about it (#1390)", async () => {
+  const { roofLightPoints } = await import("./viewer/snow.ts");
+  const { offsetPolygon, polygonBox } = await import("./roof-sections.ts");
+  const { pointInPolygon } = await import("./model.ts");
+  // a garage 9 m wide at the back and 10 m at the front: the right side slants
+  const outline: [number, number][] = [[0, 0], [9, 0], [10, 8.5], [0, 8.5]];
+  const sec: RoofSection = { id: "g", ...polygonBox(outline), points: outline, shape: "flat", axis: "x", eave_a: 2.5, eave_b: 2.5, pitch_a: 0, pitch_b: 0, base: 2.5, overhang: 0.3 };
+  const faces = roofFaces(house({ type: "custom", pitch: 30, overhang: 0.3, sections: [sec] }));
+  assert.equal(faces.length, 1);
+  assert.equal(faces[0].rim?.length, 4);
+  const bulbs = roofLightPoints(faces, 0, false, true, faces)!;
+  const grown = offsetPolygon(outline, 0.3 + 0.08);
+  const inner = offsetPolygon(outline, 0.3 - 0.08);
+  let n = 0;
+  for (let i = 0; i < bulbs.positions.length; i += 3) {
+    const p: [number, number] = [bulbs.positions[i], bulbs.positions[i + 2]];
+    // just outside the roof's own edge: inside the outline grown a little, outside the one shrunk a little
+    assert.ok(pointInPolygon(p, grown) && !pointInPolygon(p, inner), `bulb ${p} is off the roof's edge`);
+    n++;
+  }
+  // all the way round (about 37 m of edge, a bulb every 25 cm)
+  assert.ok(n > 130, `${n} bulbs`);
+  // a plain flat section keeps its rectangle and no outline
+  const plain = roofFaces(house({ type: "custom", pitch: 30, overhang: 0.3, sections: [{ ...sec, points: null }] }));
+  assert.equal(plain[0].rim, undefined);
+});
