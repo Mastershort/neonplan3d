@@ -189,8 +189,8 @@ def _offers(raw: Any) -> list[dict[str, Any]]:
         out.append(
             {
                 "id": o["id"][:40],
-                "name": str(o.get("name") or o["id"])[:80],
-                "teaser": str(o.get("teaser") or "")[:200],
+                "name": str(o.get("name") or o.get("name_en") or o["id"])[:80],
+                "teaser": str(o.get("teaser") or o.get("teaser_en") or "")[:200],
                 "image": _https(o.get("image")),
                 "url": _https(o.get("url")),
                 "kind": o.get("kind") if o.get("kind") in ("pack", "pro", "bundle", "fun") else "pack",
@@ -198,6 +198,9 @@ def _offers(raw: Any) -> list[dict[str, Any]]:
                 "new": bool(o.get("new")),
                 # the Supporter Pass: its tile mentions what comes with it (NeonPlan Print)
                 "supporter_pass": bool(o.get("supporter_pass")),
+                # not sold on its own (the furniture workshop's kits): it comes with the Supporter Pass, linked here
+                "pass_only": bool(o.get("pass_only")),
+                "pass_url": _https(o.get("pass_url")),
             }
         )
     return out

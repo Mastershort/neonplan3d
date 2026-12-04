@@ -235,6 +235,8 @@ export class Extensions extends LitElement {
   /** The way to a locked add-on: its own page in the shop with its price when the catalog offers it, else the shop. */
   private renderGet(f: Feature, lic: LicenseStatus | null) {
     const offer = offerFor(lic?.offers, f);
+    // a kit of the furniture workshop is not sold on its own: the way to it is the Supporter Pass
+    if (offer?.pass_only) return html`<a class="fp3d-ext-link" href=${offer.pass_url || offer.url} target="_blank" rel="noopener">${this.t("ext_get_pass")}</a>`;
     const href = offer ? offerLink(offer.url, lic?.loyalty ?? null) : shopUrl(this.hass?.language);
     return html`<a class="fp3d-ext-link" href=${href} target="_blank" rel="noopener">${this.t("ext_get")}${offer?.price ? ` · ${offer.price}` : ""}</a>`;
   }
@@ -417,12 +419,12 @@ export class Extensions extends LitElement {
         : nothing}
       <div class="fp3d-offer-grid">
         ${offers.map(
-          (o) => html`<a class="fp3d-offer" href=${offerLink(o.url, loyalty)} target="_blank" rel="noopener">
+          (o) => html`<a class="fp3d-offer" href=${o.pass_only ? o.pass_url || o.url : offerLink(o.url, loyalty)} target="_blank" rel="noopener">
             ${o.image ? html`<img src=${o.image} alt="" loading="lazy" />` : html`<div class="fp3d-offer-ph">✦</div>`}
             <div class="fp3d-offer-body">
               <b>${packName(o, this.hass?.language ?? "de")}</b>
               ${o.new ? html`<span class="fp3d-offer-new">${this.t("offers_new")}</span>` : nothing}
-              <span class="fp3d-offer-kind">${this.t(`offers_kind_${o.kind}` as I18nKey)}${o.price && o.kind !== "fun" ? ` · ${o.price}` : ""}</span>
+              <span class="fp3d-offer-kind">${this.t(`offers_kind_${o.kind}` as I18nKey)}${o.pass_only ? ` · ${this.t("offers_pass_only")}` : o.price && o.kind !== "fun" ? ` · ${o.price}` : ""}</span>
               ${o.teaser ? html`<span class="fp3d-sub">${o.teaser}</span>` : nothing}
               ${o.supporter_pass ? html`<span class="fp3d-sub">${this.t("print_pass_line")}</span>` : nothing}
             </div>

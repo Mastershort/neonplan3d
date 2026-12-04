@@ -338,6 +338,9 @@ export interface ShopOffer {
   new: boolean;
   /** The Supporter Pass (its tile mentions NeonPlan Print); missing from older shops. */
   supporter_pass?: boolean;
+  /** Not sold on its own (a furniture workshop kit): it comes with the Supporter Pass at `pass_url`. */
+  pass_only?: boolean;
+  pass_url?: string | null;
 }
 
 /** The customer's loyalty code: a discount on further purchases. */
