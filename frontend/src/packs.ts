@@ -377,12 +377,63 @@ const PACK_NAMES_EN: Record<string, string> = {
   pro_stairs: "Furniture workshop: Stair kit",
 };
 
-/** A pack's name in the user's language: our own packs in English outside German, others as they come. */
+const PACK_NAMES_SK: Record<string, string> = {
+  architecture: "Architektúra a vybavenie interiéru",
+  balcony: "Balkón a malé priestory",
+  bath: "Kúpeľňa",
+  cabinet_kit: "Súprava skriniek a políc",
+  deco: "Dekorácie a rastliny",
+  dining_hall: "Jedáleň a chodba",
+  fun_halloween: "Zábavný balík – Halloween",
+  fun_winter: "Zábavný balík – zima a Vianoce",
+  fun_pets: "Zábavný balík – domáce zvieratá",
+  bedroom: "Spálňa",
+  cinema: "Domáce kino a Hi-Fi",
+  exclusive: "Exkluzívne – inteligentná chladnička",
+  fitness: "Fitnes",
+  garage: "Garáž a dielňa",
+  garden: "Záhrada a terasa",
+  kids: "Detská izba",
+  kitchen: "Pracovňa a hranie hier",
+  living: "Kuchyňa",
+  office: "Obývačka",
+  pets: "Domáce zvieratá",
+  smarthome: "Inteligentná domácnosť a technika",
+  stairs: "Schody a zábradlia",
+  utility: "Technické zázemie a vybavenie budov",
+  vehicles: "Vozidlá",
+  starter: "Štartovací balík",
+  pro_auto: "Pro – Car Pro",
+  pro_timetravel: "Pro – cestovanie v čase",
+  pro_pool: "Pro – Pool Pro",
+  pro_camera: "Pro – kamerový panel",
+  pro_energy: "Pro – Energy Pro",
+  pro_screens: "Pro – živé obrazovky",
+  pro_sound: "Pro – zvuk a kino",
+  pro_weather: "Pro – vonkajšie počasie",
+  pro_heat: "Pro – Heat Pro",
+  pro_household: "Pro – Household Pro",
+  frames: "Digitálne fotorámiky",
+  homelab: "Domáce laboratórium a dielňa",
+  hobby: "Záľuby a hudba",
+  workshop: "Dielňa a stroje",
+  announce: "Modul – oznámenia",
+  voice_answers: "Modul – dom odpovedá",
+  window_watch: "Modul – kontrola okien",
+  leave_check: "Modul – kontrola pri odchode",
+  pro_stairs: "Nábytkárska dielňa – tvorba schodísk",
+};
+
+/** A pack's name in the user's language, with English as fallback for known packs. */
 export function packName(pack: { id: string; name: string }, language: string): string {
-  if (language.split("-")[0] === "de") return pack.name;
+  const lang = language.split("-")[0];
+  if (lang === "de") return pack.name;
   const key = pack.id.replace(/^mastershort\./, "");
   const sample = key.endsWith("_sample");
-  const en = PACK_NAMES_EN[sample ? key.slice(0, -"_sample".length) : key];
+  const id = sample ? key.slice(0, -"_sample".length) : key;
+  const sk = lang === "sk" ? PACK_NAMES_SK[id] : undefined;
+  if (sk) return sample ? `${sk} – Ukážka` : sk;
+  const en = PACK_NAMES_EN[id];
   if (en) return sample ? `${en} – Sampler` : en;
   // one of ours newer than this table: at least its kind in English (#825)
   return pack.name.replace(/^Modul:/, "Module:").replace(/^Fun-Pack:/, "Fun Pack:");

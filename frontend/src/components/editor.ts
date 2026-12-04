@@ -6842,7 +6842,7 @@ export class Fp3dEditor extends LitElement {
         ${this.isAdmin && room.wall_color ? html`<button class="fp3d-btn" title=${this.t("color_reset")} @click=${() => setAllColours(null)}>↺</button>` : nothing}
       </div>
       <div class="fp3d-swatches">
-        ${WALL_SWATCHES.map(([de, en, hex]) => html`<button class="fp3d-swatch" title=${(this.hass?.language ?? "en").startsWith("de") ? de : en} style="background:${hex}" ?disabled=${!this.isAdmin} @click=${() => setAllColours(hex)}></button>`)}
+        ${WALL_SWATCHES.map(([de, en, sk, hex]) => html`<button class="fp3d-swatch" title=${({ de, sk })[this.hass?.language?.split("-")[0] as "de" | "sk"] ?? en} style="background:${hex}" ?disabled=${!this.isAdmin} @click=${() => setAllColours(hex)}></button>`)}
       </div>
       <p class="fp3d-sub">${this.t("wall_colors_hint")}</p>
       ${room.points.flatMap((a, i) => {
@@ -18579,15 +18579,15 @@ function binaryish(id: string): boolean {
 }
 
 /** Ready wall colours: their German name, the English one (for every other language), the colour. */
-const WALL_SWATCHES: [string, string, string][] = [
-  ["Weiß", "White", "#f0ede8"],
-  ["Sand", "Sand", "#e3d6bf"],
-  ["Salbei", "Sage", "#a9b9a0"],
-  ["Taupe", "Taupe", "#a99c8e"],
-  ["Petrol", "Petrol", "#3f6b72"],
-  ["Terrakotta", "Terracotta", "#c27b5a"],
-  ["Rauchblau", "Smoke blue", "#8fa3b8"],
-  ["Anthrazit", "Anthracite", "#4a4e55"],
+const WALL_SWATCHES: [string, string, string, string][] = [
+  ["Weiß", "White", "Biela", "#f0ede8"],
+  ["Sand", "Sand", "Piesková", "#e3d6bf"],
+  ["Salbei", "Sage", "Šalviová", "#a9b9a0"],
+  ["Taupe", "Taupe", "Sivohnedá", "#a99c8e"],
+  ["Petrol", "Petrol", "Petrolejová", "#3f6b72"],
+  ["Terrakotta", "Terracotta", "Terakotová", "#c27b5a"],
+  ["Rauchblau", "Smoke blue", "Dymovomodrá", "#8fa3b8"],
+  ["Anthrazit", "Anthracite", "Antracitová", "#4a4e55"],
 ];
 
 /** The classic looks as a palette, the start of an own style made from one of them. */
