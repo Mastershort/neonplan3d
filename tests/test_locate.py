@@ -425,3 +425,115 @@ def test_scan_reader_reads_a_local_adapter(monkeypatch) -> None:
     assert reader.read(None) == []
     last["AA"] = SimpleNamespace(source="hci0", time=now, advertisement=SimpleNamespace(rssi=-55))
     assert [(r.source, r.rssi) for r in reader.read(None)] == [("hci0", -55)]
+
+
+async def test_closed_ways_need_every_door_between_two_rooms_closed(hass: HomeAssistant) -> None:
+    from custom_components.neonplan3d.locate.service import DOOR_CLOSED_FOR
+
+    await _setup(hass)
+    service: LocateService = hass.data[DATA_LOCATE]
+    links = [
+        {"rooms": ["kitchen", "hall"], "contacts": ["binary_sensor.door_a"], "invert": False},
+        {"rooms": ["hall", "kitchen"], "contacts": ["binary_sensor.door_b"], "invert": True},
+        {"rooms": ["hall", "living"], "contacts": ["sensor.handle"], "invert": False},
+    ]
+    await service.async_configure({"devices": [WATCH], "rooms": ROOMS, "door_links": links})
+    assert service.config()["door_links"] == links
+    now = time.time()
+    long_ago = now - DOOR_CLOSED_FOR - 5
+    hass.states.async_set("binary_sensor.door_a", "off", {"device_class": "door"}, timestamp=long_ago)
+    hass.states.async_set("binary_sensor.door_b", "on", {"device_class": "door"}, timestamp=long_ago)  # inverted
+    hass.states.async_set("sensor.handle", "geschlossen", timestamp=long_ago)
+    assert service.closed_ways(now) == {frozenset(("kitchen", "hall")), frozenset(("hall", "living"))}
+    # one of two doors open: the way is open
+    hass.states.async_set("binary_sensor.door_b", "off", {"device_class": "door"}, timestamp=long_ago)
+    assert service.closed_ways(now) == {frozenset(("hall", "living"))}
+    # a handle turned to tilted, a contact unavailable, a door shut just now: no closed way
+    hass.states.async_set("binary_sensor.door_b", "on", {"device_class": "door"}, timestamp=long_ago)
+    hass.states.async_set("sensor.handle", "tilted", timestamp=long_ago)
+    hass.states.async_set("binary_sensor.door_a", "unavailable", timestamp=long_ago)
+    assert service.closed_ways(now) == set()
+    hass.states.async_set("binary_sensor.door_a", "off", {"device_class": "door"}, timestamp=long_ago)
+    assert service.closed_ways(now) == {frozenset(("kitchen", "hall"))}
+    # ... but not in the first seconds after it was shut
+    assert service.closed_ways(long_ago + 2) == set()
+    # a door without a contact between the same rooms keeps the way open
+    await service.async_configure({"door_links": [*links, {"rooms": ["kitchen", "hall"], "contacts": []}]})
+    assert service.closed_ways(now) == set()
+
+
+async def test_terrace_cameras_do_not_pull_the_living_room_outside(hass: HomeAssistant) -> None:
+    """The reported case: a terrace without a scanner, two cameras whose motion and occupancy fire all day, the
+    terrace door shut; the person sits in the living room next to it and must never be shown outside."""
+    from homeassistant.const import EVENT_STATE_CHANGED
+    from homeassistant.helpers import device_registry as dr
+
+    await _setup(hass)
+    service: LocateService = hass.data[DATA_LOCATE]
+    areas = ar.async_get(hass)
+    terrace_area = areas.async_create("Terrasse")
+    kitchen_area = areas.async_create("Küche")
+    rooms = [
+        {"id": "living", "name": "Wohnen", "floor": "EG", "area_id": None},
+        {"id": "kitchen", "name": "Küche", "floor": "EG", "area_id": kitchen_area.id},
+        {"id": "terrace", "name": "Terrasse", "floor": "EG", "area_id": terrace_area.id},
+    ]
+    await service.async_configure(
+        {
+            "devices": [WATCH],
+            "rooms": rooms,
+            "doors": [["living", "terrace"], ["living", "kitchen"]],
+            "door_links": [
+                {"rooms": ["living", "terrace"], "contacts": ["binary_sensor.terrace_door"], "invert": False},
+                {"rooms": ["living", "kitchen"], "contacts": [], "invert": False},
+            ],
+            "scanner_rooms": {"S_LIVING": "living", "S_KITCHEN": "kitchen"},
+        }
+    )
+    # a camera device on the terrace with its motion and occupancy sensors
+    frigate = MockConfigEntry(domain="frigate", data={})
+    frigate.add_to_hass(hass)
+    devices = dr.async_get(hass)
+    camera = devices.async_get_or_create(config_entry_id=frigate.entry_id, identifiers={("frigate", "terrasse")})
+    devices.async_update_device(camera.id, area_id=terrace_area.id)
+    entities = er.async_get(hass)
+    entities.async_get_or_create("camera", "frigate", "terrasse", device_id=camera.id)
+    motion = entities.async_get_or_create("binary_sensor", "frigate", "terrasse_motion", device_id=camera.id)
+    occupancy = entities.async_get_or_create("binary_sensor", "frigate", "terrasse_person", device_id=camera.id)
+    pir = entities.async_get_or_create("binary_sensor", "test", "kitchen_pir")
+    entities.async_update_entity(pir.entity_id, area_id=kitchen_area.id)
+    assert service._camera_motion(motion.entity_id)
+    assert not service._camera_motion(pir.entity_id)
+    hass.bus.async_listen(EVENT_STATE_CHANGED, service._presence_changed)
+
+    # the person sits in the living room
+    tracker = service._trackers["irk_watch"]
+    start = time.time() - 30
+    for i in range(30):
+        tracker.add(start + i, "S_LIVING", -58.0)
+        tracker.add(start + i, "S_KITCHEN", -82.0)
+        service._estimate(start + i)
+    assert tracker.shown == "living"
+    # the terrace door has been shut for minutes
+    hass.states.async_set("binary_sensor.terrace_door", "off", {"device_class": "door"}, timestamp=time.time() - 300)
+
+    async def fire(entity_id: str, device_class: str) -> None:
+        hass.states.async_set(entity_id, "on", {"device_class": device_class})
+        await hass.async_block_till_done()
+        hass.states.async_set(entity_id, "off", {"device_class": device_class})
+        await hass.async_block_till_done()
+
+    for _ in range(5):
+        await fire(motion.entity_id, "motion")  # camera motion: ignored
+        await fire(occupancy.entity_id, "occupancy")  # counts, but the door is shut
+        assert tracker.shown == "living"
+    # the door open: camera motion still moves nobody; a person seen by the camera moves him out, as before
+    hass.states.async_set("binary_sensor.terrace_door", "on", {"device_class": "door"})
+    await fire(motion.entity_id, "motion")
+    assert tracker.shown == "living"
+    await fire(occupancy.entity_id, "occupancy")
+    assert tracker.shown == "terrace"
+    # back inside: a real motion sensor in the kitchen moves him at once, as before
+    tracker.confirm("living", time.time())
+    await fire(pir.entity_id, "motion")
+    assert tracker.shown == "kitchen"

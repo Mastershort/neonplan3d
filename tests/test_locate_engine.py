@@ -140,3 +140,70 @@ def test_a_quiet_device_gets_a_longer_window() -> None:
     for s in ("s_a", "s_b", "s_c"):
         tracker.add(100.5, s, -70)
     assert "s_hall" not in tracker.adaptive_window(101.0)
+
+
+# the reported case: a terrace without a scanner whose only door leads to the living room; the cameras out there
+# fire all day, the door stays shut, the phone in the pocket sends now and then
+HOUSE = ["living", "kitchen", "bath", "terrace"]
+HOUSE_DOORS = [("living", "terrace"), ("living", "kitchen"), ("living", "bath")]
+HOUSE_SCANNERS = {"s_living": "living", "s_kitchen": "kitchen", "s_bath": "bath"}
+
+
+def sit_in_the_living_room(tracker, seconds: int, rng: random.Random, t: float = 0.0, confirm=None):
+    shown = []
+    for _ in range(seconds):
+        t += 1.0
+        if rng.random() < 0.15:  # a phone in a pocket: a reading every few seconds
+            tracker.add(t, "s_living", -62 + rng.gauss(0, 4))
+            if rng.random() < 0.5:
+                tracker.add(t, "s_kitchen", -80 + rng.gauss(0, 4))
+        if confirm is not None and int(t) % 3 == 0:
+            tracker.confirm(confirm, t)  # the camera on the terrace again
+        est = tracker.step(t, engine.nearest_scores(tracker.adaptive_window(t), HOUSE_SCANNERS))
+        shown.append(est.room)
+    return shown, t
+
+
+def test_a_closed_door_blocks_sensor_moves_and_the_filter() -> None:
+    rng = random.Random(7)
+    fp = calibrated(rng)
+    tracker = engine.RoomTracker(list(PROFILE), DOORS)
+    _shown, t = walk(tracker, fp, [("kitchen", 20)], rng)
+    open_share = tracker._move("kitchen", "hall")
+    tracker.closed = {frozenset(("kitchen", "hall"))}
+    assert tracker._move("kitchen", "hall") < open_share * 0.01
+    assert tracker._move("hall", "kitchen") < open_share * 0.01
+    # the hall's sensor does not pull the kitchen device through the closed door
+    assert not tracker.confirm("hall", t)
+    assert tracker.shown == "kitchen"
+    # door open again: as before
+    tracker.closed = set()
+    assert tracker.confirm("hall", t)
+
+
+def test_the_terrace_sensor_never_moves_the_person_through_the_closed_door() -> None:
+    rng = random.Random(8)
+    tracker = engine.RoomTracker(HOUSE, HOUSE_DOORS)
+    tracker.closed = {frozenset(("living", "terrace"))}
+    shown, _t = sit_in_the_living_room(tracker, 600, rng, confirm="terrace")
+    assert "terrace" not in shown
+    assert shown[-1] == "living"
+
+
+def test_a_neighbour_with_a_scanner_is_still_reached_by_its_sensor() -> None:
+    rng = random.Random(9)
+    tracker = engine.RoomTracker(HOUSE, HOUSE_DOORS)
+    tracker.closed = {frozenset(("living", "terrace"))}  # another door is shut: no matter
+    _shown, t = sit_in_the_living_room(tracker, 60, rng)
+    assert tracker.shown == "living"
+    assert tracker.confirm("kitchen", t)
+    assert tracker.shown == "kitchen"
+
+
+def test_an_open_door_is_the_way_it_was() -> None:
+    # without a closed door a sensor next door moves the device at once, as before (a phone in a pocket stays there)
+    rng = random.Random(10)
+    tracker = engine.RoomTracker(HOUSE, HOUSE_DOORS)
+    _shown, t = sit_in_the_living_room(tracker, 60, rng)
+    assert tracker.confirm("terrace", t)
+    assert tracker.step(t + 60, {}).room == "terrace"

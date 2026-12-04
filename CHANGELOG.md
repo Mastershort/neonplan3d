@@ -16,6 +16,7 @@ Try all extensions free for 7 days – started in NeonPlan, without payment deta
 - **Zoom style with the map's surroundings:** with the map ground on, walls and furniture stayed in the neon look when zooming in; now the whole house turns homely (#1372, thanks blitzwurst).
 - **Zoom style and own colours:** a part with a finish of its own (like a red gaming chair's cover in black) no longer shows its stock colour while the looks blend (#1250, thanks daene85).
 - **Smart plug with a power sensor:** a built-in microwave, oven tall unit, AV receiver, water pump, integrated dishwasher and hot water tank now light their display and count as running by the watts, not by the plug being on (#1233, thanks daene85).
+- **Locating and presence sensors:** a door in the plan with a contact that stays closed now blocks the way between its two rooms, so a sensor on the other side no longer moves anyone through it; the motion detection of a camera (e.g. Frigate `_motion`) no longer moves people at all – person detection and real presence sensors still do. Open the locating setup once after the update so it learns the doors' contacts (thanks to a user's detailed report).
 - **Style in the editor:** a style picked under *Settings → Styles* is now kept for the editor on this device; before, it was only a preview and the editor came back in Neon (#1187, thanks l-vizz).
 
 ## 4.0.9
