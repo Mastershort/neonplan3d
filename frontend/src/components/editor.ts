@@ -69,7 +69,7 @@ import { furnishRoom, PACKAGES, type PackageId } from "../packages.ts";
 import { edgeReach, freeOpeningTurned, generateWalls, locateOpening, openingHost, pointOnRoomEdge, type Wall, type WallSource } from "../geometry/walls.ts";
 import { formatNumber, languageReady, loadLanguage, translate, type I18nKey } from "../i18n.ts";
 import { iconPath } from "../icons.ts";
-import { moduleAreaFields, moduleFurnitureFields, moduleHelp, moduleLibraryEntries, modulePages, moduleRoomFields, modulePipeRules, moduleSettings, moduleWaits, syncModules, type ModuleField, type ModuleHost, type ModulePage, type PipeRules } from "../modules.ts";
+import { isPreviewPage, moduleAreaFields, moduleFurnitureFields, moduleHelp, moduleLibraryEntries, modulePages, moduleRoomFields, modulePipeRules, moduleSettings, moduleWaits, syncModules, type ModuleField, type ModuleHost, type ModulePage, type PipeRules } from "../modules.ts";
 import { pipePlanner } from "../pipe-planner.ts";
 import { furnitureEntityFilter, isCameraModel, linkCameraModel } from "../furniture-links.ts";
 import {
@@ -406,6 +406,7 @@ export class Fp3dEditor extends LitElement {
     locatePlan: { attribute: false },
     narrow: { type: Boolean },
     packs: { attribute: false },
+    trialDays: { attribute: false },
     _preview: { state: true },
     _doc: { state: true },
     _doc3d: { state: true },
@@ -519,6 +520,8 @@ export class Fp3dEditor extends LitElement {
   declare narrow: boolean;
   /** Imported furniture packs (from the panel's controller). */
   declare packs: FurniturePack[] | undefined;
+  /** The days of the free trial of all extensions while it may start (from the panel), else 0: locked Pro offers it. */
+  declare trialDays: number | undefined;
   /** Result of the last pack import. */
   /** Picture of the furniture under the pointer in the library. */
   private declare _preview: { type: string; url: string | null; left: number; top: number } | null;
@@ -4560,7 +4563,7 @@ export class Fp3dEditor extends LitElement {
     }
     const picture = new URL("./images/solar-pro.jpg", import.meta.url).href;
     return html`<section class="fp3d-teaser">
-      <div class="fp3d-teaser-head"><b>⚡ ${this.t("pro_name_energy_pro")}</b><a class="fp3d-btn fp3d-primary" href=${shopUrl(lang)} target="_blank" rel="noopener">${this.t("pro_unlock")}</a></div>
+      <div class="fp3d-teaser-head"><b>⚡ ${this.t("pro_name_energy_pro")}</b>${this.proUnlock(lang)}</div>
       <img src=${picture} alt=${this.t("solar_pro_title")} loading="lazy" />
       <ul>
         <li>${this.t("solar_pro_1")}</li>
@@ -10668,12 +10671,30 @@ export class Fp3dEditor extends LitElement {
     ></fp3d-view3d>`;
   }
 
+  /** The extensions page with the free trial's card first (a locked Pro feature leads there while the trial may start). */
+  private openTrial(): void {
+    this.dispatchEvent(new CustomEvent("open-extensions", { detail: "trial", bubbles: true, composed: true }));
+  }
+
+  /** The way to a locked Pro add-on: while the free trial may start, the trial first; else the shop. */
+  private proUnlock(lang: string | undefined) {
+    return this.trialDays
+      ? html`<button class="fp3d-btn fp3d-primary" @click=${() => this.openTrial()}>${this.t("trial_try", { days: this.trialDays })}</button>`
+      : html`<a class="fp3d-btn fp3d-primary" href=${shopUrl(lang)} target="_blank" rel="noopener">${this.t("pro_unlock")}</a>`;
+  }
+
   /** A module's page in the settings: its fields, and its item in 3D beside them (to turn while the fields change it). */
   private renderModulePage(id: string) {
     const page = this.modulePages().find((p) => p.id === id);
     // (a module still loading, or one taken away: an empty page until it is there)
     if (!page) return nothing;
-    return html`<div class="fp3d-style-studio fp3d-workshop">
+    // a module whose pack came as a preview (a kit in the free trial) builds and shows but keeps nothing: one line says so
+    const preview = isPreviewPage(page)
+      ? html`<p class="fp3d-module-preview" role="note">
+          ${this.t("module_preview")} · <a href=${supporterUrl(this.hass?.language)} target="_blank" rel="noopener">${this.t("module_preview_link")}</a>
+        </p>`
+      : nothing;
+    return html`${preview}<div class="fp3d-style-studio fp3d-workshop">
       ${page.preview
         ? html`<div class="fp3d-style-preview">
             ${this.previewView(this.pageStage(page.preview), "page", this._style3d)}
@@ -13008,7 +13029,7 @@ export class Fp3dEditor extends LitElement {
       ? html`<section class="fp3d-teaser fp3d-wide">
           <div class="fp3d-teaser-head">
             <b>🏠 ${this.t("pro_name_household")}</b>
-            <a class="fp3d-btn fp3d-primary" href=${isBeta("household") ? supporterUrl(lang) : shopUrl(lang)} target="_blank" rel="noopener">${this.t(isBeta("household") ? "beta_become" : "pro_unlock")}</a>
+            ${isBeta("household") ? html`<a class="fp3d-btn fp3d-primary" href=${supporterUrl(lang)} target="_blank" rel="noopener">${this.t("beta_become")}</a>` : this.proUnlock(lang)}
           </div>
           <p class="fp3d-sub">${this.t(f.type === "waste_bin" ? "household_teaser_bin" : "household_teaser_mail")}</p>
         </section>`
@@ -13139,7 +13160,7 @@ export class Fp3dEditor extends LitElement {
       return html`<section class="fp3d-teaser">
         <div class="fp3d-teaser-head">
           <b>🏠 ${this.t("pro_name_household")}</b>
-          <a class="fp3d-btn fp3d-primary" href=${isBeta("household") ? supporterUrl(lang) : shopUrl(lang)} target="_blank" rel="noopener">${this.t(isBeta("household") ? "beta_become" : "pro_unlock")}</a>
+          ${isBeta("household") ? html`<a class="fp3d-btn fp3d-primary" href=${supporterUrl(lang)} target="_blank" rel="noopener">${this.t("beta_become")}</a>` : this.proUnlock(lang)}
         </div>
         <p class="fp3d-sub">${this.t(plant ? "hh_teaser_plant" : fridge ? "hh_teaser_fridge" : "hh_teaser_appliance")}</p>
       </section>`;
@@ -13573,7 +13594,7 @@ export class Fp3dEditor extends LitElement {
     const lang = this.hass?.language;
     if (!hasFeature("auto_pro"))
       return html`<section class="fp3d-teaser">
-        <div class="fp3d-teaser-head"><b>🚗 ${this.t("pro_name_auto_pro")}</b><a class="fp3d-btn fp3d-primary" href=${shopUrl(lang)} target="_blank" rel="noopener">${this.t("pro_unlock")}</a></div>
+        <div class="fp3d-teaser-head"><b>🚗 ${this.t("pro_name_auto_pro")}</b>${this.proUnlock(lang)}</div>
         <p class="fp3d-sub">${this.t("auto_pro_teaser")}</p>
       </section>`;
     if (!this.hass) return nothing;
@@ -13621,7 +13642,7 @@ export class Fp3dEditor extends LitElement {
     if (!hasFeature("screens")) {
       return html`<div class="fp3d-wide">
         <div class="fp3d-sub">${this.t("screen_pictures")}</div>
-        <p class="fp3d-sub">🔒 ${this.t("pro_feature_screens")} – ${this.t("pro_locked")} <a href=${shopUrl(this.hass?.language)} target="_blank" rel="noopener">${this.t("pro_shop")}</a> · <a href=${manualUrl(this.hass?.language, "screens")} target="_blank" rel="noopener">${this.t("manual_more")}</a></p>
+        <p class="fp3d-sub">🔒 ${this.t("pro_feature_screens")} – ${this.t("pro_locked")} ${this.trialDays ? html`<a href="#" @click=${(e: Event) => (e.preventDefault(), this.openTrial())}>${this.t("trial_try", { days: this.trialDays })}</a> · ` : nothing}<a href=${shopUrl(this.hass?.language)} target="_blank" rel="noopener">${this.t("pro_shop")}</a> · <a href=${manualUrl(this.hass?.language, "screens")} target="_blank" rel="noopener">${this.t("manual_more")}</a></p>
       </div>`;
     }
     const set = (next: ScreenPicture[]) => this.updateFurniture({ pictures: next });
@@ -15488,6 +15509,18 @@ export class Fp3dEditor extends LitElement {
       .fp3d-workshop {
         grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
         align-items: start;
+      }
+      .fp3d-module-preview {
+        margin: 0 0 10px;
+        padding: 8px 12px;
+        border: 1px solid color-mix(in srgb, var(--fp3d-accent) 55%, transparent);
+        border-radius: 10px;
+        background: color-mix(in srgb, var(--fp3d-accent) 8%, transparent);
+        font-size: 13px;
+      }
+      .fp3d-module-preview a {
+        color: var(--fp3d-accent);
+        font-weight: 600;
       }
       .fp3d-workshop > .fp3d-style-preview {
         position: sticky;

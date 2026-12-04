@@ -2642,5 +2642,22 @@
  "settings_group_screens": "Ekrany",
  "settings_group_extensions": "Rozszerzenia",
  "settings_group_system": "System",
- "backup_connection_error": "Połączenie z Home Assistant zostało przerwane podczas przesyłania. To nie wina kopii zapasowej – odśwież stronę i spróbuj ponownie."
+ "backup_connection_error": "Połączenie z Home Assistant zostało przerwane podczas przesyłania. To nie wina kopii zapasowej – odśwież stronę i spróbuj ponownie.",
+ "trial_try": "Wypróbuj wszystkie rozszerzenia za darmo przez {days} dni",
+ "trial_note_ending": "Twój okres próbny wszystkich rozszerzeń kończy się {date}. Twoje ustawienia zostaną potem zachowane.",
+ "trial_note_ended": "Twój okres próbny się skończył – Twoje ustawienia zostają. To, co Ci się spodobało, możesz kupić osobno, w kompletnym pakiecie Pro albo z Supporter Pass.",
+ "trial_text": "Wszystkie rozszerzenia Pro i moduły przez {days} dni. Bez danych płatniczych i bez automatycznej płatności – potem okres próbny po prostu się kończy, a Twoje ustawienia zostają. Zestawy z warsztatu mebli są dostępne jako podgląd, pakiety mebli nie wchodzą w skład. Raz na konto i instalację.",
+ "trial_start": "Rozpocznij okres próbny",
+ "trial_starting": "Okres próbny się rozpoczyna, rozszerzenia są instalowane …",
+ "trial_started": "Twój okres próbny trwa – zainstalowano {n} rozszerzeń. Moduły działają, gdy tylko zatwierdzisz je w sekcji „Moduły”.",
+ "trial_running": "Okres próbny: jeszcze {n} dni (do {date})",
+ "trial_running_one": "Okres próbny: jeszcze 1 dzień (do {date})",
+ "trial_badge": "Próba",
+ "license_error_trial_used": "Okres próbny został już wykorzystany na tym koncie lub w tej instalacji.",
+ "license_error_trial_not_free": "Okres próbny jest dla kont bez zakupów – to konto ma już rozszerzenia.",
+ "license_error_trial_version": "Okres próbny wymaga nowszej wersji NeonPlan 3D. Najpierw zaktualizuj i uruchom ponownie Home Assistant.",
+ "license_error_expired": "Okres próbny tego rozszerzenia się zakończył.",
+ "pack_error_expired": "Okres próbny tego rozszerzenia się zakończył.",
+ "module_preview": "Podgląd – zapis tylko z Supporter Pass",
+ "module_preview_link": "Do Supporter Pass"
 }

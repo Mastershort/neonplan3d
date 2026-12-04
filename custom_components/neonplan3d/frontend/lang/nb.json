@@ -2642,5 +2642,22 @@
  "settings_group_screens": "Skjermer",
  "settings_group_extensions": "Utvidelser",
  "settings_group_system": "System",
- "backup_connection_error": "Forbindelsen til Home Assistant ble brutt under overføringen. Det er ikke sikkerhetskopien det er noe galt med – last inn siden på nytt og prøv igjen."
+ "backup_connection_error": "Forbindelsen til Home Assistant ble brutt under overføringen. Det er ikke sikkerhetskopien det er noe galt med – last inn siden på nytt og prøv igjen.",
+ "trial_try": "Prøv alle utvidelser gratis i {days} dager",
+ "trial_note_ending": "Prøveperioden din med alle utvidelser slutter {date}. Innstillingene dine blir værende etterpå.",
+ "trial_note_ended": "Prøveperioden din er over – innstillingene dine blir værende. Det du likte, kan du få enkeltvis, med den komplette Pro-pakken eller med Supporter Pass.",
+ "trial_text": "Alle Pro-utvidelser og moduler i {days} dager. Uten betalingsopplysninger og uten automatisk betaling – etterpå slutter prøven bare, og innstillingene dine blir værende. Byggesettene fra møbelverkstedet er med som forhåndsvisning, møbelpakker er ikke med. Én gang per konto og installasjon.",
+ "trial_start": "Start prøveperioden",
+ "trial_starting": "Prøveperioden starter, utvidelsene installeres …",
+ "trial_started": "Prøveperioden din kjører – {n} utvidelser er installert. Moduler kjører så snart du har godkjent dem under «Moduler».",
+ "trial_running": "Prøve: {n} dager igjen (til {date})",
+ "trial_running_one": "Prøve: 1 dag igjen (til {date})",
+ "trial_badge": "Prøve",
+ "license_error_trial_used": "Prøveperioden er allerede brukt med denne kontoen eller på denne installasjonen.",
+ "license_error_trial_not_free": "Prøveperioden er for kontoer uten kjøp – denne kontoen har allerede utvidelser.",
+ "license_error_trial_version": "Prøveperioden krever en nyere versjon av NeonPlan 3D. Oppdater først og start Home Assistant på nytt.",
+ "license_error_expired": "Prøveperioden for denne utvidelsen er utløpt.",
+ "pack_error_expired": "Prøveperioden for denne utvidelsen er utløpt.",
+ "module_preview": "Forhåndsvisning – lagre kun med Supporter Pass",
+ "module_preview_link": "Til Supporter Pass"
 }

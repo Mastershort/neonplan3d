@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BuildingController, choosePlan, compareVersions, draftKey } from "./building-controller.ts";
+import { BuildingController, choosePlan, compareVersions, draftKey, nextPackEnd } from "./building-controller.ts";
 import { emptyBuilding, newFloor, type Building } from "./model.ts";
 import { packItem } from "./packs.ts";
 import type { HomeAssistant } from "./types.ts";
@@ -212,4 +212,13 @@ test("a card put up anew on the same page shows the plan the page had at once, b
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(c.building?.floors[0].name, "Neu");
   c.hostDisconnected();
+});
+
+test("an open screen asks for the packs again a minute after the next trial pack ends; bought packs never end", () => {
+  const now = Date.parse("2026-12-04T12:00:00Z");
+  assert.equal(nextPackEnd([{}, { valid_until: null }], now), null);
+  assert.equal(nextPackEnd([{ valid_until: "2026-12-04T13:00:00Z" }, { valid_until: "2026-12-04T12:30:00Z" }, {}], now), 31 * 60_000);
+  // already over (the integration drops it): in a minute; far away: a day at a time
+  assert.equal(nextPackEnd([{ valid_until: "2026-12-04T11:00:00Z" }], now), 60_000);
+  assert.equal(nextPackEnd([{ valid_until: "2026-12-11T12:00:00Z" }], now), 86_400_000);
 });

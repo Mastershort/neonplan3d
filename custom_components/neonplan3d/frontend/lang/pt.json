@@ -2642,5 +2642,22 @@
  "settings_group_screens": "Ecrãs",
  "settings_group_extensions": "Extensões",
  "settings_group_system": "Sistema",
- "backup_connection_error": "A ligação ao Home Assistant caiu durante a transferência. O problema não está na cópia de segurança – recarrega a página e tenta de novo."
+ "backup_connection_error": "A ligação ao Home Assistant caiu durante a transferência. O problema não está na cópia de segurança – recarrega a página e tenta de novo.",
+ "trial_try": "Experimenta todas as extensões grátis durante {days} dias",
+ "trial_note_ending": "A tua experiência de todas as extensões termina a {date}. As tuas definições ficam depois disso.",
+ "trial_note_ended": "A tua experiência terminou – as tuas definições ficam. O que gostaste podes obter em separado, com o pacote Pro completo ou com o Supporter Pass.",
+ "trial_text": "Todas as extensões Pro e todos os módulos durante {days} dias. Sem dados de pagamento e sem pagamento automático – depois a experiência termina simplesmente e as tuas definições ficam. Os kits da oficina de móveis estão incluídos como pré-visualização, os pacotes de mobiliário não. Uma vez por conta e instalação.",
+ "trial_start": "Iniciar a experiência",
+ "trial_starting": "A experiência está a começar, as extensões estão a ser instaladas …",
+ "trial_started": "A tua experiência está a decorrer – {n} extensões instaladas. Os módulos funcionam assim que os aprovares em «Módulos».",
+ "trial_running": "Experiência: faltam {n} dias (até {date})",
+ "trial_running_one": "Experiência: falta 1 dia (até {date})",
+ "trial_badge": "Teste",
+ "license_error_trial_used": "A experiência já foi usada com esta conta ou nesta instalação.",
+ "license_error_trial_not_free": "A experiência é para contas sem compras – esta conta já tem extensões.",
+ "license_error_trial_version": "A experiência precisa de uma versão mais recente do NeonPlan 3D. Atualiza primeiro e reinicia o Home Assistant.",
+ "license_error_expired": "A experiência desta extensão terminou.",
+ "pack_error_expired": "A experiência desta extensão terminou.",
+ "module_preview": "Pré-visualização – guardar só com o Supporter Pass",
+ "module_preview_link": "Ir para o Supporter Pass"
 }

@@ -3,6 +3,7 @@
 import type { Previews } from "./library-index.ts";
 import type { Building } from "./model.ts";
 import type { FurniturePack } from "./packs.ts";
+import type { Trial } from "./trial.ts";
 import type { HomeAssistant } from "./types.ts";
 
 /** The first floor plan, the one every installation had before there were several. */
@@ -324,6 +325,8 @@ export interface CatalogPack {
   installed: number | null;
   /** A module update was fetched and waits for the admin's approval (installed counts it already). */
   waits?: boolean;
+  /** It comes with the free trial (not bought): it ends with the trial. */
+  trial?: boolean;
 }
 
 /** A pack or Pro add-on in the shop the customer does not own yet. */
@@ -424,6 +427,8 @@ export interface LicenseStatus {
   newsletter?: { url: string } | null;
   /** Pack updates installed from the shop, newest last. */
   updates?: PackUpdate[];
+  /** The free trial of all extensions (4.1, see trial.ts); null without a key or from an older shop. */
+  trial?: Trial | null;
 }
 
 /** The shop's furniture previews (pictures and names of every pack's items, never the models): the library
@@ -447,6 +452,14 @@ export function removeLicense(hass: HomeAssistant): Promise<LicenseStatus> {
 
 export function refreshLicense(hass: HomeAssistant): Promise<LicenseStatus> {
   return hass.callWS<LicenseStatus>({ type: "neonplan3d/license/refresh" });
+}
+
+/**
+ * Start the free trial of all extensions: the integration asks the shop, then installs every pack the trial brings
+ * (this takes a while). Errors carry the shop's code: "trial_used", "trial_not_free", "trial_version".
+ */
+export function startTrial(hass: HomeAssistant): Promise<LicenseStatus> {
+  return hass.callWS<LicenseStatus>({ type: "neonplan3d/license/trial_start" });
 }
 
 /** A full backup file: the plan, the packs with their signatures and every stored picture. */

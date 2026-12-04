@@ -2642,5 +2642,22 @@
  "settings_group_screens": "Schermi",
  "settings_group_extensions": "Estensioni",
  "settings_group_system": "Sistema",
- "backup_connection_error": "La connessione a Home Assistant si è interrotta durante il trasferimento. Il backup non c’entra – ricarica la pagina e riprova."
+ "backup_connection_error": "La connessione a Home Assistant si è interrotta durante il trasferimento. Il backup non c’entra – ricarica la pagina e riprova.",
+ "trial_try": "Prova gratis tutte le estensioni per {days} giorni",
+ "trial_note_ending": "La tua prova di tutte le estensioni termina il {date}. Le tue impostazioni restano anche dopo.",
+ "trial_note_ended": "La tua prova è finita – le tue impostazioni restano. Quello che ti è piaciuto puoi averlo singolarmente, con il bundle Pro completo o con il Supporter Pass.",
+ "trial_text": "Tutte le estensioni Pro e tutti i moduli per {days} giorni. Senza dati di pagamento e senza pagamento automatico: poi la prova finisce da sola e le tue impostazioni restano. I kit del laboratorio mobili sono inclusi in anteprima, i pack di mobili no. Una volta per account e installazione.",
+ "trial_start": "Avvia la prova",
+ "trial_starting": "La prova si avvia, le estensioni vengono installate …",
+ "trial_started": "La tua prova è in corso: {n} estensioni installate. I moduli funzionano non appena li approvi in «Moduli».",
+ "trial_running": "Prova: ancora {n} giorni (fino al {date})",
+ "trial_running_one": "Prova: ancora 1 giorno (fino al {date})",
+ "trial_badge": "Prova",
+ "license_error_trial_used": "La prova è già stata usata con questo account o su questa installazione.",
+ "license_error_trial_not_free": "La prova è per account senza acquisti: questo account ha già delle estensioni.",
+ "license_error_trial_version": "La prova richiede una versione più recente di NeonPlan 3D. Aggiorna prima e riavvia Home Assistant.",
+ "license_error_expired": "La prova di questa estensione è terminata.",
+ "pack_error_expired": "La prova di questa estensione è terminata.",
+ "module_preview": "Anteprima – salvare solo con il Supporter Pass",
+ "module_preview_link": "Vai al Supporter Pass"
 }

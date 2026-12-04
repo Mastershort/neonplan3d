@@ -2642,5 +2642,22 @@
  "settings_group_screens": "Écrans",
  "settings_group_extensions": "Extensions",
  "settings_group_system": "Système",
- "backup_connection_error": "La connexion à Home Assistant a été interrompue pendant le transfert. La sauvegarde n'est pas en cause – recharge la page et réessaie."
+ "backup_connection_error": "La connexion à Home Assistant a été interrompue pendant le transfert. La sauvegarde n'est pas en cause – recharge la page et réessaie.",
+ "trial_try": "Essayer toutes les extensions gratuitement pendant {days} jours",
+ "trial_note_ending": "Ton essai de toutes les extensions se termine le {date}. Tes réglages restent ensuite.",
+ "trial_note_ended": "Ton essai est terminé – tes réglages restent. Ce qui t'a plu, tu peux l'obtenir séparément, avec le bundle Pro complet ou avec le Supporter Pass.",
+ "trial_text": "Toutes les extensions Pro et tous les modules pendant {days} jours. Sans données de paiement et sans paiement automatique – ensuite l'essai s'arrête simplement et tes réglages restent. Les kits de l'atelier de meubles sont inclus en aperçu, les packs de meubles ne le sont pas. Une fois par compte et par installation.",
+ "trial_start": "Démarrer l'essai",
+ "trial_starting": "L'essai démarre, les extensions s'installent …",
+ "trial_started": "Ton essai est en cours – {n} extensions sont installées. Les modules fonctionnent dès que tu les as approuvés sous « Modules ».",
+ "trial_running": "Essai : encore {n} jours (jusqu'au {date})",
+ "trial_running_one": "Essai : encore 1 jour (jusqu'au {date})",
+ "trial_badge": "Essai",
+ "license_error_trial_used": "L'essai a déjà été utilisé avec ce compte ou sur cette installation.",
+ "license_error_trial_not_free": "L'essai est réservé aux comptes sans achat – ce compte possède déjà des extensions.",
+ "license_error_trial_version": "L'essai nécessite une version plus récente de NeonPlan 3D. Mets d'abord à jour et redémarre Home Assistant.",
+ "license_error_expired": "L'essai de cette extension est terminé.",
+ "pack_error_expired": "L'essai de cette extension est terminé.",
+ "module_preview": "Aperçu – enregistrer uniquement avec le Supporter Pass",
+ "module_preview_link": "Vers le Supporter Pass"
 }

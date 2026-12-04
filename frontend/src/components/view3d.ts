@@ -314,6 +314,7 @@ export class Fp3dView3d extends LitElement {
     weatherEntityId: { attribute: false },
     _flash: { state: true },
     _proHint: { state: true },
+    trialDays: { attribute: false },
     selectedFurniture: { attribute: false },
     selectedSet: { attribute: false },
     selectedDevice: { attribute: false },
@@ -495,6 +496,8 @@ export class Fp3dView3d extends LitElement {
   private declare _flash: boolean;
   /** A Pro feature was asked for without the Pro pack: a hint with the shop link. */
   private declare _proHint: Feature | null;
+  /** The days of the free trial of all extensions while it may start (the panel knows it from the shop), else 0: the Pro hint offers it first. */
+  declare trialDays: number | undefined;
   private flashTimer: ReturnType<typeof setTimeout> | undefined;
   private cloud = 0;
   /** The sun's way today, worked out once a day (see sunPathToday). */
@@ -6072,7 +6075,10 @@ export class Fp3dView3d extends LitElement {
       <span>${translate(this.hass, `pro_feature_${this._proHint}` as I18nKey)}</span>
       <span class="fp3d-sub">${translate(this.hass, "pro_locked")}</span>
       <div>
-        <a class="fp3d-chip fp3d-chip-on" href=${shopUrl(this.hass.language)} target="_blank" rel="noopener">${translate(this.hass, "pro_shop")}</a>
+        ${this.trialDays
+          ? html`<button class="fp3d-chip fp3d-chip-on" @click=${() => ((this._proHint = null), this.fire("open-extensions", "trial"))}>${translate(this.hass, "trial_try", { days: this.trialDays })}</button>`
+          : nothing}
+        <a class="fp3d-chip ${this.trialDays ? "" : "fp3d-chip-on"}" href=${shopUrl(this.hass.language)} target="_blank" rel="noopener">${translate(this.hass, "pro_shop")}</a>
         <a class="fp3d-chip" href=${manualUrl(this.hass.language, this._proHint)} target="_blank" rel="noopener">${translate(this.hass, "manual_more")}</a>
         <button class="fp3d-chip" @click=${() => ((this._proHint = null), this.fire("open-extensions", null))}>${translate(this.hass, "ext_tab")}</button>
         <button class="fp3d-chip" @click=${() => (this._proHint = null)}>${translate(this.hass, "close")}</button>

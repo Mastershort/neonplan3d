@@ -2642,5 +2642,22 @@
  "settings_group_screens": "Näytöt",
  "settings_group_extensions": "Laajennukset",
  "settings_group_system": "Järjestelmä",
- "backup_connection_error": "Yhteys Home Assistantiin katkesi siirron aikana. Vika ei ole varmuuskopiossa – lataa sivu uudelleen ja yritä vielä kerran."
+ "backup_connection_error": "Yhteys Home Assistantiin katkesi siirron aikana. Vika ei ole varmuuskopiossa – lataa sivu uudelleen ja yritä vielä kerran.",
+ "trial_try": "Kokeile kaikkia laajennuksia ilmaiseksi {days} päivää",
+ "trial_note_ending": "Kaikkien laajennusten kokeilusi päättyy {date}. Asetuksesi säilyvät sen jälkeenkin.",
+ "trial_note_ended": "Kokeilusi on päättynyt – asetuksesi säilyvät. Mistä pidit, sen saat erikseen, koko Pro-paketilla tai Supporter Passilla.",
+ "trial_text": "Kaikki Pro-laajennukset ja moduulit {days} päivän ajan. Ilman maksutietoja ja ilman automaattista maksua – sen jälkeen kokeilu vain päättyy ja asetuksesi säilyvät. Huonekalupajan rakennussarjat ovat mukana esikatseluna, huonekalupaketit eivät. Kerran tiliä ja asennusta kohden.",
+ "trial_start": "Aloita kokeilu",
+ "trial_starting": "Kokeilu alkaa, laajennuksia asennetaan …",
+ "trial_started": "Kokeilusi on käynnissä – {n} laajennusta on asennettu. Moduulit toimivat heti, kun olet hyväksynyt ne kohdassa ”Moduulit”.",
+ "trial_running": "Kokeilu: {n} päivää jäljellä ({date} asti)",
+ "trial_running_one": "Kokeilu: 1 päivä jäljellä ({date} asti)",
+ "trial_badge": "Kokeilu",
+ "license_error_trial_used": "Kokeilu on jo käytetty tällä tilillä tai tässä asennuksessa.",
+ "license_error_trial_not_free": "Kokeilu on tileille, joilla ei ole ostoksia – tällä tilillä on jo laajennuksia.",
+ "license_error_trial_version": "Kokeilu vaatii NeonPlan 3D:n uudemman version. Päivitä ensin ja käynnistä Home Assistant uudelleen.",
+ "license_error_expired": "Tämän laajennuksen kokeilu on päättynyt.",
+ "pack_error_expired": "Tämän laajennuksen kokeilu on päättynyt.",
+ "module_preview": "Esikatselu – tallennus vain Supporter Passilla",
+ "module_preview_link": "Supporter Passiin"
 }

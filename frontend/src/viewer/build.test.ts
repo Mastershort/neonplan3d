@@ -7,6 +7,7 @@ import { generateWalls } from "../geometry/walls.ts";
 import { buildFloorGeometry, clipAlong, facingGroups, packStairHole, stairHoles, stairHoleParts, wallHeight } from "./build.ts";
 import { setNaturalPalette } from "./palette.ts";
 import { setPlanItems, type PackItem } from "../packs.ts";
+import type { PlacedSurroundings } from "../surroundings.ts";
 
 const EXT = 0.24;
 const INT = 0.12;
@@ -528,4 +529,45 @@ test("touching outlines of such an item become one opening in the floor above, c
   } finally {
     setPlanItems("test", null);
   }
+});
+
+test("the map's ground gives the same vertices in the neon and the homely look, drawn only in the homely one (#1372)", () => {
+  // a zoom style pairs both builds by vertex count: a ground in the homely build alone left walls and furniture neon
+  const around: PlacedSurroundings = {
+    buildings: [{ p: [[20, 0], [26, 0], [26, 6], [20, 6]], h: 6 }],
+    ways: [],
+    areas: [],
+    trees: [],
+    flat: false,
+    roofs: false,
+    y: 0,
+    ground: { outer: [[-40, -40], [40, -40], [40, 40], [-40, 40]], holes: [] },
+  };
+  const floor = floorWith([rect("a", 0, 0, 6, 4)]);
+  const walls = (natural: boolean) => {
+    setNaturalPalette(natural);
+    try {
+      return buildFloorGeometry(floor, EXT, INT, [], [], undefined, around).walls;
+    } finally {
+      setNaturalPalette(false);
+    }
+  };
+  const neon = walls(false);
+  const homely = walls(true);
+  assert.equal(neon.getAttribute("position").count, homely.getAttribute("position").count);
+  // the neon look draws no ground: every triangle at the ground's height (the lowest of all) has no area
+  const area = (g: BufferGeometry) => {
+    const p = g.getAttribute("position");
+    let y = Infinity;
+    for (let i = 0; i < p.count; i++) y = Math.min(y, p.getY(i));
+    let sum = 0;
+    for (let i = 0; i < p.count; i += 3) {
+      if (Math.abs(p.getY(i) - y) > 1e-6 || Math.abs(p.getY(i + 1) - y) > 1e-6 || Math.abs(p.getY(i + 2) - y) > 1e-6) continue;
+      const ux = p.getX(i + 1) - p.getX(i), uz = p.getZ(i + 1) - p.getZ(i), vx = p.getX(i + 2) - p.getX(i), vz = p.getZ(i + 2) - p.getZ(i);
+      sum += Math.abs(ux * vz - uz * vx) / 2;
+    }
+    return sum;
+  };
+  assert.equal(area(neon), 0);
+  near(area(homely), 80 * 80, 1e-3);
 });

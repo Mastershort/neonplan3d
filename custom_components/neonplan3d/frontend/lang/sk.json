@@ -2642,5 +2642,22 @@
  "settings_group_screens": "Obrazovky",
  "settings_group_extensions": "Rozšírenia",
  "settings_group_system": "Systém",
- "backup_connection_error": "Spojenie s Home Assistant sa počas prenosu prerušilo. Zálohou to nie je – načítaj prosím stránku znova a skús to ešte raz."
+ "backup_connection_error": "Spojenie s Home Assistant sa počas prenosu prerušilo. Zálohou to nie je – načítaj prosím stránku znova a skús to ešte raz.",
+ "trial_try": "Vyskúšaj všetky rozšírenia {days} dní zadarmo",
+ "trial_note_ending": "Tvoja skúšobná doba všetkých rozšírení končí {date}. Tvoje nastavenia potom zostanú.",
+ "trial_note_ended": "Tvoja skúšobná doba skončila – tvoje nastavenia zostávajú. Čo sa ti páčilo, získaš jednotlivo, s kompletným balíkom Pro alebo so Supporter Pass.",
+ "trial_text": "Všetky rozšírenia Pro a moduly na {days} dní. Bez platobných údajov a bez automatickej platby – potom skúšobná doba jednoducho skončí a tvoje nastavenia zostanú. Stavebnice z dielne na nábytok sú k dispozícii ako náhľad, balíčky nábytku nie sú súčasťou. Raz na účet a inštaláciu.",
+ "trial_start": "Spustiť skúšobnú dobu",
+ "trial_starting": "Skúšobná doba sa spúšťa, rozšírenia sa inštalujú …",
+ "trial_started": "Tvoja skúšobná doba beží – nainštalovaných je {n} rozšírení. Moduly pobežia, keď ich schváliš v časti „Moduly“.",
+ "trial_running": "Skúšobná doba: zostáva {n} dní (do {date})",
+ "trial_running_one": "Skúšobná doba: zostáva 1 deň (do {date})",
+ "trial_badge": "Skúška",
+ "license_error_trial_used": "Skúšobná doba už bola využitá s týmto účtom alebo na tejto inštalácii.",
+ "license_error_trial_not_free": "Skúšobná doba je pre účty bez nákupu – tento účet už má rozšírenia.",
+ "license_error_trial_version": "Skúšobná doba vyžaduje novšiu verziu NeonPlan 3D. Najprv aktualizuj a reštartuj Home Assistant.",
+ "license_error_expired": "Skúšobná doba tohto rozšírenia skončila.",
+ "pack_error_expired": "Skúšobná doba tohto rozšírenia skončila.",
+ "module_preview": "Náhľad – uloženie iba so Supporter Pass",
+ "module_preview_link": "K Supporter Pass"
 }

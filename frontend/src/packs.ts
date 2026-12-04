@@ -171,6 +171,10 @@ export interface FurniturePack {
   /** A new release of the module code that waits for an admin's approval (the approved one keeps running). */
   pending?: { release: number; size: number; sha: string };
   imported_at?: number;
+  /** A pack of the free trial (4.1): it ends at this ISO time (UTC) and is removed then; bought packs have none. */
+  valid_until?: string | null;
+  /** A preview (a furniture workshop kit in the trial): its module builds and shows but keeps nothing. */
+  preview?: boolean;
 }
 
 let registry: FurniturePack[] = [];

@@ -2642,5 +2642,22 @@
  "settings_group_screens": "Schermen",
  "settings_group_extensions": "Uitbreidingen",
  "settings_group_system": "Systeem",
- "backup_connection_error": "De verbinding met Home Assistant is tijdens het overdragen verbroken. Aan de back-up ligt het niet – laad de pagina opnieuw en probeer het nog eens."
+ "backup_connection_error": "De verbinding met Home Assistant is tijdens het overdragen verbroken. Aan de back-up ligt het niet – laad de pagina opnieuw en probeer het nog eens.",
+ "trial_try": "Alle uitbreidingen {days} dagen gratis proberen",
+ "trial_note_ending": "Je proefperiode van alle uitbreidingen eindigt op {date}. Je instellingen blijven daarna bewaard.",
+ "trial_note_ended": "Je proefperiode is voorbij – je instellingen blijven. Wat je beviel, krijg je los, met de complete Pro-bundel of met de Supporter Pass.",
+ "trial_text": "Alle Pro-uitbreidingen en modules, {days} dagen lang. Zonder betaalgegevens en zonder automatische betaling – daarna stopt de proefperiode vanzelf en blijven je instellingen. De bouwpakketten van de meubelwerkplaats krijg je als voorbeeld, meubelpacks zitten er niet bij. Eén keer per account en installatie.",
+ "trial_start": "Proefperiode starten",
+ "trial_starting": "De proefperiode start, de uitbreidingen worden geïnstalleerd …",
+ "trial_started": "Je proefperiode loopt – {n} uitbreidingen zijn geïnstalleerd. Modules draaien zodra je ze onder „Modules” hebt goedgekeurd.",
+ "trial_running": "Proefperiode: nog {n} dagen (tot {date})",
+ "trial_running_one": "Proefperiode: nog 1 dag (tot {date})",
+ "trial_badge": "Proef",
+ "license_error_trial_used": "De proefperiode is al gebruikt met dit account of op deze installatie.",
+ "license_error_trial_not_free": "De proefperiode is voor accounts zonder aankoop – dit account heeft al uitbreidingen.",
+ "license_error_trial_version": "Voor de proefperiode is een nieuwere versie van NeonPlan 3D nodig. Werk eerst bij en start Home Assistant opnieuw.",
+ "license_error_expired": "De proefperiode van deze uitbreiding is afgelopen.",
+ "pack_error_expired": "De proefperiode van deze uitbreiding is afgelopen.",
+ "module_preview": "Voorbeeld – opslaan alleen met de Supporter Pass",
+ "module_preview_link": "Naar de Supporter Pass"
 }

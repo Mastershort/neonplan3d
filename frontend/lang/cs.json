@@ -2642,5 +2642,22 @@
  "settings_group_screens": "Obrazovky",
  "settings_group_extensions": "Rozšíření",
  "settings_group_system": "Systém",
- "backup_connection_error": "Spojení s Home Assistant se při přenosu přerušilo. Zálohou to není – načti prosím stránku znovu a zkus to ještě jednou."
+ "backup_connection_error": "Spojení s Home Assistant se při přenosu přerušilo. Zálohou to není – načti prosím stránku znovu a zkus to ještě jednou.",
+ "trial_try": "Vyzkoušej všechna rozšíření {days} dní zdarma",
+ "trial_note_ending": "Tvoje zkušební verze všech rozšíření končí {date}. Tvoje nastavení potom zůstanou.",
+ "trial_note_ended": "Tvoje zkušební doba skončila – tvoje nastavení zůstávají. Co se ti líbilo, získáš jednotlivě, s kompletním balíčkem Pro nebo se Supporter Pass.",
+ "trial_text": "Všechna rozšíření Pro a moduly na {days} dní. Bez platebních údajů a bez automatické platby – potom zkušební doba prostě skončí a tvoje nastavení zůstanou. Stavebnice z dílny na nábytek jsou k dispozici jako náhled, balíčky nábytku nejsou součástí. Jednou na účet a instalaci.",
+ "trial_start": "Spustit zkušební dobu",
+ "trial_starting": "Zkušební doba se spouští, rozšíření se instalují …",
+ "trial_started": "Tvoje zkušební doba běží – nainstalováno {n} rozšíření. Moduly poběží, jakmile je schválíš v části „Moduly“.",
+ "trial_running": "Zkušební doba: zbývá {n} dní (do {date})",
+ "trial_running_one": "Zkušební doba: zbývá 1 den (do {date})",
+ "trial_badge": "Zkouška",
+ "license_error_trial_used": "Zkušební doba už byla využita s tímto účtem nebo na této instalaci.",
+ "license_error_trial_not_free": "Zkušební doba je pro účty bez nákupu – tento účet už rozšíření má.",
+ "license_error_trial_version": "Zkušební doba vyžaduje novější verzi NeonPlan 3D. Nejprve aktualizuj a restartuj Home Assistant.",
+ "license_error_expired": "Zkušební doba tohoto rozšíření skončila.",
+ "pack_error_expired": "Zkušební doba tohoto rozšíření skončila.",
+ "module_preview": "Náhled – uložení jen se Supporter Pass",
+ "module_preview_link": "K Supporter Pass"
 }

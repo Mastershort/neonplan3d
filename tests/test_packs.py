@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import copy
+from datetime import UTC, datetime
 import json
 from types import SimpleNamespace
 
@@ -375,3 +376,36 @@ def test_a_module_pack_needs_no_furniture_and_its_code_is_served_apart() -> None
     slim = _without_code({**clean, "source": clean})
     assert "code" not in slim["module"] and "code" not in slim["source"]["module"]
     assert slim["module"]["api"] == 1
+
+
+def test_trial_packs_carry_their_end_and_bought_packs_none() -> None:
+    """4.1: a trial pack's signed payload names its end; past it the pack is refused. Packs without an end (every
+    bought pack) are not touched by any of it."""
+    private, keys = _key()
+    now = datetime(2026, 12, 4, 12, tzinfo=UTC)
+    plain = packs.verify_pack(_sign(private, keys, PAYLOAD), keys, now=now)
+    assert "valid_until" not in plain and "preview" not in plain
+    assert packs.valid_until(plain) is None and not packs.expired(plain, datetime(2999, 1, 1, tzinfo=UTC))
+
+    text = _sign(private, keys, {**PAYLOAD, "valid_until": "2026-12-11T21:00:00Z", "preview": True})
+    trial = packs.verify_pack(text, keys, now=now)
+    end = datetime(2026, 12, 11, 21, tzinfo=UTC)
+    assert trial["valid_until"] == "2026-12-11T21:00:00Z" and trial["preview"] is True
+    assert packs.valid_until(trial) == end
+    assert not packs.expired(trial, now) and packs.expired(trial, end)
+    with pytest.raises(packs.PackError) as err:
+        packs.verify_pack(text, keys, now=datetime(2026, 12, 12, tzinfo=UTC))
+    assert err.value.code == "expired"
+    # tools check no time; a time without a zone counts as UTC, null as no end
+    assert packs.verify_pack(text, keys)["valid_until"] == "2026-12-11T21:00:00Z"
+    naive = packs.verify_pack(_sign(private, keys, {**PAYLOAD, "valid_until": "2026-12-11T21:00:00"}), keys)
+    assert packs.valid_until(naive) == end
+    assert packs.valid_until(packs.verify_pack(_sign(private, keys, {**PAYLOAD, "valid_until": None}), keys)) is None
+
+
+def test_a_broken_end_or_preview_flag_is_refused() -> None:
+    private, keys = _key()
+    for bad in ({"valid_until": "soon"}, {"valid_until": 1765486800}, {"preview": "yes"}):
+        with pytest.raises(packs.PackError) as err:
+            packs.verify_pack(_sign(private, keys, {**PAYLOAD, **bad}), keys)
+        assert err.value.code == "invalid_content", bad

@@ -149,6 +149,7 @@ export class BuildingController implements ReactiveController {
     this.unsubscribe = null;
     void this.unsubscribePlans?.();
     this.unsubscribePlans = null;
+    clearTimeout(this.endTimer);
   }
 
   /** The plan to show; before the list is known it is remembered and taken once the list arrives. */
@@ -360,6 +361,8 @@ export class BuildingController implements ReactiveController {
 
   private packTries = 0;
   private packTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The list is asked for again when the next trial pack ends (a wall tablet stays open for days). */
+  private endTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** Load the furniture packs again (after an import or removal). */
   async reloadPacks(): Promise<void> {
@@ -382,6 +385,9 @@ export class BuildingController implements ReactiveController {
     setPacks(this.packs);
     this.packsLoaded = true;
     this.host.requestUpdate();
+    clearTimeout(this.endTimer);
+    const wait = nextPackEnd(this.packs, Date.now());
+    if (wait !== null && this.connected) this.endTimer = setTimeout(() => void this.reloadPacks(), wait);
   }
 
   private async reload(): Promise<void> {
@@ -420,4 +426,14 @@ export function compareVersions(a: string, b: string): number {
     if (d) return d;
   }
   return 0;
+}
+
+/**
+ * How long until the next pack of the free trial ends (plus a minute, so the integration has dropped it when the list is
+ * asked for again), null when no pack ends; at most a day at a time (a browser timer does not reach much further).
+ */
+export function nextPackEnd(packs: readonly { valid_until?: string | null }[], now: number): number | null {
+  const ends = packs.map((p) => (p.valid_until ? Date.parse(p.valid_until) : NaN)).filter((t) => Number.isFinite(t));
+  if (!ends.length) return null;
+  return Math.min(Math.max(Math.min(...ends) - now, 0) + 60_000, 86_400_000);
 }

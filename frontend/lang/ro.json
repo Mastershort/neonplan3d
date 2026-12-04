@@ -2642,5 +2642,22 @@
  "settings_group_screens": "Ecrane",
  "settings_group_extensions": "Extensii",
  "settings_group_system": "Sistem",
- "backup_connection_error": "Conexiunea cu Home Assistant s-a întrerupt în timpul transferului. Nu este din cauza copiei de rezervă – te rog reîncarcă pagina și încearcă din nou."
+ "backup_connection_error": "Conexiunea cu Home Assistant s-a întrerupt în timpul transferului. Nu este din cauza copiei de rezervă – te rog reîncarcă pagina și încearcă din nou.",
+ "trial_try": "Încearcă gratuit toate extensiile timp de {days} zile",
+ "trial_note_ending": "Perioada ta de probă pentru toate extensiile se încheie pe {date}. Setările tale rămân și după aceea.",
+ "trial_note_ended": "Perioada ta de probă s-a încheiat – setările tale rămân. Ce ți-a plăcut poți obține separat, cu pachetul Pro complet sau cu Supporter Pass.",
+ "trial_text": "Toate extensiile Pro și toate modulele timp de {days} zile. Fără date de plată și fără plată automată – după aceea proba se încheie pur și simplu, iar setările tale rămân. Kiturile atelierului de mobilier sunt incluse ca previzualizare, pachetele de mobilier nu. O dată pe cont și pe instalare.",
+ "trial_start": "Pornește perioada de probă",
+ "trial_starting": "Perioada de probă pornește, extensiile se instalează …",
+ "trial_started": "Perioada ta de probă rulează – {n} extensii sunt instalate. Modulele rulează imediat ce le aprobi la „Module”.",
+ "trial_running": "Probă: mai sunt {n} zile (până pe {date})",
+ "trial_running_one": "Probă: mai este 1 zi (până pe {date})",
+ "trial_badge": "Probă",
+ "license_error_trial_used": "Perioada de probă a fost deja folosită cu acest cont sau pe această instalare.",
+ "license_error_trial_not_free": "Perioada de probă este pentru conturi fără cumpărături – acest cont are deja extensii.",
+ "license_error_trial_version": "Perioada de probă necesită o versiune mai nouă de NeonPlan 3D. Actualizează mai întâi și repornește Home Assistant.",
+ "license_error_expired": "Perioada de probă a acestei extensii s-a încheiat.",
+ "pack_error_expired": "Perioada de probă a acestei extensii s-a încheiat.",
+ "module_preview": "Previzualizare – salvare doar cu Supporter Pass",
+ "module_preview_link": "La Supporter Pass"
 }

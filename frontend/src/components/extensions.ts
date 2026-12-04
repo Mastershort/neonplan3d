@@ -12,6 +12,7 @@ import {
   removeLicense,
   removePack,
   reviewModule,
+  startTrial,
   markOffersSeen,
   markUpdatesSeen,
   offerLink,
@@ -29,6 +30,7 @@ import { packName, type FurniturePack } from "../packs.ts";
 import { moduleWaits } from "../modules.ts";
 import { boughtAnything, fitHints, fitText, offerFor } from "../fit-hints.ts";
 import { controls, tokens } from "../styles.ts";
+import { trialDate, trialDaysLeft, trialOffered } from "../trial.ts";
 import type { HomeAssistant } from "../types.ts";
 
 export class Extensions extends LitElement {
@@ -36,6 +38,7 @@ export class Extensions extends LitElement {
     hass: { attribute: false },
     packs: { attribute: false },
     building: { attribute: false },
+    focusTrial: { attribute: false },
     _packMsg: { state: true },
     _moduleMsg: { state: true },
     _review: { state: true },
@@ -46,12 +49,21 @@ export class Extensions extends LitElement {
     _printMsg: { state: true },
     _open: { state: true },
     _nlState: { state: true },
+    _trialMsg: { state: true },
+    _trialFlash: { state: true },
   };
 
   declare hass: HomeAssistant | undefined;
   declare packs: FurniturePack[] | undefined;
   /** The plan (the fun packs keep their settings in it, e.g. the pets). */
   declare building: Building | null | undefined;
+  /** Set (to a new time) when a locked Pro feature led here with the trial on offer: the trial's card is shown first. */
+  declare focusTrial: number | undefined;
+  /** What starting the trial brought (or why it did not start). */
+  private declare _trialMsg: { ok: boolean; text: string } | null;
+  /** The trial's card lights up for a moment after a locked Pro feature led here. */
+  private declare _trialFlash: boolean;
+  private trialFocusPending = false;
   private declare _packMsg: { ok: boolean; text: string } | null;
   private declare _moduleMsg: { ok: boolean; text: string } | null;
   /** The module code an admin is reading before approving it. */
@@ -82,6 +94,8 @@ export class Extensions extends LitElement {
     this._licenseBusy = null;
     this._licenseMsg = null;
     this._printMsg = null;
+    this._trialMsg = null;
+    this._trialFlash = false;
     let open: string[] = [];
     try {
       open = JSON.parse(localStorage.getItem("neonplan3d.ext.open") ?? "[]") as string[];
@@ -168,6 +182,8 @@ export class Extensions extends LitElement {
 
   protected render() {
     const unlocked = unlockedFeatures(this.packs ?? []);
+    // the add-ons the free trial unlocked here (their packs end with it)
+    const onTrial = unlockedFeatures((this.packs ?? []).filter((p) => p.valid_until));
     // the add-ons that fit this home (its entities and plan, read here only) come first, each with a sign of why
     const fits = fitHints(this.hass?.states, this.building);
     const fitting = (f: Feature) => !unlocked.has(f) && !isBeta(f) && fits.has(f);
@@ -186,13 +202,13 @@ export class Extensions extends LitElement {
           <a class="fp3d-btn" href=${manualUrl(this.hass?.language, "extensions")} target="_blank" rel="noopener">📖 ${this.t("manual")}</a>
         </div>
       </header>
-      ${this.renderUpdates()} ${this.renderAccount()} ${this.renderSupporter()} ${this.renderNewsletter()} ${this.renderOffers()} ${this.renderShop()}
+      ${this.renderUpdates()} ${this.renderTrial()} ${this.renderAccount()} ${this.renderSupporter()} ${this.renderNewsletter()} ${this.renderOffers()} ${this.renderShop()}
       <section class="fp3d-ext-card">
         <h3>${this.t("ext_pro")}</h3>
         <div class="fp3d-ext-pro">
           ${order.map(
             (f) => html`<div class="fp3d-ext-feature ${unlocked.has(f) ? "fp3d-ext-on" : ""} ${isBeta(f) ? "fp3d-ext-beta" : ""}">
-              <b>${unlocked.has(f) ? "✓" : "🔒"} ${this.t(`pro_name_${f}` as I18nKey)}</b>
+              <b>${unlocked.has(f) ? "✓" : "🔒"} ${this.t(`pro_name_${f}` as I18nKey)} ${onTrial.has(f) ? this.trialTag() : nothing}</b>
               ${fitting(f) ? html`<span class="fp3d-ext-fit">${fitText(this.hass?.language, "fit")} · ${fits.get(f)}</span>` : nothing}
               ${isBeta(f) ? html`<span class="fp3d-beta-tag">🧪 ${this.t(unlocked.has(f) ? "beta_yours" : "beta_supporters")}</span>` : nothing}
               <span class="fp3d-sub">${this.t(`pro_feature_${f}` as I18nKey)}</span>
@@ -275,6 +291,72 @@ export class Extensions extends LitElement {
       const ready = (this._license.packs ?? []).filter((p) => p.installed === null || p.installed < p.release).length;
       this.dispatchEvent(new CustomEvent("packs-ready", { detail: ready, bubbles: true, composed: true }));
     }
+    // the panel offers the trial at locked Pro features while the shop lets it start
+    if (changed.has("_license") && this._license) {
+      this.dispatchEvent(new CustomEvent("trial-changed", { detail: this._license.active ? (this._license.trial ?? null) : null, bubbles: true, composed: true }));
+    }
+    if (changed.has("focusTrial") && this.focusTrial) this.trialFocusPending = true;
+    const card = this.trialFocusPending ? this.renderRoot.querySelector(".fp3d-trial") : null;
+    if (card) {
+      this.trialFocusPending = false;
+      card.scrollIntoView({ block: "start", behavior: "smooth" });
+      this._trialFlash = true;
+      setTimeout(() => (this._trialFlash = false), 2400);
+    }
+  }
+
+  /** The small "Trial" mark on an extension that came with the free trial. */
+  private trialTag() {
+    return html`<span class="fp3d-trial-tag">${this.t("trial_badge")}</span>`;
+  }
+
+  /**
+   * The free trial of all extensions: while the shop lets it start a card with the way to it (no payment details, no
+   * automatic payment, the settings stay); while it runs one line with the days left. The packs it brings end by
+   * themselves (the integration drops them at their end).
+   */
+  private renderTrial() {
+    const trial = this._license?.active ? this._license.trial : null;
+    if (!this.isAdmin || !trial || !this.hass) return nothing;
+    const msg = this._trialMsg ? html`<p class="fp3d-sub ${this._trialMsg.ok ? "fp3d-notice" : "fp3d-pack-error"}">${this._trialMsg.text}</p>` : nothing;
+    if (trial.active && trial.until) {
+      const n = trialDaysLeft(trial.until, Date.now());
+      return html`<section class="fp3d-ext-card fp3d-trial ${this._trialFlash ? "fp3d-trial-flash" : ""}">
+        <p class="fp3d-trial-line">${this.trialTag()} ${this.t(n === 1 ? "trial_running_one" : "trial_running", { n, date: trialDate(trial.until, this.hass.language) })}</p>
+        ${msg}
+      </section>`;
+    }
+    if (!trialOffered(trial)) return msg === nothing ? nothing : html`<section class="fp3d-ext-card">${msg}</section>`;
+    const busy = this._licenseBusy === "trial";
+    return html`<section class="fp3d-ext-card fp3d-offers fp3d-trial ${this._trialFlash ? "fp3d-trial-flash" : ""}">
+      <h3>${this.t("trial_try", { days: trial.days })}</h3>
+      <p class="fp3d-sub">${this.t("trial_text", { days: trial.days })}</p>
+      <div class="fp3d-actions">
+        <button class="fp3d-btn fp3d-primary" ?disabled=${!!this._licenseBusy} @click=${() => void this.beginTrial()}>${busy ? this.t("trial_starting") : this.t("trial_start")}</button>
+      </div>
+      ${msg}
+    </section>`;
+  }
+
+  /** Starts the trial: the integration asks the shop and installs everything it brings, then the page shows it. */
+  private async beginTrial(): Promise<void> {
+    if (!this.hass || this._licenseBusy) return;
+    const hass = this.hass;
+    this._licenseBusy = "trial";
+    this._trialMsg = null;
+    try {
+      const lic = await startTrial(hass);
+      this._license = lic;
+      const n = lic.packs.filter((p) => p.trial && p.installed !== null).length;
+      this._trialMsg = { ok: true, text: this.t("trial_started", { n }) };
+    } catch (err) {
+      this._trialMsg = { ok: false, text: this.errorText(err) };
+      // it may have started though an install failed: show what the shop says now (the rest installs from the list)
+      this._license = await getLicense(hass).catch(() => this._license);
+    } finally {
+      this._licenseBusy = null;
+      this.dispatchEvent(new CustomEvent("packs-changed", { bubbles: true, composed: true }));
+    }
   }
 
   private async loadLicense(): Promise<void> {
@@ -297,13 +379,18 @@ export class Extensions extends LitElement {
       this._license = await call();
       if (ok) this._licenseMsg = { ok: true, text: ok };
     } catch (err) {
-      const { code, message } = (err ?? {}) as { code?: string; message?: string };
-      const key = `license_error_${code}` as I18nKey;
-      const text = this.t(key);
-      this._licenseMsg = { ok: false, text: text === key ? this.t("license_error_other", { detail: message ?? String(err) }) : text };
+      this._licenseMsg = { ok: false, text: this.errorText(err) };
     } finally {
       this._licenseBusy = null;
     }
+  }
+
+  /** A shop error in words: its own text by the shop's code, else the detail. */
+  private errorText(err: unknown): string {
+    const { code, message } = (err ?? {}) as { code?: string; message?: string };
+    const key = `license_error_${code}` as I18nKey;
+    const text = this.t(key);
+    return text === key ? this.t("license_error_other", { detail: message ?? String(err) }) : text;
   }
 
   private async installFromShop(pack: CatalogPack): Promise<void> {
@@ -501,7 +588,7 @@ export class Extensions extends LitElement {
                   const local = p.waits ? (this.packs ?? []).find((x) => x.id === p.id && moduleWaits(x)) : undefined;
                   return html`<div class="fp3d-pack">
                     <div>
-                      <b>${packName(p, this.hass?.language ?? "de")}</b>
+                      <b>${packName(p, this.hass?.language ?? "de")} ${p.trial ? this.trialTag() : nothing}</b>
                       <span class="fp3d-sub ${local ? "fp3d-module-waits" : ""}">${local ? this.t("module_update_waits", { from: local.release ?? 1, to: local.pending?.release ?? p.release }) : state === "installed" ? this.t("license_installed", { release: p.release }) : state === "update" ? this.t("license_update_available", { release: p.release }) : this.t("license_not_installed")}</span>
                     </div>
                     ${local
@@ -546,7 +633,7 @@ export class Extensions extends LitElement {
       ${(this._open.has("packs") ? packs : []).map(
         (p) => html`<div class="fp3d-pack">
           <div>
-            <b>${packName(p, this.hass?.language ?? "de")}</b>
+            <b>${packName(p, this.hass?.language ?? "de")} ${p.valid_until ? this.trialTag() : nothing}</b>
             <span class="fp3d-sub">${p.module ? this.t("pack_module", { publisher: p.publisher }) : p.features?.length ? this.t("pack_features", { publisher: p.publisher, n: p.features.length }) : this.t("pack_by", { publisher: p.publisher, n: p.items.length })}</span>
             ${p.licensee ? html`<span class="fp3d-sub">${this.t("pack_licensed", { name: p.licensee })}${p.release && p.release > 1 ? ` · v${p.release}` : ""}</span>` : nothing}
             ${(p.features ?? []).some((f) => !knownFeature(f)) ? html`<span class="fp3d-sub fp3d-pack-error">${this.t("pack_needs_update")}</span>` : nothing}
@@ -589,7 +676,7 @@ export class Extensions extends LitElement {
           : modules.map(
             (p) => html`<div class="fp3d-pack">
               <div>
-                <b>${packName(p, this.hass?.language ?? "de")}</b>
+                <b>${packName(p, this.hass?.language ?? "de")} ${p.valid_until ? this.trialTag() : nothing}</b>
                 <span class="fp3d-sub">${p.module ? this.t("pack_module", { publisher: p.publisher }) : this.t((p.features ?? []).every((f) => f.startsWith("fun_")) ? "pack_fun_module" : "pack_pro_module", { publisher: p.publisher })}${p.release && p.release > 1 ? ` · v${p.release}` : ""}</span>
                 ${(p.features ?? []).some((f) => !knownFeature(f)) ? html`<span class="fp3d-sub fp3d-pack-error">${this.t("pack_needs_update")}</span>` : nothing}
                 ${packLacksModule(p) ? html`<span class="fp3d-sub fp3d-pack-error">${this.t("pack_needs_module")}</span>` : nothing}
@@ -764,6 +851,25 @@ export class Extensions extends LitElement {
       }
       .fp3d-sum-all {
         margin-bottom: 8px;
+      }
+      .fp3d-trial-tag {
+        display: inline-block;
+        padding: 1px 8px;
+        border-radius: 999px;
+        border: 1px solid color-mix(in srgb, var(--fp3d-accent) 60%, transparent);
+        color: var(--fp3d-accent);
+        font-size: 11px;
+        font-weight: 700;
+        vertical-align: middle;
+      }
+      .fp3d-trial-line {
+        margin: 0;
+      }
+      .fp3d-trial {
+        transition: box-shadow 0.4s ease;
+      }
+      .fp3d-trial-flash {
+        box-shadow: 0 0 0 2px var(--fp3d-accent);
       }
       .fp3d-updates {
         border-color: color-mix(in srgb, var(--fp3d-accent) 60%, transparent);

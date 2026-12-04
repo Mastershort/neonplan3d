@@ -2642,5 +2642,22 @@
  "settings_group_screens": "Képernyők",
  "settings_group_extensions": "Kiegészítők",
  "settings_group_system": "Rendszer",
- "backup_connection_error": "A Home Assistant kapcsolat az átvitel közben megszakadt. Nem a mentésen múlik – töltsd újra az oldalt, és próbáld meg még egyszer."
+ "backup_connection_error": "A Home Assistant kapcsolat az átvitel közben megszakadt. Nem a mentésen múlik – töltsd újra az oldalt, és próbáld meg még egyszer.",
+ "trial_try": "Minden kiegészítő ingyenes kipróbálása {days} napig",
+ "trial_note_ending": "Az összes kiegészítő próbaideje {date} napon véget ér. A beállításaid ezután is megmaradnak.",
+ "trial_note_ended": "A próbaidőd véget ért – a beállításaid megmaradnak. Ami tetszett, megkaphatod külön, a teljes Pro csomaggal vagy a Supporter Passszal.",
+ "trial_text": "Minden Pro kiegészítő és modul {days} napig. Fizetési adatok és automatikus fizetés nélkül – utána a próba egyszerűen véget ér, a beállításaid megmaradnak. A bútorműhely készletei előnézetként érhetők el, a bútorcsomagok nem részei. Fiókonként és telepítésenként egyszer.",
+ "trial_start": "Próba indítása",
+ "trial_starting": "A próba indul, a kiegészítők települnek …",
+ "trial_started": "A próbaidőd fut – {n} kiegészítő települt. A modulok akkor futnak, amikor a „Modulok” alatt jóváhagytad őket.",
+ "trial_running": "Próba: még {n} nap ({date}-ig)",
+ "trial_running_one": "Próba: még 1 nap ({date}-ig)",
+ "trial_badge": "Próba",
+ "license_error_trial_used": "A próbát ezzel a fiókkal vagy ezen a telepítésen már igénybe vették.",
+ "license_error_trial_not_free": "A próba vásárlás nélküli fiókoknak szól – ennek a fióknak már vannak kiegészítői.",
+ "license_error_trial_version": "A próbához a NeonPlan 3D újabb verziója kell. Előbb frissíts, majd indítsd újra a Home Assistantot.",
+ "license_error_expired": "Ennek a kiegészítőnek lejárt a próbaideje.",
+ "pack_error_expired": "Ennek a kiegészítőnek lejárt a próbaideje.",
+ "module_preview": "Előnézet – mentés csak a Supporter Passszal",
+ "module_preview_link": "A Supporter Passhoz"
 }

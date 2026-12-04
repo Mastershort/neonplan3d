@@ -2642,5 +2642,22 @@
  "settings_group_screens": "Skærme",
  "settings_group_extensions": "Udvidelser",
  "settings_group_system": "System",
- "backup_connection_error": "Forbindelsen til Home Assistant blev afbrudt under overførslen. Det skyldes ikke backuppen – genindlæs siden, og prøv igen."
+ "backup_connection_error": "Forbindelsen til Home Assistant blev afbrudt under overførslen. Det skyldes ikke backuppen – genindlæs siden, og prøv igen.",
+ "trial_try": "Prøv alle udvidelser gratis i {days} dage",
+ "trial_note_ending": "Din prøveperiode med alle udvidelser slutter den {date}. Dine indstillinger bliver bagefter.",
+ "trial_note_ended": "Din prøveperiode er slut – dine indstillinger bliver. Det, du kunne lide, kan du få enkeltvis, med den komplette Pro-pakke eller med Supporter Pass.",
+ "trial_text": "Alle Pro-udvidelser og moduler i {days} dage. Uden betalingsoplysninger og uden automatisk betaling – bagefter slutter prøven bare, og dine indstillinger bliver. Møbelværkstedets byggesæt er med som forhåndsvisning, møbelpakker er ikke med. Én gang pr. konto og installation.",
+ "trial_start": "Start prøveperioden",
+ "trial_starting": "Prøveperioden starter, udvidelserne installeres …",
+ "trial_started": "Din prøveperiode kører – {n} udvidelser er installeret. Moduler kører, så snart du har godkendt dem under »Moduler«.",
+ "trial_running": "Prøve: {n} dage tilbage (til {date})",
+ "trial_running_one": "Prøve: 1 dag tilbage (til {date})",
+ "trial_badge": "Prøve",
+ "license_error_trial_used": "Prøveperioden er allerede brugt med denne konto eller på denne installation.",
+ "license_error_trial_not_free": "Prøveperioden er for konti uden køb – denne konto har allerede udvidelser.",
+ "license_error_trial_version": "Prøveperioden kræver en nyere version af NeonPlan 3D. Opdater først, og genstart Home Assistant.",
+ "license_error_expired": "Prøveperioden for denne udvidelse er udløbet.",
+ "pack_error_expired": "Prøveperioden for denne udvidelse er udløbet.",
+ "module_preview": "Forhåndsvisning – gem kun med Supporter Pass",
+ "module_preview_link": "Til Supporter Pass"
 }

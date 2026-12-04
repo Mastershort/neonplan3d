@@ -2642,5 +2642,22 @@
  "settings_group_screens": "屏幕",
  "settings_group_extensions": "扩展",
  "settings_group_system": "系统",
- "backup_connection_error": "传输过程中与 Home Assistant 的连接中断。备份本身没有问题——请重新加载页面后再试一次。"
+ "backup_connection_error": "传输过程中与 Home Assistant 的连接中断。备份本身没有问题——请重新加载页面后再试一次。",
+ "trial_try": "免费试用所有扩展 {days} 天",
+ "trial_note_ending": "你的全部扩展试用将于 {date} 结束。之后你的设置会保留。",
+ "trial_note_ended": "你的试用已结束——你的设置会保留。喜欢的扩展可以单独购买，也可以选择完整 Pro 套装或 Supporter Pass。",
+ "trial_text": "所有 Pro 扩展和模块，为期 {days} 天。无需付款信息，也不会自动扣费——到期后试用自动结束，你的设置会保留。家具工坊的套件以预览形式提供，家具包不包含在内。每个账户和每个安装仅限一次。",
+ "trial_start": "开始试用",
+ "trial_starting": "正在开始试用并安装扩展……",
+ "trial_started": "你的试用已开始——已安装 {n} 个扩展。模块在你于“模块”中批准后运行。",
+ "trial_running": "试用：还剩 {n} 天（至 {date}）",
+ "trial_running_one": "试用：还剩 1 天（至 {date}）",
+ "trial_badge": "试用",
+ "license_error_trial_used": "此账户或此安装已使用过试用。",
+ "license_error_trial_not_free": "试用仅适用于未购买过的账户——此账户已有扩展。",
+ "license_error_trial_version": "试用需要更新版本的 NeonPlan 3D。请先更新并重启 Home Assistant。",
+ "license_error_expired": "此扩展的试用已结束。",
+ "pack_error_expired": "此扩展的试用已结束。",
+ "module_preview": "预览——仅在 Supporter Pass 中可保存",
+ "module_preview_link": "前往 Supporter Pass"
 }

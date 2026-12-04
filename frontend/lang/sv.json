@@ -2642,5 +2642,22 @@
  "settings_group_screens": "Skärmar",
  "settings_group_extensions": "Tillägg",
  "settings_group_system": "System",
- "backup_connection_error": "Anslutningen till Home Assistant bröts under överföringen. Det beror inte på säkerhetskopian – ladda om sidan och försök igen."
+ "backup_connection_error": "Anslutningen till Home Assistant bröts under överföringen. Det beror inte på säkerhetskopian – ladda om sidan och försök igen.",
+ "trial_try": "Prova alla tillägg gratis i {days} dagar",
+ "trial_note_ending": "Din provperiod med alla tillägg slutar den {date}. Dina inställningar finns kvar efteråt.",
+ "trial_note_ended": "Din provperiod är slut – dina inställningar finns kvar. Det du gillade kan du få var för sig, med det kompletta Pro-paketet eller med Supporter Pass.",
+ "trial_text": "Alla Pro-tillägg och moduler i {days} dagar. Utan betaluppgifter och utan automatisk betalning – efteråt tar provperioden bara slut och dina inställningar finns kvar. Möbelverkstadens byggsatser ingår som förhandsvisning, möbelpaket ingår inte. En gång per konto och installation.",
+ "trial_start": "Starta provperioden",
+ "trial_starting": "Provperioden startar, tilläggen installeras …",
+ "trial_started": "Din provperiod pågår – {n} tillägg är installerade. Moduler körs så snart du har godkänt dem under ”Moduler”.",
+ "trial_running": "Provperiod: {n} dagar kvar (till {date})",
+ "trial_running_one": "Provperiod: 1 dag kvar (till {date})",
+ "trial_badge": "Prov",
+ "license_error_trial_used": "Provperioden har redan använts med det här kontot eller på den här installationen.",
+ "license_error_trial_not_free": "Provperioden är för konton utan köp – det här kontot har redan tillägg.",
+ "license_error_trial_version": "Provperioden kräver en nyare version av NeonPlan 3D. Uppdatera först och starta om Home Assistant.",
+ "license_error_expired": "Provperioden för det här tillägget har gått ut.",
+ "pack_error_expired": "Provperioden för det här tillägget har gått ut.",
+ "module_preview": "Förhandsvisning – spara endast med Supporter Pass",
+ "module_preview_link": "Till Supporter Pass"
 }

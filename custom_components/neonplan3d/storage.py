@@ -12,6 +12,7 @@ where they stand on the property, the bin) is kept in the plans index. The image
 from __future__ import annotations
 
 import copy
+from datetime import datetime
 import inspect
 import logging
 import time
@@ -21,6 +22,7 @@ import uuid
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
 from .const import (
@@ -42,7 +44,7 @@ from .const import (
     STORAGE_MINOR_VERSION,
     STORAGE_VERSION,
 )
-from .packs import module_sha
+from .packs import expired, module_sha
 from .schema import BUILDING_SCHEMA, empty_building, image_ids
 
 _LOGGER = logging.getLogger(__name__)
@@ -237,6 +239,8 @@ class FloorplanData:
             await self._load_index(index)
         packs = await self._pack_store.async_load()
         self.packs = list((packs or {}).get("packs", []))
+        # a trial pack whose time ran out while Home Assistant was off is not loaded again
+        await self.async_drop_expired(dt_util.utcnow())
         stored_license = await self._license_store.async_load()
         if stored_license:
             self.license = {**self.license, **stored_license}
@@ -444,6 +448,20 @@ class FloorplanData:
     async def async_save_license(self) -> None:
         """Keep the shop connection."""
         await self._license_store.async_save(self.license)
+
+    def expired_packs(self, now: datetime) -> list[str]:
+        """The trial packs whose time has run out (see packs.valid_until); packs without an end never are."""
+        return [p["id"] for p in self.packs if expired(p, now)]
+
+    async def async_drop_expired(self, now: datetime) -> list[str]:
+        """Remove the trial packs whose time has run out: they are not loaded any more. Only the pack goes - the
+        plans, the furniture in them and every setting a module kept stay as they are. Returns the removed ids."""
+        gone = self.expired_packs(now)
+        if gone:
+            _LOGGER.info("Trial ended, removing %s", ", ".join(gone))
+            self.packs = [p for p in self.packs if p["id"] not in gone]
+            await self._pack_store.async_save({"packs": self.packs})
+        return gone
 
     async def async_remove_pack(self, pack_id: str) -> bool:
         """Remove a pack (furniture using it stays in the plan as plain boxes)."""

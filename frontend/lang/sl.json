@@ -2642,5 +2642,22 @@
  "settings_group_screens": "Zasloni",
  "settings_group_extensions": "Razširitve",
  "settings_group_system": "Sistem",
- "backup_connection_error": "Povezava s Home Assistant se je med prenosom prekinila. Varnostna kopija ni kriva – znova naloži stran in poskusi še enkrat."
+ "backup_connection_error": "Povezava s Home Assistant se je med prenosom prekinila. Varnostna kopija ni kriva – znova naloži stran in poskusi še enkrat.",
+ "trial_try": "Preizkusi vse razširitve {days} dni brezplačno",
+ "trial_note_ending": "Tvoj preizkus vseh razširitev se konča {date}. Tvoje nastavitve ostanejo tudi potem.",
+ "trial_note_ended": "Tvoj preizkus je končan – tvoje nastavitve ostanejo. Kar ti je bilo všeč, dobiš posamično, s celotnim paketom Pro ali s Supporter Pass.",
+ "trial_text": "Vse razširitve Pro in moduli za {days} dni. Brez plačilnih podatkov in brez samodejnega plačila – potem se preizkus preprosto konča, tvoje nastavitve pa ostanejo. Kompleti delavnice pohištva so vključeni kot predogled, paketi pohištva niso. Enkrat na račun in namestitev.",
+ "trial_start": "Začni preizkus",
+ "trial_starting": "Preizkus se začenja, razširitve se nameščajo …",
+ "trial_started": "Tvoj preizkus teče – nameščenih je {n} razširitev. Moduli tečejo, ko jih odobriš pod »Moduli«.",
+ "trial_running": "Preizkus: še {n} dni (do {date})",
+ "trial_running_one": "Preizkus: še 1 dan (do {date})",
+ "trial_badge": "Preizkus",
+ "license_error_trial_used": "Preizkus je bil s tem računom ali na tej namestitvi že uporabljen.",
+ "license_error_trial_not_free": "Preizkus je za račune brez nakupa – ta račun že ima razširitve.",
+ "license_error_trial_version": "Preizkus potrebuje novejšo različico NeonPlan 3D. Najprej posodobi in znova zaženi Home Assistant.",
+ "license_error_expired": "Preizkus te razširitve se je iztekel.",
+ "pack_error_expired": "Preizkus te razširitve se je iztekel.",
+ "module_preview": "Predogled – shranjevanje samo s Supporter Pass",
+ "module_preview_link": "K Supporter Pass"
 }

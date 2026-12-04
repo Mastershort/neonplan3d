@@ -2642,5 +2642,22 @@
  "settings_group_screens": "Ekranlar",
  "settings_group_extensions": "Eklentiler",
  "settings_group_system": "Sistem",
- "backup_connection_error": "Aktarım sırasında Home Assistant bağlantısı koptu. Sorun yedekte değil – lütfen sayfayı yeniden yükle ve tekrar dene."
+ "backup_connection_error": "Aktarım sırasında Home Assistant bağlantısı koptu. Sorun yedekte değil – lütfen sayfayı yeniden yükle ve tekrar dene.",
+ "trial_try": "Tüm eklentileri {days} gün ücretsiz dene",
+ "trial_note_ending": "Tüm eklentilerin deneme süren {date} tarihinde bitiyor. Ayarların sonrasında da kalır.",
+ "trial_note_ended": "Deneme süren bitti – ayarların kalıyor. Beğendiklerini tek tek, tam Pro paketiyle ya da Supporter Pass ile alabilirsin.",
+ "trial_text": "Tüm Pro eklentileri ve modüller {days} gün boyunca. Ödeme bilgisi yok, otomatik ödeme yok – sonrasında deneme kendiliğinden biter, ayarların kalır. Mobilya atölyesinin setleri önizleme olarak dahil, mobilya paketleri dahil değil. Hesap ve kurulum başına bir kez.",
+ "trial_start": "Denemeyi başlat",
+ "trial_starting": "Deneme başlıyor, eklentiler kuruluyor …",
+ "trial_started": "Deneme süren başladı – {n} eklenti kuruldu. Modüller, onları „Modüller” altında onayladığın anda çalışır.",
+ "trial_running": "Deneme: {n} gün kaldı ({date} tarihine kadar)",
+ "trial_running_one": "Deneme: 1 gün kaldı ({date} tarihine kadar)",
+ "trial_badge": "Deneme",
+ "license_error_trial_used": "Deneme bu hesapla ya da bu kurulumda zaten kullanıldı.",
+ "license_error_trial_not_free": "Deneme, satın alma yapılmamış hesaplar içindir – bu hesapta zaten eklentiler var.",
+ "license_error_trial_version": "Deneme için NeonPlan 3D'nin daha yeni bir sürümü gerekiyor. Önce güncelle ve Home Assistant'ı yeniden başlat.",
+ "license_error_expired": "Bu eklentinin deneme süresi doldu.",
+ "pack_error_expired": "Bu eklentinin deneme süresi doldu.",
+ "module_preview": "Önizleme – kaydetmek yalnızca Supporter Pass ile",
+ "module_preview_link": "Supporter Pass'e git"
 }
