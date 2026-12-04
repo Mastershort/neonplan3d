@@ -6,9 +6,12 @@ import type { PackSlot, PartBind } from "./live-parts.ts";
 import { builtinBase, techBase, ELECTRIC_FURNITURE, FURNITURE_SIZE, LIFT_SPOTS, outdoorGround, pointInPolygon, spotDepth, surfaceHeight, WALL_LAMP_Y, type Floor, type Furniture } from "./model.ts";
 import type { LampModel } from "./viewer/viewer3d.ts";
 
-/** A cooking zone of a pack cooktop: a thin disc lying on the item's top. */
-export function isCooktopZone(p: Pick<PackPart, "shape" | "y" | "h" | "axis">): boolean {
-  return p.shape === "cyl" && (p.axis ?? "y") === "y" && p.y > 0.9 && p.h < 0.02;
+/**
+ * A cooking zone of a pack cooktop: a thin disc lying on the item's top, or one anywhere that is marked `glow` (a hob
+ * in a fitted kitchen whose wall units reach far above it).
+ */
+export function isCooktopZone(p: Pick<PackPart, "shape" | "y" | "h" | "axis" | "glow">): boolean {
+  return p.shape === "cyl" && (p.axis ?? "y") === "y" && (p.y > 0.9 || !!p.glow) && p.h < 0.02;
 }
 
 /** A pack item with a cooktop (a hob unit, a cooker, an island with a hob): its zones glow while it cooks. */

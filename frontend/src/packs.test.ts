@@ -111,6 +111,33 @@ test("a pack cooktop is found by its zones: thin discs on its top (they glow whi
   setPacks([]);
 });
 
+test("a cooktop low in a tall item (a fitted kitchen with wall units) marks its zones with glow", () => {
+  const zone = { shape: "cyl" as const, x: -0.2, z: -0.2, w: 0.05, d: 0.1, y: 0.42, h: 0.0015, color: "#2a3142" };
+  const body = { shape: "box" as const, x: 0, z: 0, w: 1, d: 1, y: 0, h: 0.42, color: "white" };
+  const pack: FurniturePack = {
+    format: "fp3dpack",
+    version: 1,
+    id: "test.fitted",
+    name: "Küche",
+    publisher: "t",
+    licensee: null,
+    items: [
+      { id: "kitchen-hob-1", name: "Küche", size: [3, 0.62, 2.15], electric: true, parts: [body, { ...zone, glow: true }, { ...zone, x: 0.2, glow: true }] },
+      // unmarked discs as low: no cooktop, as before
+      { id: "kitchen-hob-2", name: "Küche", size: [3, 0.62, 2.15], electric: true, parts: [body, zone, { ...zone, x: 0.2 }] },
+    ],
+  } as unknown as FurniturePack;
+  setPacks([pack]);
+  assert.ok(isCooktopZone({ ...zone, glow: true }));
+  assert.ok(!isCooktopZone(zone));
+  // a glowing part that is no thin upright disc (a lamp's shade, a speaker's ring standing up) is no zone
+  assert.ok(!isCooktopZone({ ...zone, glow: true, h: 0.3 }));
+  assert.ok(!isCooktopZone({ ...zone, glow: true, axis: "z" }));
+  assert.ok(isPackCooktop(packType("test.fitted", "kitchen-hob-1")));
+  assert.ok(!isPackCooktop(packType("test.fitted", "kitchen-hob-2")));
+  setPacks([]);
+});
+
 test("items outside the rooms stand on the ground beneath them, also when it lies lower than the floor (#708)", () => {
   const floor = { ...newFloor("eg", "EG", 0), rooms: [{ id: "r", name: "R", area_id: null, points: [[0, 0], [4, 0], [4, 3], [0, 3]], floor_material: "wood" }] } as Building["floors"][number];
   const item = (type: string, x: number) => ({ id: type, type, x, z: 1, w: 0.6, d: 0.6, h: 1, rotation: 0, variant: null }) as Furniture;
