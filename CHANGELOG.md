@@ -4,6 +4,13 @@ All notable changes to NeonPlan 3D. The full notes in German and English are on 
 [releases page](https://github.com/Mastershort/neonplan3d/releases). Ideas and votes:
 [Discussions → Ideas](https://github.com/Mastershort/neonplan3d/discussions/categories/ideas).
 
+## 4.0.9
+
+The furniture workshop's kits show up for everyone now: in the extensions list they are marked "Only with the Supporter Pass" and lead to the pass.
+
+### Changed
+- **Kits of the furniture workshop in the extensions list:** the stair and kitchen kits are not sold on their own – they come with the Supporter Pass. NeonPlan now shows them under *For you in the shop* and on a locked kit with "Only with the Supporter Pass" and a link to the pass instead of a price (needs the shop's matching update, which follows with this version).
+
 ## 4.0.8
 
 The furniture workshop gets its second kit: a kitchen kit, planned unit by unit like in a kitchen planner – exclusive to Supporter Pass holders, as a beta. Plus a round of fixes.
