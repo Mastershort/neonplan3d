@@ -378,6 +378,7 @@ const PACK_NAMES_EN: Record<string, string> = {
   window_watch: "Module: Window watch",
   leave_check: "Module: Leave check",
   pro_stairs: "Furniture workshop: Stair kit",
+  pro_kitchen: "Furniture workshop: Kitchen kit",
 };
 
 /** A pack's name in the user's language: our own packs in English outside German, others as they come. */

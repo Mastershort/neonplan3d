@@ -1476,7 +1476,7 @@ Modules today:
 
 ### 7.6 Furniture workshop (supporter beta)
 
-In the **furniture workshop** you build furniture yourself instead of taking a ready-made piece from the library. The first kit is the **stair kit**, a module (7.5). During the beta, Supporter Pass holders get it first.
+In the **furniture workshop** you build furniture yourself instead of taking a ready-made piece from the library. There are two kits, both modules (7.5): the **stair kit** and the **kitchen kit**. The kits come only with the Supporter Pass; the kitchen kit is still a beta.
 
 **How to build stairs:**
 
@@ -1488,6 +1488,16 @@ In the **furniture workshop** you build furniture yourself instead of taking a r
 **Placing several times and changing:** stairs from the workshop can be placed more than once. A change in the workshop applies to every copy in the plan; each one fits its height to its own storey. For a variant: **Save as a copy**. In the plan such stairs show **Open in the workshop**; moving and turning works as with any furniture. Stairs added before the workshop have the button **Take into the furniture workshop**. **Delete from the workshop** leaves placed stairs in the plan.
 
 **Good to know:** the workshop's stairs belong to their plan. Small spiral stairs are steep by nature; below about 1.6 m in diameter a note about a short step rule often appears. Stairs from the workshop stay visible on every device, also where the module is not installed.
+
+**Building a kitchen (beta):**
+
+1. **Open the workshop:** **⚙ Settings → Extensions → Furniture workshop: Kitchen**. Pick a template – a line, an L or a U kitchen, with or without an island – and **Create a new kitchen**. The kit turns it into a **proposal** with sink, hob, dishwasher, tall and wall units.
+2. **Unit by unit:** under **Units** each run of the kitchen is shown from the front, like the editor's wall view (tabs main run, leg, island), with the widths in cm. Tap a unit to change its type, width, front, front colour and handle, to move, duplicate or delete it, or to insert a new one to its left or right. About 30 unit types in the usual widths from 15 to 120 cm: base units, pull-outs, drawers, corner units, sink and hob units, oven under the hob, dishwasher, washing machine, shelf, filler; tall units for fridge, oven and pantry; wall units with a door, a flap or glass and three kinds of hood. Free space can be filled or closed with a filler. If something does not fit, it says how many centimetres are missing – the kitchen stays as it was.
+3. **Look:** fronts (flat or framed), handles and the colours of fronts, carcass, worktop, plinth and handles apply to the whole kitchen; every unit can have its own. At the top left of the preview you switch the look, for example to **Homely**, to see the colours – in Neon, NeonPlan draws furniture in the look's own colours.
+4. **Into the plan:** pick the room and **Place in the plan**. The kitchen goes against a fitting wall, in front of no door; in front of windows the proposal leaves out the wall units, and the sink likes to stand below one.
+5. **Hob:** link the cooker under **Device**, and its zones glow while it cooks.
+
+**Good to know:** as with the stairs, a change in the workshop applies to every copy in the plan. Notes tell you when something is impractical (hob in a corner, a wall unit over the hob, the dishwasher far from the sink, a narrow walkway at the island). A kitchen has at most 400 parts; very large kitchens are simplified first.
 
 ## 8. The dashboard card
 

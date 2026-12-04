@@ -4,6 +4,23 @@ All notable changes to NeonPlan 3D. The full notes in German and English are on 
 [releases page](https://github.com/Mastershort/neonplan3d/releases). Ideas and votes:
 [Discussions → Ideas](https://github.com/Mastershort/neonplan3d/discussions/categories/ideas).
 
+## 4.0.8
+
+The furniture workshop gets its second kit: a kitchen kit, planned unit by unit like in a kitchen planner – exclusive to Supporter Pass holders, as a beta. Plus a round of fixes.
+
+### New
+- **Furniture workshop: Kitchen kit (supporter beta):** a line, L or U kitchen with or without an island starts as a proposal with sink, hob, dishwasher, tall and wall units. Each run is then shown from the front like the wall view: tap a unit to change type, width, front, colour and handle, move, duplicate, delete or insert units – about 30 unit types in the usual widths. Wall units stay out of the way of windows, the hob keeps its distance from corners, and a linked cooker makes the hob glow. Like the stair kit it comes only with the Supporter Pass.
+- For modules: a page field a module draws itself, a look select in the page's 3D preview, and cooking zones marked to glow at any height.
+
+### Fixed
+- **Reolink and other cameras could not be picked for a camera model:** since 4.0.6 a misplaced bracket filtered every camera entity out of the model's *Device* field, so the live director offered none (#1395, reported by Mcoolen101 and skywalker0403; #1325, reported by Majomat0807).
+- **A smart display glowed while its media player was idle:** a screen now lights while it plays, pauses, buffers or reports on; idle stays dark – except on players that say they are a TV, whose home screen reports idle (#1417, reported by chrisboyle).
+- **"Loading" after a wall tablet's screen woke:** when Home Assistant rebuilds the dashboard, a new card now shows the house the page already had at once and only checks it is current – most noticeable with card templates (#1386, reported by skywalker0403 and LortusX).
+- **The phone's blinds page missed blinds linked to a window by hand** (#1361, reported by Vicente-Ch).
+- **Fairy lights along a dormer inside the main roof:** a dormer's edges that run on inside the main roof stay dark now (#1315, reported by Atomiiik).
+- **Fairy lights went round a rectangle** on a flat roof shaped from the floor's outline; they now follow its real outline (#1390, reported by BudBundi).
+- **A slider in a device's menu over the 3D view turned the house** (#1405).
+
 ## 4.0.7
 
 The furniture workshop: a page of its own to build furniture with a 3D view beside its form – the first kit is the stair kit, as a beta for supporters first.

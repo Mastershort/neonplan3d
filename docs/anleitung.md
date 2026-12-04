@@ -1476,7 +1476,7 @@ Module heute:
 
 ### 7.6 Möbelwerkstatt (Supporter-Beta)
 
-In der **Möbelwerkstatt** baust du Möbel selbst zusammen, statt ein fertiges aus der Möbelliste zu nehmen. Der erste Baukasten ist der **Treppen-Baukasten**, ein Modul (7.5). In der Beta bekommen ihn zuerst Inhaber des Supporter-Passes.
+In der **Möbelwerkstatt** baust du Möbel selbst zusammen, statt ein fertiges aus der Möbelliste zu nehmen. Es gibt zwei Baukästen, beide Module (7.5): den **Treppen-Baukasten** und den **Küchen-Baukasten**. Die Baukästen gibt es nur mit dem Supporter-Pass; der Küchen-Baukasten ist noch eine Beta.
 
 **So baust du eine Treppe:**
 
@@ -1488,6 +1488,16 @@ In der **Möbelwerkstatt** baust du Möbel selbst zusammen, statt ein fertiges a
 **Mehrmals einsetzen und ändern:** Eine Treppe aus der Werkstatt lässt sich mehrmals einsetzen. Eine Änderung in der Werkstatt gilt für alle Exemplare im Plan; jedes passt seine Höhe an sein Geschoss an. Für eine Abwandlung: **Als Kopie speichern**. Im Plan zeigt eine solche Treppe **In der Werkstatt öffnen**; verschieben und drehen geht wie bei jedem Möbel. Eine Treppe, die vor der Werkstatt eingefügt wurde, hat den Knopf **In die Möbelwerkstatt übernehmen**. **Aus der Werkstatt löschen** lässt eingesetzte Treppen im Plan stehen.
 
 **Gut zu wissen:** Die Werkstatt-Treppen gehören zum jeweiligen Plan. Kleine Spindeltreppen sind von Natur aus steil; unter etwa 1,6 m Durchmesser erscheint oft der Hinweis auf ein knappes Schrittmaß. Treppen aus der Werkstatt bleiben auf jedem Gerät sichtbar, auch dort, wo das Modul nicht installiert ist.
+
+**So baust du eine Küche (Beta):**
+
+1. **Werkstatt öffnen:** **⚙ Einstellungen → Erweiterungen → Möbelwerkstatt: Küche**. Eine Vorlage wählen – Zeile, L- oder U-Küche, mit oder ohne Insel – und **Neue Küche anlegen**. Der Baukasten macht daraus einen **Vorschlag** mit Spüle, Kochfeld, Geschirrspüler, Hoch- und Hängeschränken.
+2. **Schrank für Schrank:** Unter **Schränke** steht jede Küchenzeile von vorn, wie in der Wandansicht des Editors (Reiter Hauptzeile, Schenkel, Insel), mit den Breiten in cm. Einen Schrank antippen, dann Typ, Breite, Front, Frontfarbe und Griff ändern, ihn verschieben, verdoppeln oder löschen, oder links oder rechts davon einen neuen einsetzen. Rund 30 Schranktypen in üblichen Breiten von 15 bis 120 cm: Unterschränke, Auszüge, Schubkästen, Eckschränke, Spülen- und Kochfeldschrank, Herdumbau, Geschirrspüler, Waschmaschine, Regal, Blende; Hochschränke für Kühlschrank, Backofen und Vorrat; Hängeschränke mit Tür, Klappe oder Glas und drei Arten Dunstabzug. Freie Stellen lassen sich auffüllen oder mit einer Blende schließen. Passt etwas nicht, steht da, wie viele Zentimeter fehlen – die Küche bleibt dann, wie sie war.
+3. **Aussehen:** Fronten (glatt oder mit Rahmen), Griffe und Farben für Fronten, Korpus, Arbeitsplatte, Sockel und Griffe gelten für die ganze Küche; jeder Schrank kann eigene haben. Oben links in der Vorschau stellst du den Stil um, etwa auf **Wohnlich**, um die Farben zu sehen – in Neon zeigt NeonPlan Möbel in den Farben des Stils.
+4. **In den Plan:** den Raum wählen und **In den Plan setzen**. Die Küche stellt sich an die passende Wand, vor keine Tür; vor Fenstern lässt der Vorschlag die Hängeschränke weg, die Spüle steht gern darunter.
+5. **Kochfeld:** Unter **Gerät** den Herd verknüpfen, dann glühen die Kochzonen, solange er kocht.
+
+**Gut zu wissen:** Wie bei der Treppe gilt eine Änderung in der Werkstatt für alle Exemplare im Plan. Hinweise sagen, wenn etwas unpraktisch ist (Kochfeld in der Ecke, Hängeschrank über dem Kochfeld, Geschirrspüler weit von der Spüle, Gang an der Insel zu schmal). Eine Küche hat höchstens 400 Teile; sehr große Küchen werden zuerst vereinfacht.
 
 ## 8. Die Dashboard-Karte
 
