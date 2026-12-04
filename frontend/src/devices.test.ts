@@ -728,6 +728,10 @@ test("the central menu switches a floor's lights and blinds, not its garage door
   assert.deepEqual(favoriteCall("scene.party"), ["scene", "turn_on"]);
   assert.deepEqual(favoriteCall("button.klingel"), ["button", "press"]);
   assert.deepEqual(favoriteCall("switch.bewaesserung"), ["homeassistant", "toggle"]);
+  // a blind linked to its window by hand, in no area of the room: on the blinds page too (#1361)
+  hass.states["cover.iria"] = st("cover.iria", "open", { device_class: "shutter" }) as never;
+  floor.openings = [{ id: "w1", type: "window", room_id: "r", edge: 0, offset: 1, width: 1, height: 1.2, sill: 0.9, cover: "cover.iria" } as never];
+  assert.deepEqual(floorControls(hass, floor).covers.sort(), ["cover.iria", "cover.rollo"]);
 });
 
 test("own buttons call a service or fire the DOM event browser_mod listens for (D143)", async () => {

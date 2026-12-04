@@ -4,6 +4,7 @@ import { css, html, LitElement, nothing, svg, type PropertyValues } from "lit";
 import { linesField } from "./lines-field.ts";
 import { carState, type CarState, heatSensorOn, roomClimateValue,
   appColor,
+  mediaScreenLit,
   areaEntities,
   coverCalls,
   slatsInverted,
@@ -3278,9 +3279,20 @@ export class Fp3dView3d extends LitElement {
           const live = hasFeature("screens");
           // a light (an aquarium, a lit panel) glows in its own colour, other entities in the neon cyan
           const lit = kindOf(st.entity_id) === "light" ? lightGlow(st) : null;
-          // many TV integrations (Samsung, LG) only report "on", never "playing": on is lit, dimmed
-          const tvOn = kindOf(st.entity_id) === "media" && ["playing", "on", "paused", "idle"].includes(st.state);
-          const color = live && kindOf(st.entity_id) === "media" ? appColor(st) : lit ? lit.color : isActive(st) || tvOn ? ([0.22, 0.88, 1] as [number, number, number]) : null;
+          // many TV integrations (Samsung, LG) only report "on", never "playing": on is lit, dimmed; an idle player
+          // (Music Assistant with nothing queued) is dark (#1417)
+          const media = kindOf(st.entity_id) === "media";
+          const color = media
+            ? mediaScreenLit(st)
+              ? live
+                ? appColor(st)
+                : ([0.22, 0.88, 1] as [number, number, number])
+              : null
+            : lit
+              ? lit.color
+              : isActive(st)
+                ? ([0.22, 0.88, 1] as [number, number, number])
+                : null;
           const picture = live && kindOf(st.entity_id) === "media" ? ((st.attributes.entity_picture as string | undefined) ?? null) : null;
           if (color) screens.set(f.id, { color, level: st.state === "playing" ? 1 : 0.6, picture, ring: ringed && hasFeature("sound") && st.state === "playing" });
         }

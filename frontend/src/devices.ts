@@ -1282,6 +1282,19 @@ export function fanSpeed(st: HassEntity | undefined): number {
   return typeof pct === "number" && Number.isFinite(pct) ? Math.max(0, Math.min(1, pct / 100)) : 0.6;
 }
 
+/**
+ * Whether a media player lights the screen of the furniture it is linked to (a TV, a smart display): while it plays,
+ * is paused or buffers, and while it is "on" (many TV integrations, Samsung and LG, never report more than that).
+ * "idle" is dark: a Music Assistant player with nothing queued, a cast target waiting (#1417) – except on a player
+ * that says it is a TV (Android TV, Fire TV report "idle" on their home screen, the picture is on); off, standby,
+ * unavailable and unknown are dark.
+ */
+export function mediaScreenLit(st: HassEntity | undefined): boolean {
+  if (!st) return false;
+  if (st.state === "idle") return st.attributes.device_class === "tv";
+  return ["playing", "paused", "buffering", "on"].includes(st.state);
+}
+
 /** Glow colour of a TV screen for the app that is running (brand colours of common apps). */
 export function appColor(st: HassEntity | undefined): [number, number, number] | null {
   if (!st || st.state === "off" || st.state === "standby" || isUnavailable(st)) return null;
@@ -1542,6 +1555,8 @@ export function floorControls(hass: HomeAssistant, floor: Floor): { lights: stri
   }
   for (const pl of floor.placements) add(pl.entity_id);
   for (const f of floor.furniture) add(f.entity);
+  // a blind linked to its window by hand (not in the room's area): the phone's blinds page left it out (#1361)
+  for (const o of openingEntities(hass, [floor]).values()) add(o.cover);
   return { lights: [...lights], covers: [...covers] };
 }
 
