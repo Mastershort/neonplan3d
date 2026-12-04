@@ -395,6 +395,18 @@ async def test_a_bought_pack_is_never_swapped_for_a_trial_file(
     assert kept["id"] == "mastershort.pro_timetravel" and "valid_until" not in kept
     assert await data.async_drop_expired(datetime.fromisoformat("2100-01-01T00:00:00+00:00")) == []
     assert [p["id"] for p in data.packs] == ["mastershort.pro_timetravel"]
+    # the shop list shows it as installed, not as an update to fetch
+    status = lic.status(data, await lic.async_instance_fingerprint(hass))
+    assert status["packs"][0]["installed"] == 5
+    # and fetching the trial file by hand is refused, the bought pack stays
+    fp = await lic.async_instance_fingerprint(hass)
+    trial_file = {**PAYLOAD, "id": "mastershort.pro_timetravel", "release": 5, "instance": fp}
+    trial_file["valid_until"] = "2099-12-11T21:00:00Z"
+    aioclient_mock.post(f"{lic.SHOP_API}/pack", text=_sign(_private, keys, trial_file))
+    with pytest.raises(lic.LicenseError) as err:
+        await lic.async_install(hass, data, "mastershort.pro_timetravel")
+    assert err.value.code == "kept_bought"
+    assert "valid_until" not in data.packs[0] and data.packs[0]["release"] == 1
 
 
 async def test_the_free_trial_installs_its_packs_and_they_end(

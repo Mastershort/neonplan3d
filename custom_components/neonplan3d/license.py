@@ -393,6 +393,11 @@ def _pending_release(pack: dict[str, Any]) -> int:
     return int(pending.get("release") or 1) if isinstance(pending, dict) else 0
 
 
+def _bought_here(data: FloorplanData, pack_id: str) -> bool:
+    """Whether a pack is installed here without an end (bought, or imported by hand)."""
+    return any(p["id"] == pack_id and valid_until(p) is None for p in data.packs)
+
+
 def status(data: FloorplanData, instance: str) -> dict[str, Any]:
     """What the frontend shows: the fingerprint, the connection and the catalog with installed releases."""
     lic = data.license
@@ -400,6 +405,11 @@ def status(data: FloorplanData, instance: str) -> dict[str, Any]:
     # as waiting, not as an update a click would only fetch again
     installed = {p["id"]: max(int(p.get("release") or 1), _pending_release(p)) for p in data.packs}
     waits = {p["id"] for p in data.packs if _pending_release(p)}
+    # a pack installed here without an end (bought) is never offered as an "update" to a trial file of it: that file
+    # would end and take the bought pack with it
+    for p in lic.get("catalog", []):
+        if p.get("trial") and p["id"] in installed and _bought_here(data, p["id"]):
+            installed[p["id"]] = max(installed[p["id"]], int(p.get("release") or 1))
     key = lic.get("key")
     trial = lic.get("trial") if key else None
     return {
@@ -484,6 +494,9 @@ async def async_install(hass: HomeAssistant, data: FloorplanData, pack_id: str) 
     except PackError as err:
         raise LicenseError(err.code, err.detail) from err
     before = next((p for p in data.packs if p["id"] == payload["id"]), None)
+    if before is not None and valid_until(before) is None and valid_until(payload) is not None:
+        # a bought pack stays: a trial file of it (another key, a shop mistake) would end and take it along
+        raise LicenseError("kept_bought", payload["id"])
     waits = await data.async_add_pack(payload, parts_of(text))
     # installed: its "ready" notice goes
     persistent_notification.async_dismiss(hass, _notice_id(payload["id"]))
