@@ -184,3 +184,32 @@ test("the items a plan carries itself are known as soon as the plan is loaded, e
   assert.deepEqual(packItem("pack:plan:haus2")?.size, [2, 1, 1]);
   c.hostDisconnected();
 });
+
+test("a card put up anew on the same page shows the plan the page had at once, before asking again (#1386)", async () => {
+  (globalThis as { window?: unknown }).window ??= new EventTarget();
+  const { hass, plans } = fakeHass();
+  const a = new BuildingController(host() as never);
+  a.setHass(hass);
+  a.hostConnected();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(a.building?.floors[0].name, "Haus");
+  a.hostDisconnected();
+  // the dashboard rebuilt after the screen woke: a new card, the same plan
+  const b = new BuildingController(host() as never);
+  b.setHass(hass);
+  b.hostConnected();
+  assert.equal(b.building?.floors[0].name, "Haus", "shown at once");
+  assert.notEqual(b.building, a.building, "its own copy");
+  const shown = b.building;
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(b.building, shown, "unchanged plan: the same object, nothing built again");
+  b.hostDisconnected();
+  // saved elsewhere while no card was there: the next card shows the kept plan first, then the new one
+  plans.main = { building: { ...plans.main.building, floors: [newFloor("f1", "Neu", 0)] }, revision: plans.main.revision + 1 };
+  const c = new BuildingController(host() as never);
+  c.setHass(hass);
+  c.hostConnected();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(c.building?.floors[0].name, "Neu");
+  c.hostDisconnected();
+});
