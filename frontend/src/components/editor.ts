@@ -10581,8 +10581,10 @@ export class Fp3dEditor extends LitElement {
       callService: (domain, service, data) => hass.callService(domain, service, data),
       newId: (prefix) => uid(prefix),
       refresh: () => {
-        // a module changed its own state (a demo started): its fields are made anew
+        // a module changed its own state (a demo started, another kitchen picked in its workshop): its fields and
+        // pages are made anew
         this._moduleFieldMemo = null;
+        this._pagesMemo = null;
         this.requestUpdate();
       },
       plan: pipePlanner,
@@ -10675,6 +10677,11 @@ export class Fp3dEditor extends LitElement {
       ${page.preview
         ? html`<div class="fp3d-style-preview">
             ${this.previewView(this.pageStage(page.preview), "page", this._style3d)}
+            <div class="fp3d-3d-walls">
+              <select class="fp3d-style3d" title=${this.t("style")} aria-label=${this.t("style")} @change=${(e: Event) => this.setStyle3d((e.target as HTMLSelectElement).value)}>
+                ${styleOptions((k) => this.t(k), this._style3d, { auto: true, house: true })}
+              </select>
+            </div>
           </div>`
         : nothing}
       <div class="fp3d-form">${this.renderFields(page.fields, false)}</div>
@@ -10713,6 +10720,23 @@ export class Fp3dEditor extends LitElement {
   private renderModuleFurnitureFields(f: Furniture) {
     if (!this.hass) return nothing;
     return this.renderFields(this.memoFields(f, () => moduleFurnitureFields(this.editorHost(), f)));
+  }
+
+  /** The ref callback of a module's own content (see renderFields): the same one for the same field. */
+  private _mountRefs = new WeakMap<object, (el: Element | undefined) => void>();
+  private mountRef(f: Extract<ModuleField, { kind: "custom" }>): (el: Element | undefined) => void {
+    let cb = this._mountRefs.get(f);
+    if (!cb) {
+      cb = (el) => {
+        try {
+          f.mount(el as HTMLElement | undefined);
+        } catch (err) {
+          console.warn("NeonPlan 3D: a module's content failed", err);
+        }
+      };
+      this._mountRefs.set(f, cb);
+    }
+    return cb;
   }
 
   /** A module's fields, drawn like the editor's own. */
@@ -10764,6 +10788,10 @@ export class Fp3dEditor extends LitElement {
           return html`<button class="fp3d-btn ${f.primary ? "fp3d-primary" : ""} fp3d-wide" ?disabled=${!admin} title=${f.title ?? ""} @click=${() => f.onTap()}>${f.label}</button>`;
         case "lines":
           return linesField(f.value, !admin, { label: f.label, placeholder: f.placeholder ?? this.t("lines_new"), add: this.t("lines_add"), remove: this.t("delete") }, (v) => f.set(v), true);
+        case "custom":
+          // the module's own content: one ref callback per field object, so it is mounted again only when the module
+          // made its fields anew (not on every state change of Home Assistant)
+          return html`<div class="fp3d-wide fp3d-mod-custom" data-key=${f.key} ${ref(this.mountRef(f))}></div>`;
         case "images":
           for (const id of f.value) this.wantImage(id);
           return html`<div class="fp3d-field fp3d-wide">

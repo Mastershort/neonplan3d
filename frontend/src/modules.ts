@@ -531,7 +531,15 @@ export type ModuleField =
   /** A list of lines to edit, one per line (sentences, names). */
   | { kind: "lines"; label: string; value: string[]; placeholder?: string; set(v: string[]): void }
   /** Pictures the user uploads (stored by the host, ids in `value`); `add` is the button's label. */
-  | { kind: "images"; label: string; value: string[]; add: string; set(ids: string[]): void };
+  | { kind: "images"; label: string; value: string[]; add: string; set(ids: string[]): void }
+  /**
+   * Content the module draws itself (an editor of its own, e.g. a kitchen's wall elevation to tap units in): the host
+   * puts an empty element across the form and calls `mount` with it whenever the fields were made anew, and with
+   * undefined when the element goes. The module fills it with plain DOM (the host's form classes apply inside), answers
+   * its events and changes the plan through `updateBuilding` as usual. Hosts without this kind leave the field out.
+   * Since 4.0.8.
+   */
+  | { kind: "custom"; key: string; mount(el: HTMLElement | undefined): void };
 
 /** A pool's pipe as the module's flow logic sees it. */
 export interface PipeFlowDevice {
