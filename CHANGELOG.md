@@ -4,6 +4,11 @@ All notable changes to NeonPlan 3D. The full notes in German and English are on 
 [releases page](https://github.com/Mastershort/neonplan3d/releases). Ideas and votes:
 [Discussions → Ideas](https://github.com/Mastershort/neonplan3d/discussions/categories/ideas).
 
+## 4.1.1 (unreleased)
+
+### Fixed
+- **Walls under a flat or parapet roof:** where such a roof lies lower than the floor's ceiling, the walls under it ended 14 cm below the roof and a strip of air showed between wall and roof. They now reach up to the roof slab (#1404, thanks murilokasper).
+
 ## 4.1.0
 
 Try all extensions free for 7 days – started in NeonPlan, without payment details.
