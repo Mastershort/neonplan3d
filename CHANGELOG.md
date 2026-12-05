@@ -4,7 +4,7 @@ All notable changes to NeonPlan 3D. The full notes in German and English are on 
 [releases page](https://github.com/Mastershort/neonplan3d/releases). Ideas and votes:
 [Discussions → Ideas](https://github.com/Mastershort/neonplan3d/discussions/categories/ideas).
 
-## 4.1.0 (unreleased)
+## 4.1.0
 
 Try all extensions free for 7 days – started in NeonPlan, without payment details.
 
