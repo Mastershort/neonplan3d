@@ -66,6 +66,15 @@ function writeDraft(plan: string, draft: Draft | null): void {
 
 /** The plan to show: the one asked for while it exists, else the main plan (a plan in the bin, a card of a deleted
  * one). An empty list (an older backend) knows only the main plan. */
+/**
+ * Where the panel opens: a link (?plan=) wins, else what was shown last on this device; "site" is the property
+ * view (all buildings together), shown over the main plan.
+ */
+export function startView(link: string | null, remembered: string | null): { plan: string | null; site: boolean } {
+  const plan = link ?? remembered;
+  return { plan, site: plan === "site" };
+}
+
 export function choosePlan(wanted: string | null | undefined, plans: readonly { id: string }[]): string {
   if (wanted && plans.some((p) => p.id === wanted)) return wanted;
   return MAIN_PLAN;

@@ -2,7 +2,7 @@
 
 import { formatImperial, lengthUnit, parseLength } from "./units.ts";
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
-import { BuildingController } from "./building-controller.ts";
+import { BuildingController, startView } from "./building-controller.ts";
 import { countView, deviceClass } from "./diagnostics.ts";
 import type { NowInput, NowTarget } from "./now.ts";
 import type { NowMode } from "./components/now-list.ts";
@@ -268,9 +268,10 @@ export class Floorplan3dPanel extends LitElement {
     this._roomId = null;
     this._walking = false;
     this._overview = false;
-    this._site = new URLSearchParams(location.search).get("plan") === "site";
-    // the floor plan: from a link (?plan=), else the one last shown on this device
-    void this.data.switchPlan(new URLSearchParams(location.search).get("plan") ?? prefs.get("plan"));
+    // the floor plan or the property: from a link (?plan=), else what was shown last on this device
+    const start = startView(new URLSearchParams(location.search).get("plan"), prefs.get("plan"));
+    this._site = start.site;
+    void this.data.switchPlan(start.plan);
     // the wall view stays as it was last set on this device (#309)
     this._wallMode = prefs.get("walls") === "cut" ? "cut" : "auto";
     this._explode = prefs.get("explode") !== "0";
@@ -370,6 +371,7 @@ export class Floorplan3dPanel extends LitElement {
       const owner = siteOwner(roomId, MAIN_PLAN);
       this.pendingRoom = { plan: owner.plan, floorId: null, roomId: owner.id };
       this._site = false;
+      prefs.set("plan", owner.plan);
       if (owner.plan === this.data.planId) this.requestUpdate();
       else this.pickPlan(owner.plan);
       return;
@@ -685,6 +687,8 @@ export class Floorplan3dPanel extends LitElement {
   private showSite(): void {
     if (this.tt.active) this.tt.stop();
     this._site = true;
+    // remembered like a plan: the panel opens on the property again
+    prefs.set("plan", "site");
     this._floorId = null;
     this._roomId = null;
     this._mode = "view";
@@ -718,6 +722,7 @@ export class Floorplan3dPanel extends LitElement {
       this._site = false;
       this._floorId = null;
       this._roomId = null;
+      prefs.set("plan", plan);
     }
     if (plan === this.data.planId) return;
     if (this.tt.active) this.tt.stop();
