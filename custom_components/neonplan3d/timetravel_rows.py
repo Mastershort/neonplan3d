@@ -250,6 +250,10 @@ def has_time_travel(packs: Iterable[Mapping[str, Any]]) -> bool:
 # where something or someone is: never part of the past (a phone's address, a car's coordinates, a Wi-Fi name)
 _LOCATION_CLASSES = frozenset({"geocoded_location", "location"})
 _LOCATION_NAME = re.compile(r"location|address|geocoded|ssid|bssid|standort|adresse", re.IGNORECASE)
+# meter readings: their number tells no place, whatever they are called ("Standort" is also a site, #1406)
+_METER_CLASSES = frozenset(
+    {"apparent_power", "current", "energy", "energy_storage", "gas", "power", "reactive_power", "voltage", "water"}
+)
 
 
 def location_like(
@@ -265,6 +269,8 @@ def location_like(
         return True
     if "latitude" in attrs or "longitude" in attrs:
         return True
+    if classes & _METER_CLASSES:
+        return False
     return bool(_LOCATION_NAME.search(f"{entity_id} {attrs.get('friendly_name') or ''} {translation_key or ''}"))
 
 

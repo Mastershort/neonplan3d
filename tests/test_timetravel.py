@@ -172,6 +172,13 @@ def test_places_stay_private() -> None:
     assert location_like("sensor.auto_adresse", {})
     assert not location_like("sensor.kitchen_temperature", {"device_class": "temperature"})
     assert not location_like("light.kitchen", None)
+    # a meter named after the site is a reading, not a place (#1406: German "Standort" = site)
+    site = "sensor.my_home_standort_leistung"
+    assert not location_like(site, {"device_class": "power", "friendly_name": "My Home Standort-Leistung"})
+    assert not location_like(site, None, device_class="power")
+    assert not location_like("sensor.standort_energie", {"device_class": "energy"})
+    # coordinates still win over a meter's class
+    assert location_like(site, {"device_class": "power", "latitude": 52.1, "longitude": 9.3})
 
 
 def test_car_trackers_come_from_the_parking_spots() -> None:

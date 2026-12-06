@@ -27,6 +27,8 @@ export function isStatSensor(hass: HomeAssistant, id: string): boolean {
 /** Where something or someone is: never part of the past (a phone's address, a car's coordinates, a Wi-Fi name). */
 const LOCATION_CLASSES = new Set(["geocoded_location", "location"]);
 const LOCATION_NAME = /location|address|geocoded|ssid|bssid|standort|adresse/i;
+/** Meter readings: their number tells no place, whatever they are called ("Standort" is also a site, #1406). */
+const METER_CLASSES = new Set(["apparent_power", "current", "energy", "energy_storage", "gas", "power", "reactive_power", "voltage", "water"]);
 
 /** An entity that tells a place: its class or key, coordinates among its attributes, or its name. */
 export function locationLike(hass: HomeAssistant, id: string): boolean {
@@ -34,6 +36,7 @@ export function locationLike(hass: HomeAssistant, id: string): boolean {
   const key = hass.entities?.[id]?.translation_key ?? "";
   if (LOCATION_CLASSES.has(String(attrs.device_class ?? "")) || LOCATION_CLASSES.has(key)) return true;
   if ("latitude" in attrs || "longitude" in attrs) return true;
+  if (METER_CLASSES.has(String(attrs.device_class ?? ""))) return false;
   return LOCATION_NAME.test(`${id} ${String(attrs.friendly_name ?? "")} ${key}`);
 }
 

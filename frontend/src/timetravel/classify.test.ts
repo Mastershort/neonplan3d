@@ -38,6 +38,14 @@ function hass(): HomeAssistant {
   } as unknown as HomeAssistant;
 }
 
+test("privacy: a meter named after the site is no place (#1406)", () => {
+  const id = "sensor.my_home_standort_leistung";
+  const with_ = (attributes: Record<string, unknown>) => ({ states: { [id]: { entity_id: id, state: "800", attributes } } }) as unknown as HomeAssistant;
+  assert.equal(locationLike(with_({ device_class: "power", friendly_name: "My Home Standort-Leistung" }), id), false);
+  assert.equal(locationLike(with_({ device_class: "power", latitude: 52, longitude: 9 }), id), true);
+  assert.equal(locationLike(with_({}), id), true);
+});
+
 test("privacy: places and the devices people carry are never fetched, they read unknown instead", () => {
   const h = hass();
   const building = emptyBuilding();
