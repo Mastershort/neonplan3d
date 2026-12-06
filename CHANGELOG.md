@@ -8,6 +8,7 @@ All notable changes to NeonPlan 3D. The full notes in German and English are on 
 
 ### Fixed
 - **Walls under a flat or parapet roof:** where such a roof lies lower than the floor's ceiling, the walls under it ended 14 cm below the roof and a strip of air showed between wall and roof. They now reach up to the roof slab (#1404, thanks murilokasper).
+- **Time travel showed 0 W at night:** a meter whose name contains "Standort" (the site, as Tesla and some inverters name their grid sensor) was taken for a place and left out of the past, so without sun and battery the house's consumption dropped to 0. A sensor with a unit or a state class now always counts as a meter (#1406, thanks 1970lexi; cause found by vavallee).
 
 ## 4.1.0
 
