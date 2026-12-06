@@ -12352,6 +12352,9 @@ export class Fp3dEditor extends LitElement {
                 ${this.t("strip_upright")}</label
               >`
           : nothing}
+        ${f.type === "lamp_flood"
+          ? this.num(this.t("camera_tilt"), f.tilt || 45, (v) => this.updateFurniture({ tilt: Math.max(10, Math.min(85, Math.round(v))) }), 5)
+          : nothing}
         ${canLift(f) && this.floor
           ? html`${this.len(this.t("mount_height"), f.mount_y ?? mountBase(this.floor, f), (v) => this.updateFurniture({ mount_y: Math.min(MAX_MOUNT_Y, Math.max(this.minMountY(f), v)) }), 0.01, this.minMountY(f))}
               ${this.minMountY(f) < 0 && (f.mount_y ?? 0) < 0 ? html`<p class="fp3d-sub fp3d-wide">${this.t("mount_below_hint")}</p>` : nothing}

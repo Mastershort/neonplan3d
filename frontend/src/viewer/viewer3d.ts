@@ -145,7 +145,7 @@ export interface DeviceMarker {
   base?: number;
   /** A spot or downlight lowered by hand: the height it hangs from instead of the ceiling (#311). */
   top?: number;
-  /** LED strip: roll about its length (degrees) and standing upright (its length runs up from the base). */
+  /** LED strip: roll about its length (degrees) and standing upright (its length runs up from the base); floodlight: tilt down (0 = 45°). */
   roll?: number;
   upright?: boolean;
   /** LED strip: rising along its length (degrees; D539). */
@@ -388,6 +388,10 @@ const LAMP_SHADE = 0x1d2946;
 const LOW_STRIP = 1.0;
 /** Outdoor floodlight: how far it looks down (degrees) and how far ahead its light falls (metres). */
 const FLOOD_TILT = 45;
+/** How far a floodlight looks down (degrees): its own tilt (the furniture's `tilt`), else 45°; kept between 10 and 85. */
+export function floodTilt(own: number | null | undefined): number {
+  return own != null && own > 0 ? Math.min(85, Math.max(10, own)) : FLOOD_TILT;
+}
 const FLOOD_REACH = 2.2;
 const HANGING = new Set<LampModel>(["ceiling", "downlight", "spot", "panel", "pendant", "fan", "strip"]);
 const FLASH_MS = 450;
@@ -3038,7 +3042,7 @@ export class FloorplanViewer {
         if (d.lamp === "flood") {
           // a floodlight shines away from the wall and down: the source stands out in front of it
           const a = (d.rotation ?? 0) * DEG;
-          const ahead = FLOOD_REACH * Math.cos(FLOOD_TILT * DEG);
+          const ahead = FLOOD_REACH * Math.cos(floodTilt(d.roll) * DEG);
           out.push({ x: d.x - Math.sin(a) * ahead, y, z: d.z + Math.cos(a) * ahead, color, level: Math.min(1, glow.level * 1.25), kind, room });
           continue;
         }
@@ -4382,7 +4386,7 @@ export class FloorplanViewer {
         const bottom = new Color(0, 0, 0);
         const fx = -Math.sin(ang);
         const fz = Math.cos(ang);
-        const ahead = Math.max(0.5, y / Math.tan(FLOOD_TILT * DEG));
+        const ahead = Math.max(0.5, y / Math.tan(floodTilt(d.roll) * DEG));
         const cx0 = d.x + fx * (dd / 2);
         const cz0 = d.z + fz * (dd / 2);
         const cx1 = d.x + fx * ahead;
@@ -7246,7 +7250,7 @@ export function pushLampModel(
       const cy = y0 + h / 2;
       box(-0.03, 0.03, -dd / 2, -dd / 2 + 0.02, cy - 0.05, cy + 0.05, LAMP_BODY);
       box(-0.012, 0.012, -dd / 2 + 0.02, -dd / 2 + 0.06, cy - 0.012, cy + 0.012, LAMP_BODY);
-      const tilt = FLOOD_TILT * DEG;
+      const tilt = floodTilt(d.roll) * DEG;
       const ct = Math.cos(tilt);
       const st = Math.sin(tilt);
       // local: x across, y up, z out from the wall; the housing turns about x so its front looks down

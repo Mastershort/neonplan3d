@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { GeoBuffer } from "./geo.ts";
-import { pushLampModel } from "./viewer3d.ts";
+import { floodTilt, pushLampModel } from "./viewer3d.ts";
 import { FLOOD_LAMP_Y, FURNITURE_SIZE, LAMP_MODEL } from "../model.ts";
 
 test("a floodlight is a lamp of its own with its own model and size", () => {
@@ -37,4 +37,22 @@ test("a floodlight hangs on the wall behind it and its housing looks down, away 
   pushLampModel(plain, { lamp: "flood", x: 0, z: 0, size: [w, d, h], base: undefined, rotation: 0, variant: null, roll: 0, upright: false, rise: 0 }, 3, 0xffffff);
   const heights = plain.p.filter((_, i) => i % 3 === 1);
   assert.ok(Math.min(...heights) > FLOOD_LAMP_Y - 0.1, `low ${Math.min(...heights)}`);
+});
+
+test("a floodlight looks down by its own tilt, 45° without one", () => {
+  assert.equal(floodTilt(0), 45);
+  assert.equal(floodTilt(undefined), 45);
+  assert.equal(floodTilt(60), 60);
+  assert.equal(floodTilt(95), 85);
+  assert.equal(floodTilt(3), 10);
+  // the glass of a steeper floodlight faces further down: its top and bottom edges stand closer together in z
+  const span = (tilt: number) => {
+    const buf = new GeoBuffer();
+    pushLampModel(buf, { lamp: "flood", x: 0, z: 0, size: [0.22, 0.14, 0.18], base: 2.6, rotation: 0, variant: null, roll: tilt, upright: false, rise: 0 }, 3, 0xffffff);
+    const glass: [number, number][] = [];
+    for (let i = 0; i < buf.p.length; i += 3) if (buf.c[i] > 0.99 && buf.c[i + 1] > 0.99 && buf.c[i + 2] > 0.99) glass.push([buf.p[i + 1], buf.p[i + 2]]);
+    const ys = glass.map((g) => g[0]);
+    return Math.max(...ys) - Math.min(...ys);
+  };
+  assert.ok(span(60) < span(45) - 0.01, `60°: ${span(60)} 45°: ${span(45)}`);
 });
