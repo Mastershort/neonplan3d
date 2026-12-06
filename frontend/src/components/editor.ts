@@ -12353,7 +12353,7 @@ export class Fp3dEditor extends LitElement {
               >`
           : nothing}
         ${f.type === "lamp_flood"
-          ? this.num(this.t("camera_tilt"), f.tilt || 45, (v) => this.updateFurniture({ tilt: Math.max(10, Math.min(85, Math.round(v))) }), 5)
+          ? this.num(this.t("camera_tilt"), f.tilt || 45, (v) => this.updateFurniture({ tilt: Math.max(-85, Math.min(85, Math.round(v))) }), 5)
           : nothing}
         ${canLift(f) && this.floor
           ? html`${this.len(this.t("mount_height"), f.mount_y ?? mountBase(this.floor, f), (v) => this.updateFurniture({ mount_y: Math.min(MAX_MOUNT_Y, Math.max(this.minMountY(f), v)) }), 0.01, this.minMountY(f))}

@@ -388,9 +388,12 @@ const LAMP_SHADE = 0x1d2946;
 const LOW_STRIP = 1.0;
 /** Outdoor floodlight: how far it looks down (degrees) and how far ahead its light falls (metres). */
 const FLOOD_TILT = 45;
-/** How far a floodlight looks down (degrees): its own tilt (the furniture's `tilt`), else 45°; kept between 10 and 85. */
+/**
+ * How far a floodlight looks down (degrees): its own tilt (the furniture's `tilt`, negative = up, e.g. at a canopy),
+ * else 45°; kept between -85 and 85.
+ */
 export function floodTilt(own: number | null | undefined): number {
-  return own != null && own > 0 ? Math.min(85, Math.max(10, own)) : FLOOD_TILT;
+  return own ? Math.min(85, Math.max(-85, own)) : FLOOD_TILT;
 }
 const FLOOD_REACH = 2.2;
 const HANGING = new Set<LampModel>(["ceiling", "downlight", "spot", "panel", "pendant", "fan", "strip"]);
@@ -4380,7 +4383,7 @@ export class FloorplanViewer {
       }
       else if (many.length) for (const p of many) push(p[0], p[2], 0.8);
       else push(d.x, d.z);
-      if (this.highQuality && d.lamp === "flood") {
+      if (this.highQuality && d.lamp === "flood" && floodTilt(d.roll) > 0) {
         // a soft beam from the glass down to the ground in front of the wall
         const top = new Color(...glow.color.map((c) => c * 0.07 * glow.level) as [number, number, number]);
         const bottom = new Color(0, 0, 0);
