@@ -4,9 +4,12 @@ All notable changes to NeonPlan 3D. The full notes in German and English are on 
 [releases page](https://github.com/Mastershort/neonplan3d/releases). Ideas and votes:
 [Discussions → Ideas](https://github.com/Mastershort/neonplan3d/discussions/categories/ideas).
 
-## 4.1.1 (unreleased)
+## 4.1.1
+
+The trial card now shows right after the update – plus two fixes.
 
 ### Fixed
+- **Trial card missing after the update to 4.1:** the extensions page shows what the last daily check with the shop brought, and that check waited up to a day after the update – so the trial was not offered yet. A shop answer from before 4.1 is now renewed a few minutes after the start, and the card appears at once. Already on 4.1.0? Tap *Check now* next to your key. Without a connected key the box *Free customer account* now also mentions the trial.
 - **Walls under a flat or parapet roof:** where such a roof lies lower than the floor's ceiling, the walls under it ended 14 cm below the roof and a strip of air showed between wall and roof. They now reach up to the roof slab (#1404, thanks murilokasper).
 - **Time travel showed 0 W at night:** a meter whose name contains "Standort" (the site, as Tesla and some inverters name their grid sensor) was taken for a place and left out of the past, so without sun and battery the house's consumption dropped to 0. A sensor with a unit or a state class now always counts as a meter (#1406, thanks 1970lexi; cause found by vavallee).
 

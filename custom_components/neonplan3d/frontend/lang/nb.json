@@ -2568,6 +2568,7 @@
  "hint_account_text": "Med en gratis konto på mastershort.de får du gratis morsomme pakker {winter} og {pets}, to gratis moduler og med nyhetsbrevet fire smakebitpakker med møbler. Alt oppdaterer seg selv – du trenger ikke kjøpe noe.",
  "hint_account_button": "Opprett en gratis konto",
  "hint_account_have": "Har du allerede en konto? Skriv inn lisensnøkkelen din nedenfor, så dukker gratispakkene dine opp her.",
+ "hint_account_trial": "Med en konto kan du også prøve alle utvidelser gratis i 7 dager: skriv inn lisensnøkkelen nedenfor, så vises prøvekortet her.",
  "hint_start_gift": "Gratis i tillegg: en gratis kundekonto gir morsomme pakker og smakebitpakker (under ✦ Utvidelser).",
  "hint_lib_locked": "Fra pakker",
  "hint_lib_locked_in": "I pakken «{pack}»",

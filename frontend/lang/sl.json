@@ -2568,6 +2568,7 @@
  "hint_account_text": "Z brezplačnim računom na mastershort.de dobiš brezplačno zabavna paketa {winter} in {pets}, dva brezplačna modula in z e-novicami štiri poskusne pakete pohištva. Vse se posodablja samo – ničesar ti ni treba kupiti.",
  "hint_account_button": "Ustvari brezplačen račun",
  "hint_account_have": "Že imaš račun? Spodaj vnesi licenčni ključ in tvoji brezplačni paketi se prikažejo tukaj.",
+ "hint_account_trial": "Z računom lahko vse razširitve tudi 7 dni brezplačno preizkusiš: spodaj vnesi licenčni ključ in kartica preizkusa se prikaže tukaj.",
  "hint_start_gift": "Brezplačno zraven: brezplačen uporabniški račun prinese zabavne in poskusne pakete (pod ✦ Razširitve).",
  "hint_lib_locked": "Iz paketov",
  "hint_lib_locked_in": "V paketu »{pack}«",

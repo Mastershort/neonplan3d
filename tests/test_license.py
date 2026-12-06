@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 from datetime import datetime
 import json
+import time
 from types import SimpleNamespace
 
 from cryptography.hazmat.primitives import serialization
@@ -366,6 +367,42 @@ def test_the_trial_is_read_strictly() -> None:
         {**offer, "active": True},
     ):
         assert lic._trial(bad) is None, bad
+
+
+def test_a_shop_answer_from_before_the_trial_is_caught_up_soon() -> None:
+    """Stored by 4.0.x (no "trial" field): the first check after the start comes within minutes, not hours."""
+    old = {"key": "NP-ABCD-EFGH-2345-6789", "licensee": "Anna", "catalog": [], "checked_at": 1.0, "error": None}
+    assert lic.needs_catch_up(old)
+    # every check since 4.1 stores the field, None included; without a key there is nothing to ask
+    assert not lic.needs_catch_up({**old, "trial": None})
+    assert not lic.needs_catch_up({**old, "key": None})
+    for _ in range(50):
+        assert lic.CATCH_UP_DELAY[0] <= lic.first_check_delay(old) <= lic.CATCH_UP_DELAY[1]
+        assert lic.FIRST_CHECK_DELAY[0] <= lic.first_check_delay({**old, "trial": None}) <= lic.FIRST_CHECK_DELAY[1]
+
+
+async def test_a_recent_check_from_before_the_trial_does_not_make_it_wait(hass: HomeAssistant, aioclient_mock) -> None:
+    """The daily check skips the shop after a check under 20 hours ago - not when that answer predates the trial,
+    so the trial card shows right after the update."""
+    await _setup(hass)
+    data = hass.data[DOMAIN]
+    offer = {"available": True, "active": False, "until": None, "used": False, "days": 7}
+    aioclient_mock.post(f"{lic.SHOP_API}/catalog", json={"licensee": "Anna", "packs": [], "trial": offer})
+    # checked by 4.0.x a minute ago
+    data.license = {
+        "key": "NP-ABCD-EFGH-2345-6789",
+        "licensee": "Anna",
+        "catalog": [],
+        "checked_at": time.time() - 60,
+        "error": None,
+    }
+    await lic.async_refresh_quietly(hass, data)
+    assert aioclient_mock.call_count == 1
+    status = lic.status(data, await lic.async_instance_fingerprint(hass))
+    assert status["trial"] == {**offer, "had": None}
+    # the answer has its trial field now: a check this recent waits again
+    await lic.async_refresh_quietly(hass, data)
+    assert aioclient_mock.call_count == 1
 
 
 async def test_a_bought_pack_is_never_swapped_for_a_trial_file(

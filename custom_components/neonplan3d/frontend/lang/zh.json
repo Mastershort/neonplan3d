@@ -2568,6 +2568,7 @@
  "hint_account_text": "在 mastershort.de 上注册免费账户，即可免费获得趣味包 {winter} 和 {pets}、两个免费模块，订阅新闻通讯还可获得四个家具体验包。一切自动更新——无需购买任何东西。",
  "hint_account_button": "创建免费账户",
  "hint_account_have": "已有账户？在下方输入你的许可证密钥，免费包就会显示在这里。",
+ "hint_account_trial": "有了账户，你还可以免费试用所有扩展 7 天：在下方输入许可证密钥，试用卡片就会出现在这里。",
  "hint_start_gift": "额外免费：免费客户账户可获得趣味包和体验包（在 ✦ 扩展 中）。",
  "hint_lib_locked": "来自扩展包",
  "hint_lib_locked_in": "在扩展包“{pack}”中",

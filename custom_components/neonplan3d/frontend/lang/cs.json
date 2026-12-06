@@ -2568,6 +2568,7 @@
  "hint_account_text": "S bezplatným účtem na mastershort.de dostaneš zdarma zábavné balíčky {winter} a {pets}, dva bezplatné moduly a s newsletterem čtyři ukázkové balíčky nábytku. Vše se aktualizuje samo – nic kupovat nemusíš.",
  "hint_account_button": "Založit bezplatný účet",
  "hint_account_have": "Už máš účet? Zadej níže svůj licenční klíč a tvoje bezplatné balíčky se objeví zde.",
+ "hint_account_trial": "S účtem můžeš navíc 7 dní zdarma vyzkoušet všechna rozšíření: zadej níže licenční klíč a karta zkušební verze se objeví tady.",
  "hint_start_gift": "Zdarma navíc: bezplatný zákaznický účet přináší zábavné a ukázkové balíčky (v ✦ Rozšíření).",
  "hint_lib_locked": "Z balíčků",
  "hint_lib_locked_in": "V balíčku „{pack}“",

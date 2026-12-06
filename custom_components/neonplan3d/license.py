@@ -13,6 +13,7 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 import json
 import logging
+import random
 import re
 import time
 from typing import Any
@@ -39,6 +40,9 @@ REFRESH_INTERVAL = timedelta(hours=24)
 FIRST_CHECK_DELAY = (300, 6 * 3600)
 # a check this recent makes the next one wait (a restart does not ask the shop again)
 MIN_CHECK_AGE = 20 * 3600
+# a key whose last shop answer predates the trial (4.1) is asked again 1 to 10 minutes after the start, not after
+# up to 6 hours and a day: until then the extensions page had no trial card to show
+CATCH_UP_DELAY = (60, 600)
 KEY_PATTERN = re.compile(r"^NP(-[A-Z0-9]{4}){4}$")
 _TIMEOUT = aiohttp.ClientTimeout(total=30)
 # HTTP 429 (the shop's host throttles, or our own limiter): wait and try again this often, in seconds
@@ -663,11 +667,23 @@ def _announce_new_packs(hass: HomeAssistant, data: FloorplanData, catalog: list[
     persistent_notification.async_create(hass, message, title=title, notification_id=notice)
 
 
+def needs_catch_up(lic: dict[str, Any]) -> bool:
+    """Whether a key's stored shop answer comes from before 4.1: it has no "trial" field yet (every check since
+    stores one, None included), so the trial card could not show until the next check."""
+    return bool(lic.get("key")) and "trial" not in lic
+
+
+def first_check_delay(lic: dict[str, Any]) -> float:
+    """Seconds until the first check after a start: soon for an answer from before 4.1, else spread wide."""
+    return random.uniform(*(CATCH_UP_DELAY if needs_catch_up(lic) else FIRST_CHECK_DELAY))
+
+
 async def async_refresh_quietly(hass: HomeAssistant, data: FloorplanData) -> None:
     """The daily check: failures are kept in the status, never raised."""
     if not data.license.get("key"):
         return
-    if time.time() - (data.license.get("checked_at") or 0) < MIN_CHECK_AGE:
+    # a recent check makes it wait - unless that check's answer predates the trial
+    if not needs_catch_up(data.license) and time.time() - (data.license.get("checked_at") or 0) < MIN_CHECK_AGE:
         return
     try:
         await async_refresh(hass, data)

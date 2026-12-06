@@ -2568,6 +2568,7 @@
  "hint_account_text": "Com uma conta gratuita em mastershort.de recebe gratuitamente os pacotes divertidos {winter} e {pets}, dois módulos gratuitos e, com a newsletter, quatro pacotes de amostra de mobiliário. Tudo se atualiza sozinho – não tem de comprar nada.",
  "hint_account_button": "Criar uma conta gratuita",
  "hint_account_have": "Já tem conta? Introduza abaixo a sua chave de licença e os seus pacotes gratuitos aparecem aqui.",
+ "hint_account_trial": "Com uma conta também podes experimentar todas as extensões grátis durante 7 dias: introduz a tua chave de licença abaixo e o cartão de teste aparece aqui.",
  "hint_start_gift": "Grátis a mais: uma conta de cliente gratuita traz pacotes divertidos e pacotes de amostra (em ✦ Extensões).",
  "hint_lib_locked": "Dos pacotes",
  "hint_lib_locked_in": "No pacote «{pack}»",

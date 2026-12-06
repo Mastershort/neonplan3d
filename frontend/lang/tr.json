@@ -2568,6 +2568,7 @@
  "hint_account_text": "mastershort.de'de ücretsiz bir hesapla {winter} ve {pets} eğlence paketlerini, iki ücretsiz modülü ve bültenle dört mobilya deneme paketini ücretsiz alırsın. Her şey kendiliğinden güncellenir – hiçbir şey satın alman gerekmez.",
  "hint_account_button": "Ücretsiz hesap oluştur",
  "hint_account_have": "Zaten hesabın var mı? Lisans anahtarını aşağıya gir, ücretsiz paketlerin burada görünür.",
+ "hint_account_trial": "Bir hesapla tüm eklentileri 7 gün ücretsiz de deneyebilirsin: lisans anahtarını aşağıya gir, deneme kartı burada görünür.",
  "hint_start_gift": "Üstüne ücretsiz: ücretsiz bir müşteri hesabı eğlence ve deneme paketleri getirir (✦ Uzantılar altında).",
  "hint_lib_locked": "Paketlerden",
  "hint_lib_locked_in": "“{pack}” paketinde",
