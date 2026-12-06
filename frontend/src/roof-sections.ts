@@ -179,7 +179,9 @@ export function roofUnderAt(b: RoofHolder, x: number, z: number, level?: number)
     const so = Math.max(0, s.overhang ?? o);
     const [cu, cv] = [Math.min(u1, Math.max(u0, u)), Math.min(v1, Math.max(v0, v))];
     const planes = flat ? null : sectionHeightAt(sectionGeometry(s, { a: set(0) ?? so, b: set(1) ?? so, u0: set(2) ?? so, u1: set(3) ?? so }), cu, cv);
-    const y = (planes ?? sectionProfile(s).y(cv)) - ROOF_THICK;
+    // a sloped roof's slab hangs below its profile; a flat or parapet roof's slab lies on top of its eave, so the walls
+    // under it reach up to the eave – ending a slab's thickness lower left a strip of air between wall and roof (#1404)
+    const y = (planes ?? sectionProfile(s).y(cv)) - (flat ? 0 : ROOF_THICK);
     if (off > m && !shaped) besides.push({ s, y });
     else {
       best = best === null ? y : Math.max(best, y);

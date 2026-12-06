@@ -10,9 +10,10 @@ and new purchases, checked once a day.
 from __future__ import annotations
 
 import asyncio
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 import json
 import logging
+import random
 import re
 import time
 from typing import Any
@@ -23,9 +24,10 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import instance_id
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.loader import async_get_integration
+from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, PANEL_URL_PATH
-from .packs import PackError, fingerprint, parts_of, verify_pack
+from .packs import PackError, fingerprint, parts_of, valid_until, verify_pack
 from .storage import FloorplanData
 
 _LOGGER = logging.getLogger(__name__)
@@ -38,6 +40,9 @@ REFRESH_INTERVAL = timedelta(hours=24)
 FIRST_CHECK_DELAY = (300, 6 * 3600)
 # a check this recent makes the next one wait (a restart does not ask the shop again)
 MIN_CHECK_AGE = 20 * 3600
+# a key whose last shop answer predates the trial (4.1) is asked again 1 to 10 minutes after the start, not after
+# up to 6 hours and a day: until then the extensions page had no trial card to show
+CATCH_UP_DELAY = (60, 600)
 KEY_PATTERN = re.compile(r"^NP(-[A-Z0-9]{4}){4}$")
 _TIMEOUT = aiohttp.ClientTimeout(total=30)
 # HTTP 429 (the shop's host throttles, or our own limiter): wait and try again this often, in seconds
@@ -154,14 +159,16 @@ async def async_fetch_catalog(hass: HomeAssistant, key: str, instance: str) -> d
     for p in data["packs"]:
         if not isinstance(p, dict) or not isinstance(p.get("id"), str):
             continue
-        packs.append(
-            {
-                "id": p["id"][:40],
-                "name": str(p.get("name") or p["id"])[:80],
-                "release": int(p.get("release") or 1),
-                "url": str(p.get("url") or SHOP_URL)[:300],
-            }
-        )
+        entry = {
+            "id": p["id"][:40],
+            "name": str(p.get("name") or p["id"])[:80],
+            "release": int(p.get("release") or 1),
+            "url": str(p.get("url") or SHOP_URL)[:300],
+        }
+        # an extension that comes with the free trial (not bought): the extensions page marks it "Test"
+        if p.get("trial") is True:
+            entry["trial"] = True
+        packs.append(entry)
     return {
         "licensee": str(data.get("licensee") or "")[:80] or None,
         "packs": packs,
@@ -169,6 +176,7 @@ async def async_fetch_catalog(hass: HomeAssistant, key: str, instance: str) -> d
         "loyalty": _loyalty(data.get("loyalty")),
         "supporter": _supporter(data.get("supporter")),
         "newsletter": _newsletter(data.get("newsletter")),
+        "trial": _trial(data.get("trial")),
     }
 
 
@@ -189,8 +197,8 @@ def _offers(raw: Any) -> list[dict[str, Any]]:
         out.append(
             {
                 "id": o["id"][:40],
-                "name": str(o.get("name") or o["id"])[:80],
-                "teaser": str(o.get("teaser") or "")[:200],
+                "name": str(o.get("name") or o.get("name_en") or o["id"])[:80],
+                "teaser": str(o.get("teaser") or o.get("teaser_en") or "")[:200],
                 "image": _https(o.get("image")),
                 "url": _https(o.get("url")),
                 "kind": o.get("kind") if o.get("kind") in ("pack", "pro", "bundle", "fun") else "pack",
@@ -198,6 +206,9 @@ def _offers(raw: Any) -> list[dict[str, Any]]:
                 "new": bool(o.get("new")),
                 # the Supporter Pass: its tile mentions what comes with it (NeonPlan Print)
                 "supporter_pass": bool(o.get("supporter_pass")),
+                # not sold on its own (the furniture workshop's kits): it comes with the Supporter Pass, linked here
+                "pass_only": bool(o.get("pass_only")),
+                "pass_url": _https(o.get("pass_url")),
             }
         )
     return out
@@ -223,6 +234,39 @@ def _newsletter(raw: Any) -> dict[str, Any] | None:
     if not isinstance(raw, dict) or not _https(raw.get("url")):
         return None
     return {"url": _https(raw.get("url"))}
+
+
+_ISO_TIME = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}:\d{2})?$")
+
+
+def _utc_time(raw: Any) -> str | None:
+    """An ISO date-time from the shop, as "YYYY-MM-DDTHH:MM:SSZ" in UTC (without a zone it is UTC); None otherwise."""
+    if not isinstance(raw, str) or not _ISO_TIME.match(raw):
+        return None
+    try:
+        when = datetime.fromisoformat(raw)
+    except ValueError:
+        return None
+    when = when.replace(tzinfo=UTC) if when.tzinfo is None else when.astimezone(UTC)
+    return when.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _trial(raw: Any) -> dict[str, Any] | None:
+    """The free trial of all extensions (4.1): whether this key and installation may start it, whether it runs and
+    until when, whether it was used (with this key or on this installation) and how many days it lasts. Strict:
+    the flags booleans, the end an ISO time, 1 to 31 days - anything else counts as no trial."""
+    if not isinstance(raw, dict):
+        return None
+    flags = {k: raw.get(k) for k in ("available", "active", "used")}
+    if not all(isinstance(v, bool) for v in flags.values()):
+        return None
+    days = raw.get("days")
+    if isinstance(days, bool) or not isinstance(days, int) or not 1 <= days <= 31:
+        return None
+    until = _utc_time(raw.get("until"))
+    if (raw.get("until") is not None and until is None) or (flags["active"] and until is None):
+        return None
+    return {**flags, "until": until, "days": days}
 
 
 def _supporter(raw: Any) -> dict[str, Any] | None:
@@ -353,6 +397,11 @@ def _pending_release(pack: dict[str, Any]) -> int:
     return int(pending.get("release") or 1) if isinstance(pending, dict) else 0
 
 
+def _bought_here(data: FloorplanData, pack_id: str) -> bool:
+    """Whether a pack is installed here without an end (bought, or imported by hand)."""
+    return any(p["id"] == pack_id and valid_until(p) is None for p in data.packs)
+
+
 def status(data: FloorplanData, instance: str) -> dict[str, Any]:
     """What the frontend shows: the fingerprint, the connection and the catalog with installed releases."""
     lic = data.license
@@ -360,7 +409,13 @@ def status(data: FloorplanData, instance: str) -> dict[str, Any]:
     # as waiting, not as an update a click would only fetch again
     installed = {p["id"]: max(int(p.get("release") or 1), _pending_release(p)) for p in data.packs}
     waits = {p["id"] for p in data.packs if _pending_release(p)}
+    # a pack installed here without an end (bought) is never offered as an "update" to a trial file of it: that file
+    # would end and take the bought pack with it
+    for p in lic.get("catalog", []):
+        if p.get("trial") and p["id"] in installed and _bought_here(data, p["id"]):
+            installed[p["id"]] = max(installed[p["id"]], int(p.get("release") or 1))
     key = lic.get("key")
+    trial = lic.get("trial") if key else None
     return {
         "instance": instance,
         "active": bool(key),
@@ -377,6 +432,9 @@ def status(data: FloorplanData, instance: str) -> dict[str, Any]:
         "supporter": lic.get("supporter") if key else None,
         "newsletter": lic.get("newsletter") if key else None,
         "updates": lic.get("updates", []),
+        # the free trial as the shop last told it, and the end of the trial this installation had (kept after it
+        # ended, so the extensions page can say once that it is over)
+        "trial": {**trial, "had": lic.get("trial_had")} if isinstance(trial, dict) else None,
     }
 
 
@@ -393,11 +451,20 @@ async def async_activate(hass: HomeAssistant, data: FloorplanData, key: str) -> 
         "loyalty": catalog["loyalty"],
         "supporter": catalog["supporter"],
         "newsletter": catalog["newsletter"],
+        "trial": catalog["trial"],
+        "trial_had": _trial_had(data.license, catalog["trial"]),
         "checked_at": time.time(),
         "error": None,
     }
     await data.async_save_license()
     return status(data, instance)
+
+
+def _trial_had(lic: dict[str, Any], trial: dict[str, Any] | None) -> str | None:
+    """The end of the trial this installation had: a running trial sets it, it stays once the trial is over."""
+    if trial and trial.get("active") and trial.get("until"):
+        return trial["until"]
+    return lic.get("trial_had")
 
 
 async def async_remove(hass: HomeAssistant, data: FloorplanData) -> dict[str, Any]:
@@ -410,6 +477,8 @@ async def async_remove(hass: HomeAssistant, data: FloorplanData) -> dict[str, An
         "loyalty": None,
         "supporter": None,
         "newsletter": None,
+        "trial": None,
+        "trial_had": data.license.get("trial_had"),
         "checked_at": None,
         "error": None,
     }
@@ -425,10 +494,13 @@ async def async_install(hass: HomeAssistant, data: FloorplanData, pack_id: str) 
     instance = await async_instance_fingerprint(hass)
     text = await async_fetch_pack(hass, key, instance, pack_id)
     try:
-        payload = verify_pack(text, instance=instance)
+        payload = verify_pack(text, instance=instance, now=dt_util.utcnow())
     except PackError as err:
         raise LicenseError(err.code, err.detail) from err
     before = next((p for p in data.packs if p["id"] == payload["id"]), None)
+    if before is not None and valid_until(before) is None and valid_until(payload) is not None:
+        # a bought pack stays: a trial file of it (another key, a shop mistake) would end and take it along
+        raise LicenseError("kept_bought", payload["id"])
     waits = await data.async_add_pack(payload, parts_of(text))
     # installed: its "ready" notice goes
     persistent_notification.async_dismiss(hass, _notice_id(payload["id"]))
@@ -461,8 +533,12 @@ async def async_install(hass: HomeAssistant, data: FloorplanData, pack_id: str) 
     }
 
 
-async def async_refresh(hass: HomeAssistant, data: FloorplanData, install_updates: bool = True) -> dict[str, Any]:
-    """Ask the shop for the catalog again and fetch newer releases of installed packs."""
+async def async_refresh(
+    hass: HomeAssistant, data: FloorplanData, install_updates: bool = True, install_trial: bool = False
+) -> dict[str, Any]:
+    """Ask the shop for the catalog again and fetch newer releases of installed packs. A trial pack that has been
+    bought meanwhile is fetched again (the bought file has no end). `install_trial` also installs every pack the
+    free trial brings (right after it started)."""
     key = data.license.get("key")
     instance = await async_instance_fingerprint(hass)
     if not key:
@@ -482,27 +558,66 @@ async def async_refresh(hass: HomeAssistant, data: FloorplanData, install_update
             "loyalty": catalog["loyalty"],
             "supporter": catalog["supporter"],
             "newsletter": catalog["newsletter"],
+            "trial": catalog["trial"],
+            "trial_had": _trial_had(data.license, catalog["trial"]),
             "checked_at": time.time(),
             "error": None,
         }
     )
-    if install_updates:
+    if install_updates or install_trial:
         # a module update that waits for the admin's approval counts as fetched
         installed = {p["id"]: max(int(p.get("release") or 1), _pending_release(p)) for p in data.packs}
+        # trial packs installed here: once the catalog lists one as bought (no "trial" mark), the bought file follows
+        ends = {p["id"] for p in data.packs if valid_until(p) is not None}
         fetched = 0
         for p in catalog["packs"]:
-            if p["id"] in installed and p["release"] > installed[p["id"]]:
+            # a pack installed without an end (bought) is never swapped for a trial file, whatever release the
+            # catalog lists: that file would end, and the bought pack would go with it (another key on the same
+            # installation, a shop mistake)
+            bought_here = p["id"] in installed and p["id"] not in ends
+            update = p["id"] in installed and (
+                (p["release"] > installed[p["id"]] and not (p.get("trial") and bought_here))
+                or (p["id"] in ends and not p.get("trial"))
+            )
+            fresh = install_trial and p.get("trial") and p["id"] not in installed
+            if (install_updates and update) or fresh:
                 try:
                     if fetched:
                         await asyncio.sleep(PACK_PAUSE)
                     fetched += 1
                     await async_install(hass, data, p["id"])
-                    _LOGGER.info("Updated pack %s to release %s", p["id"], p["release"])
+                    _LOGGER.info("Installed pack %s release %s", p["id"], p["release"])
                 except LicenseError as err:
-                    _LOGGER.warning("Update of pack %s failed: %s", p["id"], err)
+                    _LOGGER.warning("Installing pack %s failed: %s", p["id"], err)
                     data.license["error"] = err.code
+    # a trial that ended takes its packs along (they would not load anyway)
+    await data.async_drop_expired(dt_util.utcnow())
     await data.async_save_license()
     return status(data, instance)
+
+
+async def async_start_trial(hass: HomeAssistant, data: FloorplanData) -> dict[str, Any]:
+    """Start the free trial of all extensions (4.1) for this key and this installation, then install what it brings.
+
+    The shop answers with the trial's end; from then on its catalog lists every extension as a trial pack, each signed
+    for this installation with that end (payload "valid_until"), after which NeonPlan drops it again. The shop refuses
+    with trial_used (this key or installation had one), trial_not_free (the key has bought something) or
+    trial_version (this NeonPlan is too old)."""
+    key = data.license.get("key")
+    if not key:
+        raise LicenseError("no_key")
+    instance = await async_instance_fingerprint(hass)
+    text = await _post(hass, "trial/start", {"key": key, "instance": instance})
+    try:
+        answer = json.loads(text)
+    except ValueError as err:
+        raise LicenseError("shop_error", "unexpected answer") from err
+    until = _utc_time(answer.get("until")) if isinstance(answer, dict) else None
+    if until is None:
+        raise LicenseError("shop_error", "unexpected answer")
+    data.license["trial_had"] = until
+    await data.async_save_license()
+    return await async_refresh(hass, data, install_updates=False, install_trial=True)
 
 
 # several packs that turned up at once share one notice
@@ -522,7 +637,8 @@ def _announce_new_packs(hass: HomeAssistant, data: FloorplanData, catalog: list[
     if not before:
         return
     installed = {p["id"] for p in data.packs}
-    fresh = [p for p in catalog if p["id"] not in before and p["id"] not in installed]
+    # the free trial's packs are not the customer's: they come with the trial, without a notice
+    fresh = [p for p in catalog if p["id"] not in before and p["id"] not in installed and not p.get("trial")]
     if not fresh:
         return
     german = (hass.config.language or "").startswith("de")
@@ -551,11 +667,23 @@ def _announce_new_packs(hass: HomeAssistant, data: FloorplanData, catalog: list[
     persistent_notification.async_create(hass, message, title=title, notification_id=notice)
 
 
+def needs_catch_up(lic: dict[str, Any]) -> bool:
+    """Whether a key's stored shop answer comes from before 4.1: it has no "trial" field yet (every check since
+    stores one, None included), so the trial card could not show until the next check."""
+    return bool(lic.get("key")) and "trial" not in lic
+
+
+def first_check_delay(lic: dict[str, Any]) -> float:
+    """Seconds until the first check after a start: soon for an answer from before 4.1, else spread wide."""
+    return random.uniform(*(CATCH_UP_DELAY if needs_catch_up(lic) else FIRST_CHECK_DELAY))
+
+
 async def async_refresh_quietly(hass: HomeAssistant, data: FloorplanData) -> None:
     """The daily check: failures are kept in the status, never raised."""
     if not data.license.get("key"):
         return
-    if time.time() - (data.license.get("checked_at") or 0) < MIN_CHECK_AGE:
+    # a recent check makes it wait - unless that check's answer predates the trial
+    if not needs_catch_up(data.license) and time.time() - (data.license.get("checked_at") or 0) < MIN_CHECK_AGE:
         return
     try:
         await async_refresh(hass, data)

@@ -34,6 +34,9 @@ export function locationLike(hass: HomeAssistant, id: string): boolean {
   const key = hass.entities?.[id]?.translation_key ?? "";
   if (LOCATION_CLASSES.has(String(attrs.device_class ?? "")) || LOCATION_CLASSES.has(key)) return true;
   if ("latitude" in attrs || "longitude" in attrs) return true;
+  // a reading with a unit or a state class is a meter, whatever its name: "Standort" is also a site's name
+  // (a grid sensor "my_home_standort_leistung" in W is no place)
+  if (attrs.unit_of_measurement || attrs.state_class) return false;
   return LOCATION_NAME.test(`${id} ${String(attrs.friendly_name ?? "")} ${key}`);
 }
 

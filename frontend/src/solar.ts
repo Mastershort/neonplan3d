@@ -7,7 +7,7 @@
 import type { Building, Floor, RoofSection, RoofWindow, SolarField, Vec2 } from "./model.ts";
 import { outdoorGround, pointInPolygon } from "./model.ts";
 import { generateWalls } from "./geometry/walls.ts";
-import { endRuns, sectionEnds, sectionFrame, sectionOverhang, sectionProfile, sectionTurn, turnPoint, type SectionTurn } from "./roof-sections.ts";
+import { endRuns, sectionEnds, sectionFrame, sectionOverhang, sectionPolygon, sectionProfile, sectionTurn, turnPoint, type SectionTurn } from "./roof-sections.ts";
 
 const DEG = Math.PI / 180;
 type V3 = [number, number, number];
@@ -45,6 +45,8 @@ export interface RoofFace {
   unbounded?: boolean;
   /** A house wall: upright, on this floor (its modules hang flat on the facade); its room and the room edge it lies on, for its name. */
   wall?: { floorId: string; room?: string | null; edge?: number | null; free?: boolean };
+  /** A free-shaped flat roof: its outline in the plan as the roof draws it (overhang included); the face is the box round it. */
+  rim?: Vec2[];
 }
 
 /** Outer faces of the house walls, per floor: modules can hang on a facade or a balcony. */
@@ -204,6 +206,9 @@ function sectionFaces(s: RoofSection, ov: { u0: number; u1: number; a: number; b
     const a = plain.at(U0, -oa);
     const c = plain.at(U1, fr.w + ob);
     const face = flatFace(s.id, s.id, Math.min(a[0], c[0]), Math.min(a[1], c[1]), Math.max(a[0], c[0]), Math.max(a[1], c[1]), s.eave_a + FLAT_SLAB);
+    // a free shape (the floor's outline taken over): its own outline too, grown as the roof grows it – the fairy lights
+    // ran round the box (#1390)
+    if (s.points && s.points.length >= 3) return [{ ...face, rim: sectionPolygon(s, s.shape === "parapet" ? 0 : Math.max(0, Math.min(ov.a, ov.b, ov.u0, ov.u1))) }];
     return [turnFace(face, sectionTurn(s))];
   }
   if (s.shape === "pent") return [slopeFace(`${s.id}:a`, s.id, "a", P(U0, -oa, pr.y(-oa)), P(U1, -oa, pr.y(-oa)), P(U0, fr.w + ob, pr.y(fr.w + ob)), s.pitch_a, () => [0, lu])];

@@ -11,6 +11,7 @@ uses the same schema and canonical form.
 from __future__ import annotations
 
 import base64
+from datetime import UTC, datetime
 import hashlib
 import json
 from typing import Any
@@ -245,6 +246,18 @@ MODULE_SCHEMA = vol.Schema(
     }
 )
 
+
+def _iso_time(value: Any) -> str:
+    """An ISO 8601 date-time (the end of a trial pack); kept as written, read as UTC when it names no zone."""
+    if not isinstance(value, str) or len(value) > 40:
+        raise vol.Invalid("expected an ISO date-time")
+    try:
+        datetime.fromisoformat(value)
+    except ValueError as err:
+        raise vol.Invalid("expected an ISO date-time") from err
+    return value
+
+
 PAYLOAD_SCHEMA = vol.Schema(
     {
         vol.Required("format"): PACK_FORMAT,
@@ -267,6 +280,12 @@ PAYLOAD_SCHEMA = vol.Schema(
         vol.Required("items"): vol.All([ITEM_SCHEMA], vol.Length(min=0, max=200)),
         # a module (see MODULE_SCHEMA); such a pack usually carries no furniture
         vol.Optional("module"): MODULE_SCHEMA,
+        # a trial pack (4.1, the free trial of all extensions): not loaded after this moment and then removed; a
+        # bought pack has none (an older NeonPlan refuses such a pack as "needs update", so it never runs for ever)
+        vol.Optional("valid_until"): vol.Any(None, _iso_time),
+        # a preview (4.1, a furniture workshop kit in the trial): the module shows what it builds but keeps nothing -
+        # it learns this through its host (ModuleHost.preview in the frontend's modules.ts)
+        vol.Optional("preview"): bool,
     }
 )
 
@@ -345,11 +364,32 @@ def validate_payload(payload: Any) -> dict[str, Any]:
     return clean
 
 
-def verify_pack(text: str, keys: dict[str, str] | None = None, instance: str | None = None) -> dict[str, Any]:
+def valid_until(pack: dict[str, Any] | None) -> datetime | None:
+    """The end of a trial pack (UTC), None for a pack without one (every bought pack)."""
+    raw = (pack or {}).get("valid_until")
+    if not isinstance(raw, str):
+        return None
+    try:
+        end = datetime.fromisoformat(raw)
+    except ValueError:
+        return None
+    return end if end.tzinfo else end.replace(tzinfo=UTC)
+
+
+def expired(pack: dict[str, Any] | None, now: datetime) -> bool:
+    """Whether a trial pack's time has run out at `now` (an aware datetime); never for a pack without an end."""
+    end = valid_until(pack)
+    return end is not None and end <= now
+
+
+def verify_pack(
+    text: str, keys: dict[str, str] | None = None, instance: str | None = None, now: datetime | None = None
+) -> dict[str, Any]:
     """Parse a pack file, check its signature against the publisher keys and return its payload.
 
     A pack bound to an installation (payload "instance") is only accepted when `instance` is that
-    fingerprint; with instance=None the binding is not checked (tools)."""
+    fingerprint; with instance=None the binding is not checked (tools). With `now`, a trial pack whose
+    end (payload "valid_until") has passed is refused as well."""
     keys = PACK_PUBLIC_KEYS if keys is None else keys
     if len(text) > MAX_PACK_SIZE:
         raise PackError("too_large")
@@ -386,6 +426,8 @@ def verify_pack(text: str, keys: dict[str, str] | None = None, instance: str | N
         raise PackError("bad_signature", "the studio key signs studio furniture only")
     if instance is not None and payload["instance"] is not None and payload["instance"] != instance:
         raise PackError("wrong_instance", "the pack is bound to another installation")
+    if now is not None and expired(payload, now):
+        raise PackError("expired", "the trial of this pack has ended")
     return payload
 
 

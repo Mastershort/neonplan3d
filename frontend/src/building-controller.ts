@@ -16,6 +16,16 @@ let controllers = 0;
 /** Edits that could not be saved are kept here, so a reload does not lose them. */
 const DRAFT_KEY = "neonplan3d.unsaved";
 
+/**
+ * The plans and packs this page loaded last, per plan: a card put up anew (a wall tablet's dashboard rebuilt after the
+ * screen woke) shows the house at once and only checks it is still current, instead of "Loading" while it asks again
+ * (#1386). Each controller takes its own copy, so an edit here never touches another's plan.
+ */
+const kept = new Map<string, { building: Building; revision: number; version: string | null }>();
+/** Which plan a card's `plan` led to last (a name, "site" or an id → the plan's id). */
+const keptChoice = new Map<string, string>();
+let keptPacks: FurniturePack[] | null = null;
+
 /** Version of this frontend, set by the build (see build.mjs). */
 declare const __FP3D_VERSION__: string;
 export const FRONTEND_VERSION = typeof __FP3D_VERSION__ === "string" ? __FP3D_VERSION__ : "dev";
@@ -139,6 +149,7 @@ export class BuildingController implements ReactiveController {
     this.unsubscribe = null;
     void this.unsubscribePlans?.();
     this.unsubscribePlans = null;
+    clearTimeout(this.endTimer);
   }
 
   /** The plan to show; before the list is known it is remembered and taken once the list arrives. */
@@ -267,10 +278,13 @@ export class BuildingController implements ReactiveController {
 
   private async start(): Promise<void> {
     if (!this.hass) return;
+    this.takeKept();
     // the opt-in reports: one local call per page to learn whether they are on (see diagnostics.ts)
     initDiagnostics(this.hass);
     await Promise.all([this.reloadPacks(), this.reloadPlans()]);
-    this.planId = choosePlan(this.wanted ?? this.planId, this.plans);
+    const asked = this.wanted ?? this.planId;
+    this.planId = choosePlan(asked, this.plans);
+    keptChoice.set(asked, this.planId);
     await this.reload();
     await this.follow();
     if (!this.unsubscribePlans && this.connected) {
@@ -284,6 +298,28 @@ export class BuildingController implements ReactiveController {
         // older backend: one plan
       }
     }
+  }
+
+  /**
+   * A controller without a plan yet takes the one this page loaded last for the same request (see `kept`): the house
+   * shows at once, the load that follows keeps it when the revision is the same.
+   */
+  private takeKept(): void {
+    if (this.building) return;
+    const asked = this.wanted ?? this.planId;
+    const plan = keptChoice.get(asked) ?? asked;
+    const had = kept.get(plan);
+    if (!had) return;
+    if (keptPacks && !this.packsLoaded) {
+      this.packs = keptPacks;
+      setPacks(this.packs);
+      this.packsLoaded = true;
+    }
+    this.planId = plan;
+    this.building = structuredClone(had.building);
+    this.revision = had.revision;
+    this.backendVersion = had.version;
+    this.host.requestUpdate();
   }
 
   /** Follow the plan shown: a save elsewhere loads it again. */
@@ -325,6 +361,8 @@ export class BuildingController implements ReactiveController {
 
   private packTries = 0;
   private packTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The list is asked for again when the next trial pack ends (a wall tablet stays open for days). */
+  private endTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** Load the furniture packs again (after an import or removal). */
   async reloadPacks(): Promise<void> {
@@ -332,6 +370,7 @@ export class BuildingController implements ReactiveController {
     try {
       this.packs = await listPacks(this.hass);
       this.packTries = 0;
+      keptPacks = this.packs;
     } catch (err) {
       // a backend without packs (before a restart) has none; any other failure – the list is large, the connection
       // was busy or just coming back – must not empty the library: what was loaded stays, and it is asked again
@@ -346,6 +385,9 @@ export class BuildingController implements ReactiveController {
     setPacks(this.packs);
     this.packsLoaded = true;
     this.host.requestUpdate();
+    clearTimeout(this.endTimer);
+    const wait = nextPackEnd(this.packs, Date.now());
+    if (wait !== null && this.connected) this.endTimer = setTimeout(() => void this.reloadPacks(), wait);
   }
 
   private async reload(): Promise<void> {
@@ -359,6 +401,7 @@ export class BuildingController implements ReactiveController {
       // motion sensor asked every time and showed the house being put up anew for seconds (#1386)
       if (!this.building || res.revision !== this.revision) this.building = normalizeBuilding(res.building);
       this.backendVersion = res.version ?? null;
+      kept.set(plan, { building: this.building, revision: res.revision, version: this.backendVersion });
       if (this.draft === null && !this.pending) this.draft = readDraft(plan);
       this.revision = res.revision;
       this.error = null;
@@ -383,4 +426,14 @@ export function compareVersions(a: string, b: string): number {
     if (d) return d;
   }
   return 0;
+}
+
+/**
+ * How long until the next pack of the free trial ends (plus a minute, so the integration has dropped it when the list is
+ * asked for again), null when no pack ends; at most a day at a time (a browser timer does not reach much further).
+ */
+export function nextPackEnd(packs: readonly { valid_until?: string | null }[], now: number): number | null {
+  const ends = packs.map((p) => (p.valid_until ? Date.parse(p.valid_until) : NaN)).filter((t) => Number.isFinite(t));
+  if (!ends.length) return null;
+  return Math.min(Math.max(Math.min(...ends) - now, 0) + 60_000, 86_400_000);
 }

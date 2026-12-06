@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { clearModules, loadedModules, MODULE_API, moduleFurnitureFields, moduleLibraryEntries, moduleMenuSheets, modulePages, moduleRoomFields, moduleRoomSheets, moduleSettings, modulesWithSettings, moduleVoice, moduleWaits, registerModule, syncModules, type ModuleHost } from "./modules.ts";
+import { clearModules, isPreviewPage, loadedModules, MODULE_API, moduleFurnitureFields, moduleLibraryEntries, moduleMenuSheets, modulePages, moduleRoomFields, moduleRoomSheets, moduleSettings, modulesWithSettings, moduleVoice, moduleWaits, registerModule, syncModules, type ModuleHost } from "./modules.ts";
 
 const host = {
   api: MODULE_API,
@@ -88,6 +88,26 @@ test("modules offer entries in the furniture library; a failing module offers no
   assert.deepEqual(moduleLibraryEntries({} as ModuleHost), []);
 });
 
+test("a page may hold content the module draws itself: the host hands it an element and the module fills it", () => {
+  clearModules();
+  const mounted: (string | undefined)[] = [];
+  registerModule({
+    api: MODULE_API,
+    id: "test.custom",
+    pages: () => [{ id: "test.custom/main", title: "Eigenes", fields: [{ kind: "custom", key: "test.custom/view", mount: (el) => void mounted.push(el ? el.tagName : undefined) }] }],
+  });
+  const [p] = modulePages({} as ModuleHost);
+  const f = p.fields[0];
+  assert.equal(f.kind, "custom");
+  if (f.kind !== "custom") return;
+  assert.equal(f.key, "test.custom/view");
+  // what the editor does: an element while the field is shown, undefined when it goes
+  f.mount({ tagName: "DIV" } as HTMLElement);
+  f.mount(undefined);
+  assert.deepEqual(mounted, ["DIV", undefined]);
+  clearModules();
+});
+
 test("modules add pages of their own to the settings, with an item to show in 3D; a failing module adds none", () => {
   clearModules();
   const item = { id: "stair-1", name: { de: "Treppe" }, size: [1, 4, 3] as [number, number, number], parts: [] };
@@ -97,4 +117,34 @@ test("modules add pages of their own to the settings, with an item to show in 3D
   assert.deepEqual(pages.map((p) => [p.id, p.title, p.fields[0].kind, p.preview?.id]), [["test.workshop/main", "Werkstatt", "input", "stair-1"]]);
   clearModules();
   assert.deepEqual(modulePages({} as ModuleHost), []);
+});
+
+test("a module whose pack came as a preview reads host.preview; every other module sees the host unchanged", async () => {
+  clearModules();
+  const seen: Record<string, unknown> = {};
+  const page = (id: string) => () => [{ id: `${id}/main`, title: id, fields: [] }];
+  registerModule({ api: MODULE_API, id: "kit", pages: page("kit"), settings: (h) => ((seen.kitSettings = h.preview), []), voice: (_s, h) => ((seen.kitVoice = h.preview), null) }, 1, true);
+  registerModule({ api: MODULE_API, id: "full", pages: page("full"), settings: (h) => ((seen.full = h), []), voice: () => null });
+  const pages = modulePages(host);
+  assert.deepEqual(pages.map((p) => [p.id, isPreviewPage(p)]), [["kit/main", true], ["full/main", false]]);
+  moduleSettings("kit", host);
+  moduleSettings("full", host);
+  await moduleVoice("hallo", host);
+  assert.equal(seen.kitSettings, true);
+  assert.equal(seen.kitVoice, true);
+  // a full module gets the very same host object (no wrapper), and the preview host still answers everything else
+  assert.equal(seen.full, host);
+  assert.equal(host.preview, undefined);
+  clearModules();
+});
+
+test("a preview module that was bought (same release, no preview flag) is no preview any more", async () => {
+  clearModules();
+  registerModule({ api: MODULE_API, id: "kit", settings: (h) => [{ kind: "text", text: h.preview ? "preview" : "full" }] }, 3, true);
+  const hass = { callWS: async () => { throw new Error("not fetched again"); } } as never;
+  await syncModules(hass, [{ id: "kit", release: 3, module: { api: MODULE_API, kind: "stage", approved: true } }]);
+  assert.deepEqual(moduleSettings("kit", host), [{ kind: "text", text: "full" }]);
+  await syncModules(hass, [{ id: "kit", release: 3, preview: true, module: { api: MODULE_API, kind: "stage", approved: true } }]);
+  assert.deepEqual(moduleSettings("kit", host), [{ kind: "text", text: "preview" }]);
+  clearModules();
 });

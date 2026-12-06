@@ -6,9 +6,12 @@ import type { PackSlot, PartBind } from "./live-parts.ts";
 import { builtinBase, techBase, ELECTRIC_FURNITURE, FURNITURE_SIZE, LIFT_SPOTS, outdoorGround, pointInPolygon, spotDepth, surfaceHeight, FLOOD_LAMP_Y, WALL_LAMP_Y, type Floor, type Furniture } from "./model.ts";
 import type { LampModel } from "./viewer/viewer3d.ts";
 
-/** A cooking zone of a pack cooktop: a thin disc lying on the item's top. */
-export function isCooktopZone(p: Pick<PackPart, "shape" | "y" | "h" | "axis">): boolean {
-  return p.shape === "cyl" && (p.axis ?? "y") === "y" && p.y > 0.9 && p.h < 0.02;
+/**
+ * A cooking zone of a pack cooktop: a thin disc lying on the item's top, or one anywhere that is marked `glow` (a hob
+ * in a fitted kitchen whose wall units reach far above it).
+ */
+export function isCooktopZone(p: Pick<PackPart, "shape" | "y" | "h" | "axis" | "glow">): boolean {
+  return p.shape === "cyl" && (p.axis ?? "y") === "y" && (p.y > 0.9 || !!p.glow) && p.h < 0.02;
 }
 
 /** A pack item with a cooktop (a hob unit, a cooker, an island with a hob): its zones glow while it cooks. */
@@ -168,6 +171,10 @@ export interface FurniturePack {
   /** A new release of the module code that waits for an admin's approval (the approved one keeps running). */
   pending?: { release: number; size: number; sha: string };
   imported_at?: number;
+  /** A pack of the free trial (4.1): it ends at this ISO time (UTC) and is removed then; bought packs have none. */
+  valid_until?: string | null;
+  /** A preview (a furniture workshop kit in the trial): its module builds and shows but keeps nothing. */
+  preview?: boolean;
 }
 
 let registry: FurniturePack[] = [];
@@ -375,6 +382,7 @@ const PACK_NAMES_EN: Record<string, string> = {
   window_watch: "Module: Window watch",
   leave_check: "Module: Leave check",
   pro_stairs: "Furniture workshop: Stair kit",
+  pro_kitchen: "Furniture workshop: Kitchen kit",
 };
 
 /** A pack's name in the user's language: our own packs in English outside German, others as they come. */

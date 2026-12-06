@@ -3,9 +3,9 @@
 
 import { css, html, LitElement, nothing } from "lit";
 import type { Building } from "../model.ts";
-import { deviceAreaId } from "../devices.ts";
+import { deviceAreaId, openingEntities } from "../devices.ts";
 import type { HomeAssistant } from "../types.ts";
-import { doorPairs, locateRooms, roomAt, type LocateRoom } from "./graph.ts";
+import { doorLinks, doorPairs, locateRooms, roomAt, type DoorLink, type LocateRoom } from "./graph.ts";
 
 interface Scanner {
   offline?: boolean;
@@ -38,6 +38,8 @@ interface Config {
   private_ble: { title: string; key: string; named?: boolean }[];
   samples: Record<string, Record<string, number>>;
   scanner_hints: Record<string, string>;
+  /** the plan's doors with their contacts, as the service has them (a closed door blocks the way) */
+  door_links?: DoorLink[];
 }
 interface Nearby {
   address: string;
@@ -1914,7 +1916,24 @@ export class LocateSetup extends LitElement {
       }
     }
     this._cfg = { ...cfg, scanner_rooms: rooms };
-    if (guessed) await this.save({ scanner_rooms: rooms });
+    // doors and their contacts changed in the plan since the last save (or never sent): the service gets them now
+    let links = "";
+    try {
+      links = JSON.stringify(this.doorLinks());
+    } catch {
+      links = "";
+    }
+    const stale = links !== "" && links !== JSON.stringify(cfg.door_links ?? []);
+    if (guessed || stale) await this.save({ scanner_rooms: rooms });
+  }
+
+  /** The plan's doors with their contacts: set by hand or matched in the room's area, as the plan shows them. */
+  private doorLinks(): DoorLink[] {
+    const entities = openingEntities(this.hass, this.building.floors);
+    return doorLinks(this.building, (o) => {
+      const e = entities.get(o.id);
+      return { contacts: [e?.contact, e?.contact2].filter((c): c is string => !!c), invert: !!o.contact_invert };
+    });
   }
 
   /**
@@ -1965,8 +1984,10 @@ export class LocateSetup extends LitElement {
   /** Every save sends the plan's rooms and doors along, so the service always knows the current plan. */
   private async save(changes: Record<string, unknown>): Promise<void> {
     let doors: [string, string][] = [];
+    let door_links: DoorLink[] = [];
     try {
       doors = doorPairs(this.building);
+      door_links = this.doorLinks();
     } catch (e) {
       console.warn("NeonPlan locate: no door graph", e);
     }
@@ -1974,6 +1995,7 @@ export class LocateSetup extends LitElement {
       type: "neonplan3d/locate/configure",
       rooms: this.rooms,
       doors,
+      door_links,
       ...changes,
     });
     if (cfg) this._cfg = { ...cfg, scanner_rooms: { ...cfg.scanner_rooms } };

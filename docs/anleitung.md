@@ -1387,6 +1387,8 @@ Die mittlere Kachelreihe zeigt die Pro-Erweiterungen. Aktive tragen ein ✓, ges
 
 **Passt zu deinem Zuhause** (neu in 3.4): Erweiterungen, die zu deinem Home Assistant passen, stehen vorn mit einem kleinen Hinweis – Kamera-Cockpit bei Kameras („📷 3“), Energie Pro bei einem PV- oder Netzsensor, Klang & Kino bei Mediaplayern, Auto Pro bei einer Wallbox oder einem Stellplatz, Wetter draußen bei einer Wetter-Entität, Haushalt Pro bei Müllabfuhr-Sensoren. Das prüft nur dein Browser; es wird nichts gesendet.
 
+**7 Tage alle Erweiterungen testen** (neu in 4.1): Mit einem Kundenkonto (Shop-Verbindung) steht oben auf der Seite **„7 Tage alle Erweiterungen kostenlos testen“** – auch wenn du schon etwas gekauft hast. **Test starten** installiert alle Pro-Erweiterungen und Module, die du noch nicht hast, für 7 Tage; was du gekauft hast, bleibt davon unberührt; Module laufen wie immer erst, wenn du sie unter **Module** freigegeben hast. Die Baukästen der Möbelwerkstatt gibt es im Test nur als Vorschau (bauen und ansehen, nicht speichern oder aufstellen), Möbel-Packs sind nicht dabei. Es braucht keine Zahlungsdaten, und es wird nichts abgebucht: Nach 7 Tagen verschwinden die Test-Erweiterungen von selbst, deine Einstellungen und alles im Plan bleiben. Während des Tests zeigt die Seite, wie viele Tage noch bleiben, und ein Abzeichen **Test** an jeder Erweiterung aus dem Test; zwei Tage vor dem Ende und nach dem Ende erscheint je einmal ein kurzer Hinweis. Den Test gibt es einmal pro Konto und pro Installation. Tippst du auf eine gesperrte Pro-Funktion, bietet NeonPlan den Test zuerst an. Die Karte erscheint mit der Antwort des Shops – sofort mit **Jetzt prüfen** neben deinem Schlüssel; ohne eingetragenen Schlüssel wird der Test nicht angezeigt (der Kasten *Kostenloses Kundenkonto* weist darauf hin).
+
 **Ohne Lizenzschlüssel** zeigt die Seite oben, was ein **kostenloses Kundenkonto** bringt (die Fun-Packs, die Gratis-Module und mit dem Newsletter vier Schnupper-Packs), mit einem Knopf zum Anlegen. Kaufen musst du dafür nichts.
 
 ### 7.3 Möbel-Packs
@@ -1476,7 +1478,7 @@ Module heute:
 
 ### 7.6 Möbelwerkstatt (Supporter-Beta)
 
-In der **Möbelwerkstatt** baust du Möbel selbst zusammen, statt ein fertiges aus der Möbelliste zu nehmen. Der erste Baukasten ist der **Treppen-Baukasten**, ein Modul (7.5). In der Beta bekommen ihn zuerst Inhaber des Supporter-Passes.
+In der **Möbelwerkstatt** baust du Möbel selbst zusammen, statt ein fertiges aus der Möbelliste zu nehmen. Es gibt zwei Baukästen, beide Module (7.5): den **Treppen-Baukasten** und den **Küchen-Baukasten**. Die Baukästen gibt es nur mit dem Supporter-Pass; der Küchen-Baukasten ist noch eine Beta.
 
 **So baust du eine Treppe:**
 
@@ -1488,6 +1490,16 @@ In der **Möbelwerkstatt** baust du Möbel selbst zusammen, statt ein fertiges a
 **Mehrmals einsetzen und ändern:** Eine Treppe aus der Werkstatt lässt sich mehrmals einsetzen. Eine Änderung in der Werkstatt gilt für alle Exemplare im Plan; jedes passt seine Höhe an sein Geschoss an. Für eine Abwandlung: **Als Kopie speichern**. Im Plan zeigt eine solche Treppe **In der Werkstatt öffnen**; verschieben und drehen geht wie bei jedem Möbel. Eine Treppe, die vor der Werkstatt eingefügt wurde, hat den Knopf **In die Möbelwerkstatt übernehmen**. **Aus der Werkstatt löschen** lässt eingesetzte Treppen im Plan stehen.
 
 **Gut zu wissen:** Die Werkstatt-Treppen gehören zum jeweiligen Plan. Kleine Spindeltreppen sind von Natur aus steil; unter etwa 1,6 m Durchmesser erscheint oft der Hinweis auf ein knappes Schrittmaß. Treppen aus der Werkstatt bleiben auf jedem Gerät sichtbar, auch dort, wo das Modul nicht installiert ist.
+
+**So baust du eine Küche (Beta):**
+
+1. **Werkstatt öffnen:** **⚙ Einstellungen → Erweiterungen → Möbelwerkstatt: Küche**. Eine Vorlage wählen – Zeile, L- oder U-Küche, mit oder ohne Insel – und **Neue Küche anlegen**. Der Baukasten macht daraus einen **Vorschlag** mit Spüle, Kochfeld, Geschirrspüler, Hoch- und Hängeschränken.
+2. **Schrank für Schrank:** Unter **Schränke** steht jede Küchenzeile von vorn, wie in der Wandansicht des Editors (Reiter Hauptzeile, Schenkel, Insel), mit den Breiten in cm. Einen Schrank antippen, dann Typ, Breite, Front, Frontfarbe und Griff ändern, ihn verschieben, verdoppeln oder löschen, oder links oder rechts davon einen neuen einsetzen. Rund 30 Schranktypen in üblichen Breiten von 15 bis 120 cm: Unterschränke, Auszüge, Schubkästen, Eckschränke, Spülen- und Kochfeldschrank, Herdumbau, Geschirrspüler, Waschmaschine, Regal, Blende; Hochschränke für Kühlschrank, Backofen und Vorrat; Hängeschränke mit Tür, Klappe oder Glas und drei Arten Dunstabzug. Freie Stellen lassen sich auffüllen oder mit einer Blende schließen. Passt etwas nicht, steht da, wie viele Zentimeter fehlen – die Küche bleibt dann, wie sie war.
+3. **Aussehen:** Fronten (glatt oder mit Rahmen), Griffe und Farben für Fronten, Korpus, Arbeitsplatte, Sockel und Griffe gelten für die ganze Küche; jeder Schrank kann eigene haben. Oben links in der Vorschau stellst du den Stil um, etwa auf **Wohnlich**, um die Farben zu sehen – in Neon zeigt NeonPlan Möbel in den Farben des Stils.
+4. **In den Plan:** den Raum wählen und **In den Plan setzen**. Die Küche stellt sich an die passende Wand, vor keine Tür; vor Fenstern lässt der Vorschlag die Hängeschränke weg, die Spüle steht gern darunter.
+5. **Kochfeld:** Unter **Gerät** den Herd verknüpfen, dann glühen die Kochzonen, solange er kocht.
+
+**Gut zu wissen:** Wie bei der Treppe gilt eine Änderung in der Werkstatt für alle Exemplare im Plan. Hinweise sagen, wenn etwas unpraktisch ist (Kochfeld in der Ecke, Hängeschrank über dem Kochfeld, Geschirrspüler weit von der Spüle, Gang an der Insel zu schmal). Eine Küche hat höchstens 400 Teile; sehr große Küchen werden zuerst vereinfacht.
 
 ## 8. Die Dashboard-Karte
 

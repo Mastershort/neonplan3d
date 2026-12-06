@@ -4,6 +4,7 @@ import { css, html, LitElement, nothing, svg, type PropertyValues } from "lit";
 import { linesField } from "./lines-field.ts";
 import { carState, type CarState, heatSensorOn, roomClimateValue,
   appColor,
+  mediaScreenLit,
   areaEntities,
   coverCalls,
   slatsInverted,
@@ -40,6 +41,9 @@ import { carState, type CarState, heatSensorOn, roomClimateValue,
   isPulseDrive,
   entityAreaId,
   chargerStatus,
+  displayOn,
+  meteredSwitch,
+  waterHeating,
 } from "../devices.ts";
 import type { NowInput, NowTarget } from "../now.ts";
 import { roomTiles } from "../room-bar.ts";
@@ -313,6 +317,7 @@ export class Fp3dView3d extends LitElement {
     weatherEntityId: { attribute: false },
     _flash: { state: true },
     _proHint: { state: true },
+    trialDays: { attribute: false },
     selectedFurniture: { attribute: false },
     selectedSet: { attribute: false },
     selectedDevice: { attribute: false },
@@ -494,6 +499,8 @@ export class Fp3dView3d extends LitElement {
   private declare _flash: boolean;
   /** A Pro feature was asked for without the Pro pack: a hint with the shop link. */
   private declare _proHint: Feature | null;
+  /** The days of the free trial of all extensions while it may start (the panel knows it from the shop), else 0: the Pro hint offers it first. */
+  declare trialDays: number | undefined;
   private flashTimer: ReturnType<typeof setTimeout> | undefined;
   private cloud = 0;
   /** The sun's way today, worked out once a day (see sunPathToday). */
@@ -3197,7 +3204,7 @@ export class Fp3dView3d extends LitElement {
         const standby = typeof f.run_w === "number" && f.run_w > 0 && power !== null && power <= f.run_w;
         // a smart plug with a power sensor: the plug is on all day, so the watts say whether the thing behind it runs –
         // by the plug alone it glowed and counted as running on standby, against what "running from (watts)" says
-        const metered = !!link.entity && /^(switch|input_boolean)\./.test(link.entity) && power !== null;
+        const metered = meteredSwitch(link.entity, power);
         const running = (power ?? 0) > runW || (!metered && (st?.state === "on" || st?.state === "running" || (isStatusSensor(st) && isActive(st))));
         // the live director notices a program ending (a washer done) from the same reading
         if (appliance) this.appliances.set(f.id, { floorId: floor.id, x: f.x, z: f.z, entity: link.entity ?? link.power ?? f.id, running });
@@ -3278,9 +3285,21 @@ export class Fp3dView3d extends LitElement {
           const live = hasFeature("screens");
           // a light (an aquarium, a lit panel) glows in its own colour, other entities in the neon cyan
           const lit = kindOf(st.entity_id) === "light" ? lightGlow(st) : null;
-          // many TV integrations (Samsung, LG) only report "on", never "playing": on is lit, dimmed
-          const tvOn = kindOf(st.entity_id) === "media" && ["playing", "on", "paused", "idle"].includes(st.state);
-          const color = live && kindOf(st.entity_id) === "media" ? appColor(st) : lit ? lit.color : isActive(st) || tvOn ? ([0.22, 0.88, 1] as [number, number, number]) : null;
+          // many TV integrations (Samsung, LG) only report "on", never "playing": on is lit, dimmed; an idle player
+          // (Music Assistant with nothing queued) is dark (#1417)
+          const media = kindOf(st.entity_id) === "media";
+          const color = media
+            ? mediaScreenLit(st)
+              ? live
+                ? appColor(st)
+                : ([0.22, 0.88, 1] as [number, number, number])
+              : null
+            : lit
+              ? lit.color
+              : // a display behind a metered smart plug lights by the watts, like the rest of the item (#1233)
+                displayOn(st, metered, running)
+                ? ([0.22, 0.88, 1] as [number, number, number])
+                : null;
           const picture = live && kindOf(st.entity_id) === "media" ? ((st.attributes.entity_picture as string | undefined) ?? null) : null;
           if (color) screens.set(f.id, { color, level: st.state === "playing" ? 1 : 0.6, picture, ring: ringed && hasFeature("sound") && st.state === "playing" });
         }
@@ -3582,12 +3601,11 @@ export class Fp3dView3d extends LitElement {
       };
     }
     // water heater: heating by its action, a switch that is on, or the power it draws
-    const kind = st ? kindOf(st.entity_id) : null;
     const pw = ref(f.power);
     const watts = pw ? readPower(hass.states[pw]) : null;
     const runW = typeof f.run_w === "number" && f.run_w > 0 ? f.run_w : 30;
-    const heating = (st?.attributes.hvac_action === "heating") || (kind === "switch" && st?.state === "on") || (watts ?? 0) > runW;
-    const on = heating || (!!st && !["off", "unavailable", "unknown"].includes(st.state));
+    // behind a metered smart plug the watts decide, not the plug (#1233)
+    const { heating, on } = waterHeating(st, watts, runW);
     if (on) screens.set(f.id, { color: [1, 0.45, 0.15], level: heating ? 0.9 : 0.3, faces: [{ part: "band", color: [1, 0.45, 0.15], level: heating ? 0.9 : 0.3 }] });
     const tempId = ref(f.water_temp);
     const ts = tempId ? hass.states[tempId] : undefined;
@@ -6061,7 +6079,10 @@ export class Fp3dView3d extends LitElement {
       <span>${translate(this.hass, `pro_feature_${this._proHint}` as I18nKey)}</span>
       <span class="fp3d-sub">${translate(this.hass, "pro_locked")}</span>
       <div>
-        <a class="fp3d-chip fp3d-chip-on" href=${shopUrl(this.hass.language)} target="_blank" rel="noopener">${translate(this.hass, "pro_shop")}</a>
+        ${this.trialDays
+          ? html`<button class="fp3d-chip fp3d-chip-on" @click=${() => ((this._proHint = null), this.fire("open-extensions", "trial"))}>${translate(this.hass, "trial_try", { days: this.trialDays })}</button>`
+          : nothing}
+        <a class="fp3d-chip ${this.trialDays ? "" : "fp3d-chip-on"}" href=${shopUrl(this.hass.language)} target="_blank" rel="noopener">${translate(this.hass, "pro_shop")}</a>
         <a class="fp3d-chip" href=${manualUrl(this.hass.language, this._proHint)} target="_blank" rel="noopener">${translate(this.hass, "manual_more")}</a>
         <button class="fp3d-chip" @click=${() => ((this._proHint = null), this.fire("open-extensions", null))}>${translate(this.hass, "ext_tab")}</button>
         <button class="fp3d-chip" @click=${() => (this._proHint = null)}>${translate(this.hass, "close")}</button>

@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import base64
+from datetime import datetime
 import json
+import time
 from types import SimpleNamespace
 
 from cryptography.hazmat.primitives import serialization
@@ -17,6 +19,7 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClien
 from custom_components.neonplan3d import license as lic
 from custom_components.neonplan3d import packs
 from custom_components.neonplan3d.const import DOMAIN
+from custom_components.neonplan3d.storage import FloorplanData
 
 PAYLOAD = {
     "format": "fp3dpack",
@@ -158,6 +161,15 @@ async def test_activate_install_and_update(hass: HomeAssistant, hass_ws_client, 
         },
         {"id": "fun_pets", "name": "Haustiere", "url": "https://shop/fun", "kind": "fun", "price": "0,00 €"},
         {"id": "pass", "name": "Supporter-Pass", "url": "https://shop/pass", "kind": "bundle", "supporter_pass": True},
+        {
+            "id": "pro_kitchen",
+            "name_en": "Kitchen kit",
+            "url": "https://shop/kitchen",
+            "kind": "pro",
+            "price": None,
+            "pass_only": True,
+            "pass_url": "https://shop/pass",
+        },
         {"id": "bad", "name": "No link", "url": "http://insecure"},
     ]
     catalog["loyalty"] = {"code": "NP-TREUE-AB12CD", "percent": 10}
@@ -174,8 +186,14 @@ async def test_activate_install_and_update(hass: HomeAssistant, hass_ws_client, 
     await client.send_json_auto_id({"type": "neonplan3d/license/get"})
     status = (await client.receive_json())["result"]
     assert status["packs"][0]["installed"] == 2 and status["error"] is None
-    assert [o["id"] for o in status["offers"]] == ["kino", "fun_pets", "pass"] and status["offers"][0]["new"]
-    assert [o["supporter_pass"] for o in status["offers"]] == [False, False, True]
+    assert [o["id"] for o in status["offers"]] == ["kino", "fun_pets", "pass", "pro_kitchen"]
+    assert status["offers"][0]["new"]
+    assert [o["supporter_pass"] for o in status["offers"]] == [False, False, True, False]
+    # a furniture workshop kit: only with the pass, no price, linked to the pass
+    kit = status["offers"][3]
+    assert kit["pass_only"] and kit["pass_url"] == "https://shop/pass"
+    assert kit["price"] == "" and kit["name"] == "Kitchen kit"
+    assert not status["offers"][0]["pass_only"] and status["offers"][0]["pass_url"] is None
     assert status["offers"][1]["kind"] == "fun"
     # the update is remembered for the extensions page
     assert [(u["id"], u["release"]) for u in status["updates"]] == [("shop.living", 2)]
@@ -327,3 +345,214 @@ def test_previews_are_checked() -> None:
     assert newer["packs"][0]["bundle"] is False
     with pytest.raises(lic.LicenseError):
         lic.clean_previews([])
+
+
+def test_the_trial_is_read_strictly() -> None:
+    offer = {"available": True, "active": False, "until": None, "used": False, "days": 7}
+    assert lic._trial(offer) == offer
+    running = lic._trial(
+        {**offer, "available": False, "active": True, "until": "2026-12-11T22:00:00+01:00", "used": True}
+    )
+    assert running is not None and running["until"] == "2026-12-11T21:00:00Z"
+    for bad in (
+        None,
+        [],
+        {**offer, "available": "yes"},
+        {k: v for k, v in offer.items() if k != "used"},
+        {**offer, "days": 0},
+        {**offer, "days": 40},
+        {**offer, "days": True},
+        {**offer, "until": "tomorrow"},
+        # running without an end
+        {**offer, "active": True},
+    ):
+        assert lic._trial(bad) is None, bad
+
+
+def test_a_shop_answer_from_before_the_trial_is_caught_up_soon() -> None:
+    """Stored by 4.0.x (no "trial" field): the first check after the start comes within minutes, not hours."""
+    old = {"key": "NP-ABCD-EFGH-2345-6789", "licensee": "Anna", "catalog": [], "checked_at": 1.0, "error": None}
+    assert lic.needs_catch_up(old)
+    # every check since 4.1 stores the field, None included; without a key there is nothing to ask
+    assert not lic.needs_catch_up({**old, "trial": None})
+    assert not lic.needs_catch_up({**old, "key": None})
+    for _ in range(50):
+        assert lic.CATCH_UP_DELAY[0] <= lic.first_check_delay(old) <= lic.CATCH_UP_DELAY[1]
+        assert lic.FIRST_CHECK_DELAY[0] <= lic.first_check_delay({**old, "trial": None}) <= lic.FIRST_CHECK_DELAY[1]
+
+
+async def test_a_recent_check_from_before_the_trial_does_not_make_it_wait(hass: HomeAssistant, aioclient_mock) -> None:
+    """The daily check skips the shop after a check under 20 hours ago - not when that answer predates the trial,
+    so the trial card shows right after the update."""
+    await _setup(hass)
+    data = hass.data[DOMAIN]
+    offer = {"available": True, "active": False, "until": None, "used": False, "days": 7}
+    aioclient_mock.post(f"{lic.SHOP_API}/catalog", json={"licensee": "Anna", "packs": [], "trial": offer})
+    # checked by 4.0.x a minute ago
+    data.license = {
+        "key": "NP-ABCD-EFGH-2345-6789",
+        "licensee": "Anna",
+        "catalog": [],
+        "checked_at": time.time() - 60,
+        "error": None,
+    }
+    await lic.async_refresh_quietly(hass, data)
+    assert aioclient_mock.call_count == 1
+    status = lic.status(data, await lic.async_instance_fingerprint(hass))
+    assert status["trial"] == {**offer, "had": None}
+    # the answer has its trial field now: a check this recent waits again
+    await lic.async_refresh_quietly(hass, data)
+    assert aioclient_mock.call_count == 1
+
+
+async def test_a_bought_pack_is_never_swapped_for_a_trial_file(
+    hass: HomeAssistant, hass_ws_client, aioclient_mock, monkeypatch
+) -> None:
+    """Time travel bought (installed without an end), then a key whose trial lists it with a newer release: the bought
+    file stays, nothing is fetched, and it is not removed when the trial ends."""
+    _private, keys = _key()
+    monkeypatch.setattr(packs, "PACK_PUBLIC_KEYS", keys)
+    monkeypatch.setattr(lic, "PACK_PAUSE", 0.0)
+    await _setup(hass)
+    client = await hass_ws_client(hass)
+    data = hass.data[DOMAIN]
+    await data.async_add_pack({**PAYLOAD, "id": "mastershort.pro_timetravel", "release": 1})
+    until = "2099-12-11T21:00:00Z"
+    running = {"available": False, "active": True, "until": until, "used": True, "days": 7}
+    entry = {"id": "mastershort.pro_timetravel", "name": "Zeitreise", "release": 5, "url": "https://shop/tt"}
+    entry["trial"] = True
+    aioclient_mock.post(f"{lic.SHOP_API}/catalog", json={"licensee": "Anna", "packs": [entry], "trial": running})
+    await client.send_json_auto_id({"type": "neonplan3d/license/activate", "key": "NP-ABCD-EFGH-2345-6789"})
+    assert (await client.receive_json())["success"]
+    aioclient_mock.clear_requests()
+    aioclient_mock.post(f"{lic.SHOP_API}/catalog", json={"licensee": "Anna", "packs": [entry], "trial": running})
+    await lic.async_refresh(hass, data)
+    assert not any(str(c[1]).endswith("/pack") for c in aioclient_mock.mock_calls)
+    (kept,) = data.packs
+    assert kept["id"] == "mastershort.pro_timetravel" and "valid_until" not in kept
+    assert await data.async_drop_expired(datetime.fromisoformat("2100-01-01T00:00:00+00:00")) == []
+    assert [p["id"] for p in data.packs] == ["mastershort.pro_timetravel"]
+    # the shop list shows it as installed, not as an update to fetch
+    status = lic.status(data, await lic.async_instance_fingerprint(hass))
+    assert status["packs"][0]["installed"] == 5
+    # and fetching the trial file by hand is refused, the bought pack stays
+    fp = await lic.async_instance_fingerprint(hass)
+    trial_file = {**PAYLOAD, "id": "mastershort.pro_timetravel", "release": 5, "instance": fp}
+    trial_file["valid_until"] = "2099-12-11T21:00:00Z"
+    aioclient_mock.post(f"{lic.SHOP_API}/pack", text=_sign(_private, keys, trial_file))
+    with pytest.raises(lic.LicenseError) as err:
+        await lic.async_install(hass, data, "mastershort.pro_timetravel")
+    assert err.value.code == "kept_bought"
+    assert "valid_until" not in data.packs[0] and data.packs[0]["release"] == 1
+
+
+async def test_the_free_trial_installs_its_packs_and_they_end(
+    hass: HomeAssistant, hass_ws_client, aioclient_mock, monkeypatch
+) -> None:
+    private, keys = _key()
+    monkeypatch.setattr(packs, "PACK_PUBLIC_KEYS", keys)
+    monkeypatch.setattr(lic, "PACK_PAUSE", 0.0)
+    await _setup(hass)
+    client = await hass_ws_client(hass)
+    fp = await lic.async_instance_fingerprint(hass)
+    data = hass.data[DOMAIN]
+
+    # a free account: the trial may start
+    offer = {"available": True, "active": False, "until": None, "used": False, "days": 7}
+    aioclient_mock.post(f"{lic.SHOP_API}/catalog", json={"licensee": "Anna", "packs": [], "trial": offer})
+    await client.send_json_auto_id({"type": "neonplan3d/license/activate", "key": "NP-ABCD-EFGH-2345-6789"})
+    status = (await client.receive_json())["result"]
+    assert status["trial"] == {**offer, "had": None}
+
+    # started: the shop answers with the end, its catalog lists the extensions as trial packs, signed with that end
+    until = "2099-12-11T21:00:00Z"
+    heat = {
+        **PAYLOAD,
+        "id": "mastershort.pro_heat",
+        "name": "Wärme Pro",
+        "items": [],
+        "features": ["energy_pro"],
+        "instance": fp,
+        "licensee": "Anna",
+        "valid_until": until,
+    }
+    entry = {"id": heat["id"], "name": heat["name"], "release": 1, "url": "https://shop/heat"}
+    running = {"available": False, "active": True, "until": until, "used": True, "days": 7}
+    aioclient_mock.clear_requests()
+    aioclient_mock.post(f"{lic.SHOP_API}/trial/start", json={"until": until})
+    aioclient_mock.post(
+        f"{lic.SHOP_API}/catalog", json={"licensee": "Anna", "packs": [{**entry, "trial": True}], "trial": running}
+    )
+    aioclient_mock.post(f"{lic.SHOP_API}/pack", text=_sign(private, keys, heat))
+    await client.send_json_auto_id({"type": "neonplan3d/license/trial_start"})
+    result = await client.receive_json()
+    assert result["success"], result
+    status = result["result"]
+    assert status["trial"] == {**running, "had": until}
+    assert status["packs"][0]["trial"] is True and status["packs"][0]["installed"] == 1
+    started = next(c for c in aioclient_mock.mock_calls if str(c[1]).endswith("/trial/start"))
+    assert started[2]["key"] == "NP-ABCD-EFGH-2345-6789" and started[2]["instance"] == fp
+    assert started[2]["version"]
+    (stored,) = data.packs
+    assert stored["valid_until"] == until and stored["features"] == ["energy_pro"]
+
+    # a second start: the shop's code comes through
+    aioclient_mock.clear_requests()
+    aioclient_mock.post(f"{lic.SHOP_API}/trial/start", status=403, json={"code": "ms_np_trial_used", "message": "used"})
+    await client.send_json_auto_id({"type": "neonplan3d/license/trial_start"})
+    result = await client.receive_json()
+    assert not result["success"] and result["error"]["code"] == "trial_used"
+
+    # a preview pack (a kit in the trial) keeps its flag in the list every screen loads
+    await data.async_add_pack({**PAYLOAD, "id": "mastershort.pro_stairs", "preview": True, "valid_until": until})
+    await client.send_json_auto_id({"type": "neonplan3d/packs/list"})
+    listed = {p["id"]: p for p in (await client.receive_json())["result"]["packs"]}
+    assert listed["mastershort.pro_stairs"]["preview"] is True and "preview" not in listed["mastershort.pro_heat"]
+    await data.async_remove_pack("mastershort.pro_stairs")
+
+    # bought during the trial: the catalog lists it without the mark, the bought file (no end) replaces the trial one
+    aioclient_mock.clear_requests()
+    aioclient_mock.post(f"{lic.SHOP_API}/catalog", json={"licensee": "Anna", "packs": [entry], "trial": running})
+    bought = {k: v for k, v in heat.items() if k != "valid_until"}
+    aioclient_mock.post(f"{lic.SHOP_API}/pack", text=_sign(private, keys, bought))
+    await lic.async_refresh(hass, data)
+    assert [p["id"] for p in data.packs] == ["mastershort.pro_heat"] and "valid_until" not in data.packs[0]
+
+    # a trial pack whose time ran out: left out of the list at once and removed; bought packs stay
+    revision = data.revision
+    ended = {**PAYLOAD, "id": "mastershort.pro_sound", "valid_until": "2020-01-01T00:00:00Z"}
+    await data.async_add_pack(ended)
+    await client.send_json_auto_id({"type": "neonplan3d/packs/list"})
+    listed = (await client.receive_json())["result"]["packs"]
+    assert [p["id"] for p in listed] == ["mastershort.pro_heat"]
+    await hass.async_block_till_done()
+    assert [p["id"] for p in data.packs] == ["mastershort.pro_heat"]
+
+    # ... on license/get and on the shop check as well
+    await data.async_add_pack(ended)
+    await client.send_json_auto_id({"type": "neonplan3d/license/get"})
+    assert (await client.receive_json())["success"]
+    assert [p["id"] for p in data.packs] == ["mastershort.pro_heat"]
+    await data.async_add_pack(ended)
+    over = {"available": False, "active": False, "until": None, "used": True, "days": 7}
+    aioclient_mock.clear_requests()
+    aioclient_mock.post(f"{lic.SHOP_API}/catalog", json={"licensee": "Anna", "packs": [entry], "trial": over})
+    status = await lic.async_refresh(hass, data)
+    assert [p["id"] for p in data.packs] == ["mastershort.pro_heat"]
+    # the trial is over: the end it had stays known (the extensions page says so once)
+    assert status["trial"] == {**over, "had": until}
+
+    # ... and when Home Assistant starts again
+    await data.async_add_pack(ended)
+    again = FloorplanData(hass)
+    await again.async_load()
+    assert [p["id"] for p in again.packs] == ["mastershort.pro_heat"]
+    # the plan is never touched
+    assert data.revision == revision
+
+    # an ended trial pack is refused when it is fetched again
+    aioclient_mock.clear_requests()
+    aioclient_mock.post(f"{lic.SHOP_API}/pack", text=_sign(private, keys, {**ended, "instance": fp}))
+    with pytest.raises(lic.LicenseError) as err:
+        await lic.async_install(hass, data, "mastershort.pro_sound")
+    assert err.value.code == "expired"

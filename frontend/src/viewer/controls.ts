@@ -55,6 +55,23 @@ const MAX_PHI = 1.35;
 
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
+/**
+ * Whether a pointer that went down along this event path belongs to something used with a pointer of its own – a
+ * field, a slider, a list that scrolls – rather than turning the house. The path is followed up to the picture's
+ * host and crosses shadow roots: the event's target alone is only the outermost component there, so a cover's
+ * slider in the room panel turned the house while it was moved (#1405).
+ */
+export function ownUse(path: readonly EventTarget[], host: EventTarget, scrolls: (n: HTMLElement) => boolean): boolean {
+  for (const n of path) {
+    if (n === host) return false;
+    const el = n as HTMLElement;
+    if (typeof el.tagName !== "string") continue;
+    if (/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) || el.getAttribute?.("role") === "slider") return true;
+    if (el.scrollHeight > el.clientHeight + 1 && scrolls(el)) return true;
+  }
+  return false;
+}
+
 export class OrbitControls {
   view: OrbitView = { target: new Vector3(), radius: 16, theta: -0.6, phi: 0.85 };
   minRadius = 2;
@@ -120,24 +137,18 @@ export class OrbitControls {
       target.addEventListener(type, fn as EventListener, true);
       this.guestListeners.push([target, type, fn as EventListener]);
     };
-    // what is used with a pointer of its own: a field, a slider, a list that scrolls
-    const ownUse = (target: EventTarget | null): boolean => {
-      for (let n = target as HTMLElement | null; n && n !== host; n = n.parentElement) {
-        if (/^(INPUT|SELECT|TEXTAREA)$/.test(n.tagName)) return true;
-        if (n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY)) return true;
-      }
-      return false;
-    };
+    const scrolls = (n: HTMLElement) => /auto|scroll/.test(getComputedStyle(n).overflowY);
+    const owned = (e: Event) => ownUse(e.composedPath?.() ?? [e.target as EventTarget], host, scrolls);
     add(host, "pointerdown", (e) => {
       if ((e.pointerType !== "touch" && e.pointerType !== "mouse") || e.target === this.el || this.grabbing || this.swiping) return;
-      if (ownUse(e.target)) return;
+      if (owned(e)) return;
       this.guests.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, type: e.pointerType, button: e.button });
       this.joinGuests();
     });
     // the wheel over a pin, a name or a glass card zooms the house: it never reached the picture, so zooming stopped
     // wherever the pointer happened to rest (#1271)
     add(host, "wheel", ((e: WheelEvent) => {
-      if (e.target === this.el || this.grabbing || this.swiping || ownUse(e.target)) return;
+      if (e.target === this.el || this.grabbing || this.swiping || owned(e)) return;
       this.onWheel(e);
     }) as unknown as (e: PointerEvent) => void);
     add(window, "pointermove", (e) => {

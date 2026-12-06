@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BuildingController, choosePlan, compareVersions, draftKey } from "./building-controller.ts";
+import { BuildingController, choosePlan, compareVersions, draftKey, nextPackEnd } from "./building-controller.ts";
 import { emptyBuilding, newFloor, type Building } from "./model.ts";
 import { packItem } from "./packs.ts";
 import type { HomeAssistant } from "./types.ts";
@@ -183,4 +183,42 @@ test("the items a plan carries itself are known as soon as the plan is loaded, e
   await c.switchPlan("main");
   assert.deepEqual(packItem("pack:plan:haus2")?.size, [2, 1, 1]);
   c.hostDisconnected();
+});
+
+test("a card put up anew on the same page shows the plan the page had at once, before asking again (#1386)", async () => {
+  (globalThis as { window?: unknown }).window ??= new EventTarget();
+  const { hass, plans } = fakeHass();
+  const a = new BuildingController(host() as never);
+  a.setHass(hass);
+  a.hostConnected();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(a.building?.floors[0].name, "Haus");
+  a.hostDisconnected();
+  // the dashboard rebuilt after the screen woke: a new card, the same plan
+  const b = new BuildingController(host() as never);
+  b.setHass(hass);
+  b.hostConnected();
+  assert.equal(b.building?.floors[0].name, "Haus", "shown at once");
+  assert.notEqual(b.building, a.building, "its own copy");
+  const shown = b.building;
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(b.building, shown, "unchanged plan: the same object, nothing built again");
+  b.hostDisconnected();
+  // saved elsewhere while no card was there: the next card shows the kept plan first, then the new one
+  plans.main = { building: { ...plans.main.building, floors: [newFloor("f1", "Neu", 0)] }, revision: plans.main.revision + 1 };
+  const c = new BuildingController(host() as never);
+  c.setHass(hass);
+  c.hostConnected();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(c.building?.floors[0].name, "Neu");
+  c.hostDisconnected();
+});
+
+test("an open screen asks for the packs again a minute after the next trial pack ends; bought packs never end", () => {
+  const now = Date.parse("2026-12-04T12:00:00Z");
+  assert.equal(nextPackEnd([{}, { valid_until: null }], now), null);
+  assert.equal(nextPackEnd([{ valid_until: "2026-12-04T13:00:00Z" }, { valid_until: "2026-12-04T12:30:00Z" }, {}], now), 31 * 60_000);
+  // already over (the integration drops it): in a minute; far away: a day at a time
+  assert.equal(nextPackEnd([{ valid_until: "2026-12-04T11:00:00Z" }], now), 60_000);
+  assert.equal(nextPackEnd([{ valid_until: "2026-12-11T12:00:00Z" }], now), 86_400_000);
 });

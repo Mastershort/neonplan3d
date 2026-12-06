@@ -727,3 +727,16 @@ test("a free-shaped flat roof covers its own edge: a wall face on it ends under 
   // clearly beside the roof: none
   assert.equal(roofUnderAt(b, 8.4, 3), null);
 });
+
+test("walls under a flat or parapet roof reach up to its slab; under a sloped roof they end its thickness below (#1404)", () => {
+  // a floor 4.37 m high under roofs at 2.82 m (an annex roof drawn over a tall single storey)
+  const under = (shape: RoofSection["shape"]) => {
+    const sec = section({ shape, eave_a: 2.82, eave_b: 2.82, base: 2.82 });
+    return roofUnderAt({ settings: { roof: { type: "custom", overhang: 0, sections: [sec] } } }, 6, 0.01, 0);
+  };
+  // the flat and parapet slabs lie on the eave (2.82 … 3.07): no strip of air between wall top and roof
+  near(under("flat")!, 2.82);
+  near(under("parapet")!, 2.82);
+  // a gable's slab hangs below its slope: the wall at the eave ends the slab's thickness lower, as before
+  assert.ok(under("gable")! < 2.82 - 0.1);
+});

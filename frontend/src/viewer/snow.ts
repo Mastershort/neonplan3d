@@ -1,6 +1,7 @@
 // Snow on the roof (fun pack "Winter & Christmas"): a white layer a little above each roof face, in strips up the slope
 // so it follows a hip end as it narrows towards the ridge.
 import { BufferAttribute, BufferGeometry, CanvasTexture } from "three";
+import { pointInPolygon, polygonArea } from "../model.ts";
 import type { RoofFace } from "../solar.ts";
 
 const WARM = [1, 0.78, 0.42];
@@ -11,24 +12,28 @@ const COLOURS = [
   [0.3, 0.55, 1],
 ];
 
+type Height = (x: number, z: number) => number | null;
+
 /** For each of these faces its height over a point of the ground (null beside it): what lies under another roof. */
-function heightsOf(faces: readonly RoofFace[]): ((x: number, z: number) => number | null)[] {
-  return faces
-    .filter((f) => !f.unbounded && !f.wall && f.ls > 0)
-    .map((f) => {
-      const eu2 = f.eu[0] * f.eu[0] + f.eu[2] * f.eu[2];
-      const es2 = f.es[0] * f.es[0] + f.es[2] * f.es[2];
-      return (x: number, z: number): number | null => {
-        if (eu2 < 1e-9 || es2 < 1e-9) return null;
-        const dx = x - f.o[0];
-        const dz = z - f.o[2];
-        const sl = (dx * f.es[0] + dz * f.es[2]) / es2;
-        if (sl < 0 || sl > f.ls) return null;
-        const u = (dx * f.eu[0] + dz * f.eu[2]) / eu2;
-        const [u0, u1] = f.span(sl);
-        return u < u0 || u > u1 ? null : f.o[1] + f.es[1] * sl + f.eu[1] * u;
-      };
-    });
+function heightsOf(faces: readonly RoofFace[]): Height[] {
+  return faces.filter((f) => !f.unbounded && !f.wall && f.ls > 0).map(heightOf);
+}
+
+/** A face's height over a point of the ground; null beside it – beside a free-shaped flat roof's rim too (#1390). */
+function heightOf(f: RoofFace): Height {
+  const eu2 = f.eu[0] * f.eu[0] + f.eu[2] * f.eu[2];
+  const es2 = f.es[0] * f.es[0] + f.es[2] * f.es[2];
+  return (x: number, z: number): number | null => {
+    if (eu2 < 1e-9 || es2 < 1e-9) return null;
+    if (f.rim && !pointInPolygon([x, z], f.rim)) return null;
+    const dx = x - f.o[0];
+    const dz = z - f.o[2];
+    const sl = (dx * f.es[0] + dz * f.es[2]) / es2;
+    if (sl < 0 || sl > f.ls) return null;
+    const u = (dx * f.eu[0] + dz * f.eu[2]) / eu2;
+    const [u0, u1] = f.span(sl);
+    return u < u0 || u > u1 ? null : f.o[1] + f.es[1] * sl + f.eu[1] * u;
+  };
 }
 
 /**
@@ -36,17 +41,20 @@ function heightsOf(faces: readonly RoofFace[]): ((x: number, z: number) => numbe
  * roof's hips) and along the ridge – the whole roof drawn in light. Just in front of the edges, under the eaves and
  * verges and on top of the ridge; where two faces share an edge it gets one chain. Warm white or the colours in turn
  * (positions and colours for points). Part of the roof, so they ride with it when the floors are pulled apart.
- * `others` are the faces of the other roof sections: no bulb hangs where one of them is above the spot – a dormer's
- * edges that run on inside the main roof, the eave of a wing under the roof it meets (#1315).
+ * `others` are the roof's other faces (its whole roof may be given; a face's own section is left out): no bulb hangs
+ * where one of them is above the spot – a dormer's edges that run on inside the main roof, the eave of a wing under
+ * the roof it meets (#1315). A free-shaped flat roof is lit along its own rim, not round the box about it (#1390).
  */
 export function roofLightPoints(faces: readonly RoofFace[], dy: number, colourful: boolean, outline = true, others: readonly RoofFace[] = []): { positions: Float32Array; colors: Float32Array } | null {
   const p: number[] = [];
   const c: number[] = [];
   const seen = new Set<string>();
   let k = 0;
-  const over = heightsOf(others);
+  const over = others.filter((f) => !f.unbounded && !f.wall && f.ls > 0).map((f) => ({ section: f.section, h: heightOf(f) }));
+  // the section of the face whose edges are lit now: its own faces never hide them
+  let own: string | null = null;
   const bulb = (x: number, y: number, z: number) => {
-    if (over.some((h) => (h(x, z) ?? -Infinity) > y + 0.1)) return;
+    if (over.some((o) => o.section !== own && (o.h(x, z) ?? -Infinity) > y + 0.1)) return;
     // one bulb where two faces' edges meet (a ridge, a hip): the second chain would sit on the first
     const key = `${Math.round(x / 0.08)},${Math.round(y / 0.08)},${Math.round(z / 0.08)}`;
     if (seen.has(key)) return;
@@ -68,6 +76,7 @@ export function roofLightPoints(faces: readonly RoofFace[], dy: number, colourfu
   const at = (f: RoofFace, u: number, s: number) => [f.o[0] + f.eu[0] * u + f.es[0] * s, f.o[1] + f.eu[1] * u + f.es[1] * s, f.o[2] + f.eu[2] * u + f.es[2] * s];
   for (const f of faces) {
     if (f.unbounded || f.wall) continue;
+    own = f.section;
     const [u0, u1] = f.span(0);
     if (!f.flat) {
       along(at(f, u0, 0), at(f, u1, 0), [-f.es[0], 0, -f.es[2]]);
@@ -77,6 +86,17 @@ export function roofLightPoints(faces: readonly RoofFace[], dy: number, colourfu
         along(at(f, u0, 0), at(f, t0, f.ls), [-f.eu[0], 0, -f.eu[2]]);
         along(at(f, u1, 0), at(f, t1, f.ls), [f.eu[0], 0, f.eu[2]]);
         if (t1 - t0 > 0.05) along(at(f, t0, f.ls), at(f, t1, f.ls), [0, 0, 0], 0.04);
+      }
+      continue;
+    }
+    if (f.rim && f.rim.length >= 3) {
+      // a free shape: along its own outline, each side outwards (the outline may turn either way round)
+      const sign = polygonArea(f.rim) >= 0 ? 1 : -1;
+      const n = f.rim.length;
+      for (let i = 0; i < n; i++) {
+        const [ax, az] = f.rim[i];
+        const [bx, bz] = f.rim[(i + 1) % n];
+        along([ax, f.o[1], az], [bx, f.o[1], bz], [(bz - az) * sign, 0, -(bx - ax) * sign]);
       }
       continue;
     }
