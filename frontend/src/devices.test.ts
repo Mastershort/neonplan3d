@@ -596,6 +596,15 @@ test("room climate skips device temperatures, honours a chosen sensor and placed
   // a chosen sensor wins, "none" shows no value
   assert.deepEqual(roomClimateSensors(hass, floor, { ...room, climate: { temperature: "sensor.flur_temp" } }, "temperature"), ["sensor.flur_temp"]);
   assert.equal(roomClimateValue(hass, floor, { ...room, climate: { temperature: "none" } }, "temperature"), null);
+  // a set point KNX gives as a sensor of the area is no room temperature (#1433); chosen by hand it still counts
+  for (const [id, name] of [["sensor.hwr_sollwert", "Sollwerttemperatur HWR"], ["sensor.hwr_setpoint", "HWR Setpoint"], ["sensor.hwr_target_temperature", "HWR"]]) {
+    (hass.entities as Record<string, unknown>)[id] = { entity_id: id, device_id: "thermo" };
+    hass.states[id] = temp(id, "23", name);
+  }
+  floor.placements = [];
+  assert.deepEqual(roomClimateSensors(hass, floor, room, "temperature"), ["sensor.hwr_temperatur"]);
+  assert.equal(roomClimateValue(hass, floor, { ...room, climate: { temperature: "sensor.hwr_sollwert" } }, "temperature"), 23);
+  floor.placements = [{ entity_id: "sensor.flur_temp", x: 1, z: 1, y: null }];
   // entities without an area can be placed from their own list; other areas are listed by name
   assert.deepEqual(unassignedEntities(hass), ["light.gruppe", "sensor.flur_temp"]);
   assert.deepEqual(otherAreaEntities(hass, "kueche").map((a) => a.name), ["HWR"]);
