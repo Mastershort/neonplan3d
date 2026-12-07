@@ -552,7 +552,7 @@ test("a finish colour stays out of the homely styles' grey for neon leftovers (#
   // the shader turns dark colours with blue far over red and green grey (theme.ts)
   const greyed = (hex: number, k: number) => {
     const c = new Color(hex).multiplyScalar(k);
-    return Math.max(c.r, c.g, c.b) < 0.2 && c.b > c.r * 2 && c.b > c.g * 1.5;
+    return Math.max(c.r, c.g, c.b) < 0.2 && c.b > c.r * 2 && c.b > c.g * 1.5 && c.g >= c.r;
   };
   // the blue front swatch fell into it on faces shaded towards the floor; now it never does, and barely moves
   assert.equal(greyed(0x5d7590, 0.6), true);
@@ -562,6 +562,15 @@ test("a finish colour stays out of the homely styles' grey for neon leftovers (#
   assert.ok(Math.abs(hsl(0x5d7590).h - hsl(safe).h) < 0.02 && Math.abs(hsl(0x5d7590).l - hsl(safe).l) < 0.02);
   // the blue fabric too
   for (let k = 0.3; k <= 1.3; k += 0.05) assert.equal(greyed(finishSafe(0x4a6a9a)!, k), false);
+  // a deep blue stays blue instead of turning teal, a violet stays exactly violet (#1429)
+  for (const hex of [0x1f3a93, 0x00008c, 0x223a8c]) {
+    const out = finishSafe(hex)!;
+    for (let k = 0.3; k <= 1.3; k += 0.05) assert.equal(greyed(out, k), false);
+    assert.ok(Math.abs(((out >> 8) & 0xff) - ((hex >> 8) & 0xff)) <= 1, `green of ${hex.toString(16)} barely moves`);
+    assert.ok(Math.abs(((out >> 16) & 0xff) - ((hex >> 16) & 0xff)) <= 40, `red of ${hex.toString(16)} stays near`);
+  }
+  assert.equal(finishSafe(0x220038), 0x220038);
+  assert.equal(greyed(0x220038, 0.6), false);
   // every other colour stays exactly as it is
   for (const hex of [0x6b4a32, 0x9fae96, 0x34363a, 0xedebe7, 0x8e97a5, 0x4a4f58, 0xa5583a, 0x5b8fe0]) assert.equal(finishSafe(hex), hex);
   assert.equal(finishSafe(null), null);
