@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Room, Vec2 } from "../model.ts";
 import { polygonArea, signedArea } from "../model.ts";
-import { edgeReach, freeOpeningTurned, freeWallRoomLeft, generateWalls, locateOnWalls, locateOpening, openingHost, placeWallPlate } from "./walls.ts";
+import { edgeReach, freeOpeningTurned, freeWallRoomLeft, generateWalls, locateOnWalls, locateOpening, openingHost, openingLeadsOutside, placeWallPlate } from "./walls.ts";
 
 const EXT = 0.24;
 const INT = 0.12;
@@ -138,6 +138,28 @@ test("positions on room edges are located on the walls", () => {
   const p: Vec2 = [hit.wall.a[0] + ((hit.wall.b[0] - hit.wall.a[0]) / 3) * hit.s, hit.wall.a[1] + ((hit.wall.b[1] - hit.wall.a[1]) / 3) * hit.s];
   near(p[0], 4);
   near(p[1], 2);
+});
+
+test("only an opening in an outer wall leads outside (#1440, #1439)", () => {
+  const rooms = [rect("a", 0, 0, 4, 3), rect("b", 4, 0, 10, 3)];
+  const free = [
+    { id: "inside", a: [1, 1] as Vec2, b: [1, 2.8] as Vec2, thickness: 0.1 },
+    { id: "front", a: [6, 3] as Vec2, b: [9, 3] as Vec2, thickness: 0.1 },
+    { id: "garden", a: [0, 6] as Vec2, b: [4, 6] as Vec2, thickness: 0.1 },
+  ];
+  const { walls } = generateWalls(rooms, opts, free);
+  const at = (room_id: string, edge: number, offset: number, wall: string | null = null) => openingLeadsOutside(walls, { room_id, edge, offset, wall }, rooms, free);
+  // a front door in a's outer wall, a door between a and b (from either room)
+  assert.equal(at("a", 0, 2), true);
+  assert.equal(at("a", 1, 1.5), false);
+  assert.equal(at("b", 3, 1.5), false);
+  // free walls: inside a room (rooms on both sides), drawn along the house's outside (#542), a garden wall
+  assert.equal(at("a", 0, 0.9, "inside"), false);
+  assert.equal(at("b", 0, 1.5, "front"), true);
+  assert.equal(at("a", 0, 2, "garden"), true);
+  assert.equal(at("a", 0, 1, "gone"), true);
+  // one that cannot be placed counts as outside, as before
+  assert.equal(at("gone", 0, 1), true);
 });
 
 test("a free-standing wall becomes an interior wall of its room and splits the room edge it touches", () => {
