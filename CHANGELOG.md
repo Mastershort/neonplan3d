@@ -4,6 +4,19 @@ All notable changes to NeonPlan 3D. The full notes in German and English are on 
 [releases page](https://github.com/Mastershort/neonplan3d/releases). Ideas and votes:
 [Discussions → Ideas](https://github.com/Mastershort/neonplan3d/discussions/categories/ideas).
 
+## 4.1.2
+
+Four fixes: the wall tablet keeps the floor you tapped, set points stay out of room temperatures, blue and violet keep their colour, and inner doors no longer count as open to the outside.
+
+### Fixed
+- **Wall tablet jumped back after waking:** since 4.0.8 the card shows the house at once after the screen woke, but Home Assistant can rebuild the dashboard more than once then – each time with a new card that started over from its start view, so a floor tapped in between was lost and a tap could seem to do nothing. A card put up by such a rebuild now carries on with the floor and room of the card it replaces (#1386, thanks skywalker0403 and LortusX).
+- **Room temperature mixed with the set point:** KNX gives a room's set point as a temperature sensor of its area, so the automatic room climate showed the mean of actual and set temperature. Sensors named as a set point (Soll…, setpoint, target) no longer count automatically; chosen by hand in the room they still do (#1433, thanks cb85de).
+- **Blue and violet finishes came out teal:** to stay out of the homely styles' rule that greys the neon look's dark navy leftovers, a dark blue or violet finish was given a lot of green. Violet is now left out of that rule and keeps its exact colour, and a deep blue only gets the smallest nudge out of it, so it stays blue (#1429, thanks AxelBlomTH).
+- **An inner door counted as open to the outside:** the leave check listed a bedroom door left open, and the window watch warned of the cold about a sliding door between the living room and the conservatory. NeonPlan now tells modules whether a door or window leads outside (in an outer wall, or a free wall with rooms on one side only); both modules use it from their next release (#1440, thanks TRusselo; #1439, thanks kex75).
+
+### For modules
+- Each opening from `host.openings()` carries `exterior` (false between two rooms); missing on older versions, so a module treats it as outside.
+
 ## 4.1.1
 
 The trial card now shows right after the update – plus two fixes.
