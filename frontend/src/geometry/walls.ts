@@ -553,11 +553,8 @@ export function pointOnRoomEdge(room: Room, edge: number, offset: number): Vec2 
   return add(p, mul(d, offset));
 }
 
-/**
- * A free wall drawn as an outer wall: rooms on one side only, the other side open. Returns the side of the
- * rooms as seen along a -> b (true = left), or null for a wall with rooms on both sides or on neither.
- */
-export function freeWallRoomLeft(wall: Pick<Wall, "a" | "b" | "left" | "right">, rooms: readonly Room[]): boolean | null {
+/** How many of three points just beside a free wall lie in a room, on its left and on its right (as drawn a -> b). */
+function freeWallSides(wall: Pick<Wall, "a" | "b" | "left" | "right">, rooms: readonly Room[]): { left: number; right: number } {
   const d = sub(wall.b, wall.a);
   const n = leftNormal(unit(d));
   const inRoom = (p: Vec2) => rooms.some((r) => r.points.length >= 3 && pointInPolygon(p, r.points));
@@ -568,6 +565,15 @@ export function freeWallRoomLeft(wall: Pick<Wall, "a" | "b" | "left" | "right">,
     if (inRoom(add(p, mul(n, wall.left + 0.2)))) left++;
     if (inRoom(sub(p, mul(n, wall.right + 0.2)))) right++;
   }
+  return { left, right };
+}
+
+/**
+ * A free wall drawn as an outer wall: rooms on one side only, the other side open. Returns the side of the
+ * rooms as seen along a -> b (true = left), or null for a wall with rooms on both sides or on neither.
+ */
+export function freeWallRoomLeft(wall: Pick<Wall, "a" | "b" | "left" | "right">, rooms: readonly Room[]): boolean | null {
+  const { left, right } = freeWallSides(wall, rooms);
   if (left >= 2 && right === 0) return true;
   if (right >= 2 && left === 0) return false;
   return null;
@@ -608,6 +614,22 @@ export function locateOpening(walls: readonly Wall[], o: Pick<Opening, "wall" | 
   if (!wall) return null;
   const p = pointOnRoomEdge(host.room, 0, o.offset);
   return { wall, s: dot(sub(p, wall.a), unit(sub(wall.b, wall.a))) };
+}
+
+/**
+ * Whether an opening leads outside: it sits in an outer wall, not between two rooms (#1440, #1439). In a free wall
+ * only rooms on both sides make it an inner one; a free wall drawn along the house's outside (#542) or a garden wall
+ * leads outside. One that cannot be placed counts as outside, as before.
+ */
+export function openingLeadsOutside(walls: readonly Wall[], o: Pick<Opening, "room_id" | "edge" | "wall" | "offset">, rooms: readonly Room[], free: readonly FreeWall[]): boolean {
+  if (o.wall) {
+    const w = walls.find((x) => x.free === o.wall);
+    if (!w) return true;
+    const { left, right } = freeWallSides(w, rooms);
+    return !(left >= 2 && right >= 2);
+  }
+  const host = openingHost(o, rooms, free);
+  return (host && locateOpening(walls, o, host)?.wall.exterior) ?? true;
 }
 
 /**

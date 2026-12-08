@@ -113,6 +113,11 @@ export interface SpokenOpening {
   /** As the 3D view shows it: standing open (a sash, a door, a garage door), or only tilted. */
   open: boolean;
   tilted: boolean;
+  /**
+   * Whether it leads outside: it sits in an outer wall (or is a roof window). False for a door or window between two
+   * rooms or in a free wall (4.1.2); missing from older hosts, so a module treats undefined as outside.
+   */
+  exterior?: boolean;
 }
 
 /** What a module may ask the host for. */

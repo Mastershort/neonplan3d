@@ -21,6 +21,7 @@ import type { WallMode } from "./viewer/viewer3d.ts";
 import { hasFeature, released, type Feature } from "./features.ts";
 import { TimeTravel } from "./load-timetravel.ts";
 import type { HistorySpec } from "./timetravel/types.ts";
+import { carriedView, type CardView } from "./card-view.ts";
 import "./components/phone-shell.ts";
 import type { Fp3dPhoneShell, PhoneView } from "./components/phone-shell.ts";
 import type { NowMode } from "./components/now-list.ts";
@@ -49,6 +50,9 @@ function inSectionsGrid(el: Element): boolean {
   }
   return false;
 }
+
+/** The floor and room a card showed when it went away, per card YAML (see card-view.ts, #1386). */
+const keptViews = new Map<string, CardView>();
 
 export class Floorplan3dCard extends LitElement {
   static properties = {
@@ -110,6 +114,8 @@ export class Floorplan3dCard extends LitElement {
   /** The dashboard gives the card more room than its height (a sections grid cell: rows of 56 px plus their gaps). */
   private declare _stretch: boolean;
   private cellObserver: ResizeObserver | null = null;
+  /** The floor and room of the card this one took over from, applied once the plan is there (#1386). */
+  private carried: CardView | null = null;
   private idleTimer: ReturnType<typeof setTimeout> | undefined;
   private nightTimer: ReturnType<typeof setInterval> | undefined;
 
@@ -253,6 +259,8 @@ export class Floorplan3dCard extends LitElement {
   connectedCallback(): void {
     super.connectedCallback();
     if (!this.preview) countView("card");
+    // a new card put up by a dashboard rebuild carries on where the card it replaces was (#1386)
+    if (!this.hasUpdated && !this.preview && this.yaml) this.carried = carriedView(keptViews, JSON.stringify(this.yaml), Date.now());
     document.addEventListener("fullscreenchange", this.onFullscreen);
     window.addEventListener("resize", this.onViewport);
     window.visualViewport?.addEventListener("resize", this.onViewport);
@@ -281,9 +289,15 @@ export class Floorplan3dCard extends LitElement {
     this.cellObserver?.disconnect();
     this.cellObserver = null;
     this.tt.stop();
-clearTimeout(this.cleanTimer);
-        clearTimeout(this.idleTimer);
+    clearTimeout(this.cleanTimer);
+    clearTimeout(this.idleTimer);
     clearInterval(this.nightTimer);
+    // remembered for a new card that may replace this one in a moment (a dashboard rebuild, #1386); a view carried over
+    // but not applied yet (the plan never came) is passed on as it was
+    if (!this.preview && this.yaml && this.hasUpdated) {
+      const view = this.carried ?? { floor: this._floorId, room: this._roomId };
+      keptViews.set(JSON.stringify(this.yaml), { floor: view.floor, room: view.room, at: Date.now() });
+    }
   }
 
   /**
@@ -388,6 +402,16 @@ clearTimeout(this.cleanTimer);
         this.appliedTemplate = key;
         this.applyConfig(effectiveConfig(this.yaml, this.data.building), this._config);
       }
+    }
+    // the card this one replaced: its floor and room, once the plan is there (and the template applied above)
+    const b = this.data.building;
+    if (this.carried && b) {
+      const { floor, room } = this.carried;
+      this.carried = null;
+      if (floor === null || floor === undefined || b.floors.some((f) => f.id === floor)) this._floorId = floor;
+      // a room closed on the old card stays closed (the configured start room is not opened again)
+      this._roomId = room && b.floors.some((f) => zonesOf(f).some((r) => r.id === room)) ? room : null;
+      this.roomApplied = true;
     }
     if (changed.has("hass") && this.hass) {
       this.data.setHass(this.hass);

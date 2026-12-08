@@ -97,16 +97,22 @@ function finishColors(f: Pick<Furniture, "finish">, always = false): Partial<Rec
 
 /**
  * A finish colour as the homely styles can show it. They turn the neon palette's dark navy leftovers neutral grey
- * (theme.ts: blue far over red and green, and dark), and with the shading towards the floor a blue finish fell into
- * that rule on some faces only – a blue drawer front grey beside its blue side (#1175). A finish that blue gets just
- * enough green that the rule never takes it, however dark a face is shaded; other colours stay exactly as they are.
+ * (theme.ts: blue far over red and green, green not below red, and dark), and with the shading towards the floor a
+ * blue finish fell into that rule on some faces only – a blue drawer front grey beside its blue side (#1175). The navy
+ * leftovers all have at least as much green as red, and a violet (more red than green) is no leftover (#1429). A
+ * finish the rule would take gets the smaller of two nudges out of it, however dark a face is shaded: red one step
+ * above green, or green up to two thirds of blue. The latter alone turned a deep blue teal (#1429); a greyish blue
+ * needs only a little green. Every other colour stays exactly as it is.
  */
 export function finishSafe(hex: number | null): number | null {
   if (hex === null) return null;
   // linear colours, as the shader sees them
   const c = new Color(hex);
-  if (!(c.b > c.r * 2 && c.b > c.g * 1.5) || c.b >= 0.5) return hex;
-  return new Color(c.r, Math.min(1, (c.b / 1.5) * 1.02), c.b).getHex();
+  if (!(c.b > c.r * 2 && c.b > c.g * 1.5 && c.g >= c.r) || c.b >= 0.5) return hex;
+  const redUp = (hex & 0x00ffff) | (Math.min(255, ((hex >> 8) & 0xff) + 1) << 16);
+  const greenUp = new Color(c.r, Math.min(1, (c.b / 1.5) * 1.02), c.b).getHex();
+  const dist = (h: number) => Math.hypot(((h >> 16) & 0xff) - ((hex >> 16) & 0xff), ((h >> 8) & 0xff) - ((hex >> 8) & 0xff), (h & 0xff) - (hex & 0xff));
+  return dist(redUp) <= dist(greenUp) ? redUp : greenUp;
 }
 
 /**
