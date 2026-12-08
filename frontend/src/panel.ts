@@ -13,7 +13,7 @@ import { loadEditor } from "./load-editor.ts";
 import "./components/plan-overview.ts";
 import "./components/plan-picker.ts";
 import { alertText, type Alert } from "./alerts.ts";
-import { planLabel } from "./components/plan-picker.ts";
+import { planIcon, planLabel } from "./components/plan-picker.ts";
 import { planSummary } from "./plan-summary.ts";
 import { siteOwner } from "./site.ts";
 import { OtherPlans } from "./plan-watch.ts";
@@ -442,7 +442,12 @@ export class Floorplan3dPanel extends LitElement {
 
   /** The panel's own entries under More: the show menu, time travel, Home Assistant's menu, the phone view's switch. */
   private phoneExtras(): NavMoreItem[] {
+    // the phone has no header: the plans and the property are chosen here
+    const plans = this.data.plans.length > 1 ? this.data.plans : [];
+    const site = plans.some((p) => p.site?.on);
     return [
+      ...plans.map((p) => ({ id: `plan:${p.id}`, icon: planIcon(p), label: planLabel(this.hass, plans, p.id), pressed: !this._site && p.id === this.data.planId })),
+      ...(site ? [{ id: "site", icon: "🏘", label: this.t("plan_site"), pressed: this._site }] : []),
       { id: "show", icon: "👁", label: this.t("show_menu") },
       { id: "tt", icon: "⏪", label: this.t("tt_chip") },
       { id: "menu", icon: "☰", label: "Home Assistant" },
@@ -451,7 +456,9 @@ export class Floorplan3dPanel extends LitElement {
   }
 
   private phoneMore(id: string): void {
-    if (id === "show") this._showOpen = true;
+    if (id.startsWith("plan:")) this.pickPlan(id.slice(5));
+    else if (id === "site") this.showSite();
+    else if (id === "show") this._showOpen = true;
     else if (id === "tt") this.toggleTimeTravel();
     else if (id === "menu") this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true }));
     else if (id === "off") this.setPhone(false);
@@ -1143,7 +1150,10 @@ export class Floorplan3dPanel extends LitElement {
             ? this.renderEditor(b)
             : this._mode === "extensions" && this.isAdmin
               ? this.renderExtensions()
-              : this.renderView(this._site ? (this.siteBuilding() ?? b) : b)
+              : this._site
+                ? // the property waits for all its plans: the main plan alone would frame the view on the house
+                  ((site) => (site ? this.renderView(site) : html`<p class="fp3d-message">${this.t("loading")}</p>`))(this.siteBuilding())
+                : this.renderView(b)
           : nothing}
         ${this.renderGift()}
       </div>
