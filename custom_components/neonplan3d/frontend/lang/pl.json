@@ -1087,7 +1087,7 @@
  "help_hint": "Problemy zgłaszaj jako issue na GitHubie, a życzenia jako dyskusję – nic nie zginie, a każdy widzi stan.",
  "help_issue": "Zgłoś problem",
  "help_idea": "Zaproponuj pomysł",
- "help_discord": "Społeczność na Discordzie",
+ "help_discord": "Forum społeczności",
  "furn_name": "Nazwa (opcjonalnie)",
  "furn_mirror": "Odbij lustrzanie",
  "furn_mirror_hint": "Zamień lewo i prawo – sofa narożna w drugą stronę, szafka z drzwiami po drugiej stronie, zabudowa kuchenna w odbiciu.",
@@ -2382,6 +2382,9 @@
  "fx3d_hint": "Pokazuj pogodę, słońce, zwierzęta i ducha także w oknie 3D edytora (wył.: spokojne okno do rysowania)",
  "color_reset": "Przywróć",
  "facade_color": "Elewacja",
+ "roof_color": "Dach",
+ "floor_color": "Kolor podłogi",
+ "floor_color_shown": "Kolory podłóg widać tylko w przytulnych stylach – „3D obok” pokazuje teraz „Przytulny”. W widoku 3D: ⚙ → 🎨 Styl.",
  "style": "Styl",
  "style_ao": "Narożniki pokoju",
  "style_bg_bottom": "Tło na dole",
@@ -2660,5 +2663,13 @@
  "license_error_expired": "Okres próbny tego rozszerzenia się zakończył.",
  "pack_error_expired": "Okres próbny tego rozszerzenia się zakończył.",
  "module_preview": "Podgląd – zapis tylko z Supporter Pass",
- "module_preview_link": "Do Supporter Pass"
+ "module_preview_link": "Do Supporter Pass",
+ "room_cleaning_suggest": "Sugestia: użyj {name} (przypisany do tego obszaru)",
+ "mirror_3d": "3D w osobnym oknie",
+ "mirror_3d_hint": "Otwiera widok 3D w osobnym oknie, np. na drugi ekran. Każda zmiana w planie pojawia się tam od razu; meble i urządzenia można tam też przeciągać i wybierać.",
+ "mirror_blocked": "Przeglądarka zablokowała nowe okno. Zezwól na wyskakujące okna dla Home Assistant i ponownie dotknij „3D w osobnym oknie”.",
+ "mirror_wait": "Czekam na edytor … W edytorze dotknij „3D w osobnym oknie”.",
+ "mirror_gone": "Edytor jest zamknięty. To okno pokazuje ostatni stan.",
+ "mirror_fullscreen": "Pełny ekran",
+ "mirror_fullscreen_hint": "Widok 3D wypełnia cały ekran (Esc kończy)"
 }

@@ -335,8 +335,11 @@ export function moduleSize(f: Pick<SolarField, "portrait" | "module_w" | "module
 
 /** Modules in each row: the layout (rows of their own length) or `cols` in every row. */
 export function rowCounts(f: Pick<SolarField, "rows" | "cols" | "layout">): number[] {
-  if (f.layout?.length) return f.layout.map((n) => Math.max(0, Math.min(60, Math.round(n))));
-  return Array.from({ length: Math.max(1, f.rows) }, () => Math.max(1, f.cols));
+  // at most 40 rows of 60, as the form allows: a plan from elsewhere with a huge field (or NaN) must not freeze the editor
+  if (f.layout?.length) return f.layout.slice(0, 40).map((n) => Math.max(0, Math.min(60, Math.round(n) || 0)));
+  const rows = Math.max(1, Math.min(40, Math.round(f.rows) || 1));
+  const cols = Math.max(1, Math.min(60, Math.round(f.cols) || 1));
+  return Array.from({ length: rows }, () => cols);
 }
 
 /** Tilt of a field's modules in radians: frames on flat ground (15° by default), away from a wall (0 by default). */

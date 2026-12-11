@@ -13,9 +13,9 @@ Lights glow in their colours, blinds move, doors open, cameras watch, energy flo
 [![Home Assistant Marketplace](https://img.shields.io/badge/Marketplace-default-41BDF5?logo=homeassistant&logoColor=white)](https://www.home-assistant.io/integrations/marketplace/)
 [![Free & open source](https://img.shields.io/badge/free-open%20source%20(MIT)-2ea44f)](https://github.com/Mastershort/neonplan3d/blob/main/LICENSE)
 [![Runs locally](https://img.shields.io/badge/cloud-none%20needed-8a2be2)](#privacy)
-[![Discord](https://img.shields.io/badge/Discord-community-5865F2?logo=discord&logoColor=white)](https://discord.gg/SSdVVFsev7)
+[![Community forum](https://img.shields.io/badge/forum-community.neonplan.app-00e5ff)](https://community.neonplan.app)
 
-**[▶️ Try the online demo](https://neonplan3d.mastershort.de/)** · **[📖 Manual](https://neonplan.app/manual/)** · **[📖 Anleitung](https://neonplan.app/de/anleitung/)** · **[💬 Discord](https://discord.gg/SSdVVFsev7)**
+**[▶️ Try the online demo](https://neonplan3d.mastershort.de/)** · **[📖 Manual](https://neonplan.app/manual/)** · **[📖 Anleitung](https://neonplan.app/de/anleitung/)** · **[💬 Community forum](https://community.neonplan.app)**
 
 ## Neon was just the beginning.
 
@@ -260,8 +260,8 @@ NeonPlan 3D stores the plans, their pictures and the packs in Home Assistant's `
 
 ## 💬 Ideas, questions and bugs
 
-- **Ideas and voting:** [Discussions → Ideas](https://github.com/Mastershort/neonplan3d/discussions/categories/ideas)
-- **Questions:** [Discussions → Q&A](https://github.com/Mastershort/neonplan3d/discussions/categories/q-a) or the [Discord](https://discord.gg/SSdVVFsev7)
+- **Questions:** [NeonPlan Community → Help](https://community.neonplan.app/c/help) – English or German, posts are translated automatically
+- **Ideas and voting:** [NeonPlan Community → Ideas & Wishes](https://community.neonplan.app/c/ideas)
 - **Bugs:** [open an issue](https://github.com/Mastershort/neonplan3d/issues/new/choose)
 - **What changed:** [Changelog](https://github.com/Mastershort/neonplan3d/blob/main/CHANGELOG.md) · [Releases](https://github.com/Mastershort/neonplan3d/releases)
 

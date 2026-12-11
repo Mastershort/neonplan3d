@@ -24,7 +24,10 @@ jobs:
       - name: Build and check budgets
         run: npm run build
       - name: Committed bundles are up to date
-        run: git diff --exit-code -- ../custom_components/neonplan3d/frontend
+        # (also new or deleted files: the 3D bundle's split-off chunks carry a hash in their name)
+        run: |
+          git diff --exit-code -- ../custom_components/neonplan3d/frontend
+          git status --porcelain -- ../custom_components/neonplan3d/frontend | tee /dev/stderr | (! grep -q .)
 
   python:
     runs-on: ubuntu-latest

@@ -1087,7 +1087,7 @@
  "help_hint": "Meld problemen als issue op GitHub en wensen als discussie – zo gaat niets verloren en ziet iedereen de stand van zaken.",
  "help_issue": "Probleem melden",
  "help_idea": "Idee voorstellen",
- "help_discord": "Community op Discord",
+ "help_discord": "Communityforum",
  "furn_name": "Naam (optioneel)",
  "furn_mirror": "Spiegelen",
  "furn_mirror_hint": "Links en rechts omwisselen – de hoekbank andersom, de kast met de deur aan de andere kant, het keukenblok gespiegeld.",
@@ -2382,6 +2382,9 @@
  "fx3d_hint": "Weer, zon, huisdieren en spook ook in het 3D-venster van de editor tonen (uit: een rustig venster om te tekenen)",
  "color_reset": "Herstellen",
  "facade_color": "Gevel",
+ "roof_color": "Dak",
+ "floor_color": "Vloerkleur",
+ "floor_color_shown": "Vloerkleuren zie je alleen in de huiselijke stijlen – „3D ernaast” toont nu „Huiselijk”. In de 3D-weergave: ⚙ → 🎨 Stijl.",
  "style": "Stijl",
  "style_ao": "Kamerhoeken",
  "style_bg_bottom": "Achtergrond onder",
@@ -2660,5 +2663,13 @@
  "license_error_expired": "De proefperiode van deze uitbreiding is afgelopen.",
  "pack_error_expired": "De proefperiode van deze uitbreiding is afgelopen.",
  "module_preview": "Voorbeeld – opslaan alleen met de Supporter Pass",
- "module_preview_link": "Naar de Supporter Pass"
+ "module_preview_link": "Naar de Supporter Pass",
+ "room_cleaning_suggest": "Voorstel: {name} gebruiken (gekoppeld aan deze ruimte)",
+ "mirror_3d": "3D in eigen venster",
+ "mirror_3d_hint": "Opent de 3D-weergave in een eigen venster, bijv. voor een tweede scherm. Elke wijziging in het plan verschijnt daar meteen; meubels en apparaten kun je daar ook slepen en kiezen.",
+ "mirror_blocked": "De browser heeft het nieuwe venster geblokkeerd. Sta pop-ups toe voor Home Assistant en tik nogmaals op „3D in eigen venster”.",
+ "mirror_wait": "Wachten op de editor … Tik in de editor op „3D in eigen venster”.",
+ "mirror_gone": "De editor is gesloten. Dit venster toont de laatste stand.",
+ "mirror_fullscreen": "Volledig scherm",
+ "mirror_fullscreen_hint": "De 3D-weergave vult het hele scherm (Esc beëindigt dit)"
 }

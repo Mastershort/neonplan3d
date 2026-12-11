@@ -115,6 +115,7 @@ def test_payload_has_counts_and_ids_only() -> None:
         "lang",
         "packs",
         "pro",
+        "modules",
         "plan",
         "clients",
         "errors",
@@ -239,3 +240,18 @@ async def test_daily_report_and_delete(hass: HomeAssistant, hass_ws_client, aioc
     assert aioclient_mock.mock_calls[-1][2] == {"id": report_id}
     assert result["result"]["enabled"] is False and result["result"]["can_delete"] is False
     assert reporter.state["id"] is None
+
+
+def test_module_states_tell_approved_from_waiting_code() -> None:
+    code = "export default {api: 1};"
+    sha = __import__("hashlib").sha256(code.encode("utf-8")).hexdigest()
+    packs = [
+        {"id": "mastershort.pro_timetravel", "release": 2, "module": {"api": 1, "code": code}, "approved": sha},
+        {"id": "mastershort.window_watch", "release": 4, "module": {"api": 1, "code": code}},
+        {"id": "mastershort.pro_energy", "features": ["energy_pro"]},
+        {"id": "studio.own", "module": {"api": 1, "code": code}, "approved": sha},
+    ]
+    assert diag.module_states(packs) == ["mastershort.pro_timetravel.r2.ok", "mastershort.window_watch.r4.wait"]
+    # an update whose code differs from the approved one waits again
+    packs[0]["approved"] = "old"
+    assert diag.module_states(packs)[0] == "mastershort.pro_timetravel.r2.wait"

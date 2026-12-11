@@ -197,7 +197,7 @@ test("replay: nothing can be switched – service calls throw and never reach Ho
     ["ws", "history/history_during_period"],
     ["sub", "neonplan3d/building/subscribe"],
   ]);
-  for (const type of WS_ALLOWED) assert.ok(/\/(get|list|history|history_during_period|statistics_during_period)$/.test(type), type);
+  for (const type of WS_ALLOWED) assert.ok(/\/(get|list|code|history|history_during_period|statistics_during_period)$/.test(type), type);
 });
 
 test("replay: history rows for the motion trail come from the fetched history", () => {

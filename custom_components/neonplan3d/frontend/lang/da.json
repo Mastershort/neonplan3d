@@ -1087,7 +1087,7 @@
  "help_hint": "Rapportér venligst problemer som GitHub-issue og ønsker som diskussion – intet går tabt, og alle kan se status.",
  "help_issue": "Rapportér et problem",
  "help_idea": "Foreslå en idé",
- "help_discord": "Fællesskab på Discord",
+ "help_discord": "Fællesskabsforum",
  "furn_name": "Navn (valgfrit)",
  "furn_mirror": "Spejlvend",
  "furn_mirror_hint": "Byt om på venstre og højre – L-sofaen den anden vej, skabet med døren i den anden side, køkkenrækken spejlvendt.",
@@ -2382,6 +2382,9 @@
  "fx3d_hint": "Vis også vejr, sol, kæledyr og spøgelse i editorens 3D-rude (fra: en rolig rude til at tegne i)",
  "color_reset": "Nulstil",
  "facade_color": "Facade",
+ "roof_color": "Tag",
+ "floor_color": "Gulvfarve",
+ "floor_color_shown": "Gulvfarver vises kun i de hyggelige stile – »3D ved siden af« viser nu »Hyggelig«. I 3D-visningen: ⚙ → 🎨 Stil.",
  "style": "Stil",
  "style_ao": "Rumhjørner",
  "style_bg_bottom": "Baggrund nederst",
@@ -2660,5 +2663,13 @@
  "license_error_expired": "Prøveperioden for denne udvidelse er udløbet.",
  "pack_error_expired": "Prøveperioden for denne udvidelse er udløbet.",
  "module_preview": "Forhåndsvisning – gem kun med Supporter Pass",
- "module_preview_link": "Til Supporter Pass"
+ "module_preview_link": "Til Supporter Pass",
+ "room_cleaning_suggest": "Forslag: brug {name} (knyttet til dette område)",
+ "mirror_3d": "3D i eget vindue",
+ "mirror_3d_hint": "Åbner 3D-visningen i et eget vindue, f.eks. til en anden skærm. Hver ændring i planen vises der med det samme; møbler og enheder kan også trækkes og vælges der.",
+ "mirror_blocked": "Browseren blokerede det nye vindue. Tillad pop op-vinduer for Home Assistant, og tryk igen på “3D i eget vindue”.",
+ "mirror_wait": "Venter på editoren … Tryk i editoren på “3D i eget vindue”.",
+ "mirror_gone": "Editoren er lukket. Dette vindue viser den seneste tilstand.",
+ "mirror_fullscreen": "Fuld skærm",
+ "mirror_fullscreen_hint": "3D-visningen fylder hele skærmen (Esc afslutter)"
 }

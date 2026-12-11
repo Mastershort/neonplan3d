@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { emptyBuilding, newFloor, type Room, type RoofSection } from "../model.ts";
+import { emptyBuilding, newFloor, type Room, type RoofSection, type Vec2 } from "../model.ts";
 import { DEG } from "./geo.ts";
 import { proposeDormer } from "../roof-sections.ts";
 import { roofFaces } from "../solar.ts";
 import { buildRoof, roofFloor } from "./roof.ts";
+import { setNaturalPalette } from "./palette.ts";
+import { Color } from "three";
 
 const rect = (id: string, x1: number, z1: number): Room => ({ id, name: id, area_id: null, points: [[0, 0], [x1, 0], [x1, z1], [0, z1]], floor_material: "wood" });
 
@@ -283,4 +285,89 @@ test("a roof drawn under another one shows nothing of its overhang where the edg
     beside++;
   }
   assert.ok(beside > 0);
+});
+
+test("the roof takes the house's roof colour and a gable the facade colour, in the homely styles only (#1108)", () => {
+  const colours = (natural: boolean, opts: { roof?: number; facade?: number } = {}) => {
+    setNaturalPalette(natural, opts);
+    try {
+      const c = buildRoof(house("gable"))[0].solid.c;
+      const out = new Set<string>();
+      for (let i = 0; i < c.length; i += 3) out.add(new Color(c[i], c[i + 1], c[i + 2]).getHexString());
+      return out;
+    } finally {
+      setNaturalPalette(false);
+    }
+  };
+  const red = new Color(0xb03a2e).getHexString();
+  const green = new Color(0x2e7d32).getHexString();
+  // neon and the plain homely roof: no red
+  assert.ok(!colours(false).has(red));
+  assert.ok(!colours(true).has(red));
+  const own = colours(true, { roof: 0xb03a2e, facade: 0x2e7d32 });
+  assert.ok(own.has(red), [...own].join(" "));
+  assert.ok(own.has(green), "the gable takes the facade colour");
+  // the neon look ignores both
+  const neon = colours(false, { roof: 0xb03a2e, facade: 0x2e7d32 });
+  assert.ok(!neon.has(red) && !neon.has(green));
+});
+
+test("a dormer's front and cheeks carry the direction they face, so they turn into glass like outer walls (#1431)", () => {
+  const section: RoofSection = { id: "s", x0: -0.24, z0: -0.24, x1: 8.24, z1: 6.24, shape: "gable", axis: "x", eave_a: 3.7, eave_b: 3.7, pitch_a: 40, pitch_b: 40, base: 3.7 };
+  // the dormer set 10 cm in front of the room's wall: no floor wall in its plane, its front is the roof's own
+  const d = proposeDormer(section, "a", "d", 4);
+  const b = emptyBuilding();
+  b.settings.wall_exterior = 0.24;
+  b.floors = [{ ...newFloor("og", "OG", 2.75), rooms: [{ ...rect("a", 8, 6) }] }];
+  b.settings.roof = { type: "custom", pitch: 40, overhang: 0.4, sections: [section, { ...d, z0: d.z0 - 0.1 }] };
+  const part = buildRoof(b).find((p) => p.cheeks)!;
+  const { cheeks, cheekDirs } = part;
+  assert.ok(cheeks && cheekDirs);
+  // every triangle of the front (in its plane) and of the two cheeks is in the bucket of its outward direction
+  const seen = new Set<string>();
+  for (let i = 0; i < cheeks.p.length; i += 9) {
+    const xs: number[] = [cheeks.p[i], cheeks.p[i + 3], cheeks.p[i + 6]];
+    const zs: number[] = [cheeks.p[i + 2], cheeks.p[i + 5], cheeks.p[i + 8]];
+    const fold: number = cheeks.f[i / 3];
+    assert.ok(fold >= 32 && fold < 48, `fold ${fold}`);
+    const dir: Vec2 = cheekDirs[fold - 32];
+    const flat = (v: number[]) => Math.max(...v) - Math.min(...v) < 1e-6;
+    if (flat(zs)) {
+      assert.deepEqual(dir.map((v) => Math.round(v)), [0, -1], "the front faces out of the slope");
+      seen.add("front");
+    } else if (flat(xs)) {
+      assert.deepEqual(dir.map((v) => Math.round(v)), [xs[0] < 4 ? -1 : 1, 0], "a cheek faces away from the dormer");
+      seen.add(xs[0] < 4 ? "left" : "right");
+    }
+  }
+  assert.deepEqual([...seen].sort(), ["front", "left", "right"]);
+  // a roof without dormers: nothing changes
+  b.settings.roof.sections = [section];
+  assert.ok(buildRoof(b).every((p) => !p.cheeks && !p.cheekDirs));
+});
+
+test("a flat-roofed bay jutting out over the eave interrupts the main roof's gutter, which no longer runs through it (#1385)", () => {
+  const section: RoofSection = { id: "s", x0: 0, z0: 0, x1: 12, z1: 10, shape: "gable", axis: "x", eave_a: 4, eave_b: 4, pitch_a: 35, pitch_b: 35, base: 4 };
+  const bay: RoofSection = { id: "e", x0: 4, z0: -0.8, x1: 8, z1: 3, shape: "flat", axis: "x", eave_a: 5.6, eave_b: 5.6, pitch_a: 6, pitch_b: 6, base: 5.2 };
+  const b = emptyBuilding();
+  b.floors = [{ ...newFloor("og", "OG", 4), rooms: [{ ...rect("a", 12, 10) }] }];
+  b.settings.roof = { type: "custom", pitch: 35, overhang: 0.4, sections: [section, bay] };
+  // the main roof's front eave: the lines along the front at the edge of its overhang (the bay's own lie further out)
+  const eave = (): [number, number][] =>
+    buildRoof(b).flatMap((part) => {
+      const out: [number, number][] = [];
+      const p = part.lines.p;
+      for (let i = 0; i < p.length; i += 6)
+        if (Math.abs(p[i + 2] + 0.4) < 1e-6 && Math.abs(p[i + 5] + 0.4) < 1e-6) out.push([Math.min(p[i], p[i + 3]), Math.max(p[i], p[i + 3])]);
+      return out;
+    });
+  const lines = eave();
+  assert.ok(lines.length > 0, "the eave is drawn");
+  for (const [a, c] of lines) assert.ok(c <= 4 + 1e-6 || a >= 8 - 1e-6, `eave ${a.toFixed(2)} … ${c.toFixed(2)} runs through the bay`);
+  // on both sides of the bay it is still there
+  assert.ok(lines.some(([a, c]) => a < 1 && c > 3.9));
+  assert.ok(lines.some(([a, c]) => a < 8.1 && c > 11));
+  // without the bay the eave runs through as before
+  b.settings.roof.sections = [section];
+  assert.ok(eave().some(([a, c]) => a < 1 && c > 11));
 });

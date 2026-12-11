@@ -5,6 +5,8 @@ import type { Building, Furniture, EntityRef, FenceGate, Floor, LampMount, Openi
 import { centroid, inZone, outdoorZones, pointInPolygon } from "./model.ts";
 import { isRobotVacuum, packMotion, packScreen } from "./packs.ts";
 import type { HassEntity, HomeAssistant } from "./types.ts";
+// "Bildschirme live" lives in its own file (a module brings the same code); its helpers stay reachable here
+export { appColor, pictureRuleMatches } from "./screens-live.ts";
 
 export type DeviceKind =
   | "light"
@@ -1042,17 +1044,6 @@ const FURNITURE_NAMES: Record<string, RegExp> = {
 };
 const MEDIA_FURNITURE = new Set(["tv_board", "tv_wall"]);
 
-/** Whether a screen picture rule matches now: the state or attribute equals the value, or contains it (3+ chars); "*" always. */
-export function pictureRuleMatches(hass: HomeAssistant, rule: { entity: string; attribute?: string | null; state: string }): boolean {
-  const st = hass.states[rule.entity];
-  if (!st) return false;
-  const raw = rule.attribute ? st.attributes[rule.attribute] : st.state;
-  if (raw === undefined || raw === null) return false;
-  const value = String(raw).toLowerCase();
-  const want = rule.state.trim().toLowerCase();
-  return rule.state.trim() === "*" || value === want || (want.length >= 3 && value.includes(want));
-}
-
 /** Furniture with a screen that shows a media player: the built-in TVs, or a pack item with a screen part. */
 export function isMediaFurniture(type: string): boolean {
   return MEDIA_FURNITURE.has(type) || !!packScreen(type);
@@ -1062,9 +1053,16 @@ export function hasScreen(type: string): boolean {
   return isMediaFurniture(type) || type === "desk" || type === "fridge_smart";
 }
 
-/** Entities that ask before they are switched: placed devices and furniture links marked "confirm". */
-export function confirmEntities(hass: HomeAssistant, floors: readonly Floor[]): Set<string> {
+/** A sensor that senses someone (motion, occupancy, presence): its pin sends out waves instead of glowing like a lamp (#886). */
+export function sensesPresence(st: { entity_id: string; attributes?: Record<string, unknown> } | undefined): boolean {
+  return !!st && st.entity_id.startsWith("binary_sensor.") && ["motion", "occupancy", "presence"].includes(String(st.attributes?.device_class));
+}
+
+/** Entities that ask before they are switched: placed devices, furniture links and blinds marked "confirm". */
+export function confirmEntities(hass: HomeAssistant, floors: readonly Floor[], roofWindows: readonly RoofWindow[] = []): Set<string> {
   const out = new Set<string>();
+  // a roof window's blind marked "ask first" (#1425)
+  for (const w of roofWindows) if (w.confirm && w.cover && w.cover !== "none") out.add(w.cover);
   const links = furnitureEntities(hass, floors);
   const openings = floors.some((f) => f.openings.some((o) => o.confirm)) ? openingEntities(hass, floors) : null;
   for (const floor of floors) {
@@ -1325,20 +1323,6 @@ export function mediaScreenLit(st: HassEntity | undefined): boolean {
   if (!st) return false;
   if (st.state === "idle") return st.attributes.device_class === "tv";
   return ["playing", "paused", "buffering", "on"].includes(st.state);
-}
-
-/** Glow colour of a TV screen for the app that is running (brand colours of common apps). */
-export function appColor(st: HassEntity | undefined): [number, number, number] | null {
-  if (!st || st.state === "off" || st.state === "standby" || isUnavailable(st)) return null;
-  const a = st.attributes;
-  const text = `${a.app_name ?? ""} ${a.source ?? ""} ${a.app_id ?? ""}`.toLowerCase();
-  if (text.includes("netflix")) return [0.9, 0.04, 0.08];
-  if (text.includes("youtube")) return [1, 0.1, 0.15];
-  if (text.includes("prime") || text.includes("amazon")) return [0.1, 0.6, 0.95];
-  if (text.includes("disney")) return [0.2, 0.35, 1];
-  if (text.includes("spotify")) return [0.12, 0.85, 0.4];
-  if (text.includes("zdf") || text.includes("ard") || text.includes("mediathek")) return [1, 0.5, 0.1];
-  return [0.22, 0.88, 1];
 }
 
 /**

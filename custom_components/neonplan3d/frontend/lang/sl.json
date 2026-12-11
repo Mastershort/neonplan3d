@@ -1087,7 +1087,7 @@
  "help_hint": "Težave prijavi kot GitHub issue, želje pa kot razpravo (discussion) – nič se ne izgubi in vsak vidi stanje.",
  "help_issue": "Prijavi težavo",
  "help_idea": "Predlagaj idejo",
- "help_discord": "Skupnost na Discordu",
+ "help_discord": "Forum skupnosti",
  "furn_name": "Ime (izbirno)",
  "furn_mirror": "Zrcali",
  "furn_mirror_hint": "Zamenjaj levo in desno – sedežna garnitura L obratno, omara z vrati na drugi strani, kuhinjski niz zrcaljeno.",
@@ -2382,6 +2382,9 @@
  "fx3d_hint": "Vreme, sonce, hišne ljubljenčke in duha prikaži tudi v 3D-oknu urejevalnika (izklop: mirno okno za risanje)",
  "color_reset": "Ponastavi",
  "facade_color": "Fasada",
+ "roof_color": "Streha",
+ "floor_color": "Barva tal",
+ "floor_color_shown": "Barve tal so vidne le v domačnih slogih – »3D ob strani« zdaj kaže »Domačen«. V 3D pogledu: ⚙ → 🎨 Slog.",
  "style": "Slog",
  "style_ao": "Koti prostora",
  "style_bg_bottom": "Ozadje spodaj",
@@ -2660,5 +2663,13 @@
  "license_error_expired": "Preizkus te razširitve se je iztekel.",
  "pack_error_expired": "Preizkus te razširitve se je iztekel.",
  "module_preview": "Predogled – shranjevanje samo s Supporter Pass",
- "module_preview_link": "K Supporter Pass"
+ "module_preview_link": "K Supporter Pass",
+ "room_cleaning_suggest": "Predlog: uporabi {name} (dodeljen temu območju)",
+ "mirror_3d": "3D v lastnem oknu",
+ "mirror_3d_hint": "Odpre 3D-pogled v lastnem oknu, npr. za drugi zaslon. Vsaka sprememba v načrtu se tam takoj pokaže; pohištvo in naprave lahko tudi tam vlečete in izbirate.",
+ "mirror_blocked": "Brskalnik je blokiral novo okno. Dovolite pojavna okna za Home Assistant in znova tapnite »3D v lastnem oknu«.",
+ "mirror_wait": "Čakam na urejevalnik … V urejevalniku tapnite »3D v lastnem oknu«.",
+ "mirror_gone": "Urejevalnik je zaprt. To okno kaže zadnje stanje.",
+ "mirror_fullscreen": "Celoten zaslon",
+ "mirror_fullscreen_hint": "3D-pogled zapolni celoten zaslon (Esc konča)"
 }

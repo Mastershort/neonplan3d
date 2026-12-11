@@ -1,9 +1,9 @@
 // What a room does in one go: "everything off" (from its panel or by voice) and the robot vacuum sent to clean it
 // (the room's own script or button for that, set in the editor).
 
-import { favoriteCall, isUnavailable, roomPanelEntities } from "./devices.ts";
+import { entityAreaId, favoriteCall, isUnavailable, roomPanelEntities } from "./devices.ts";
 import { inZone, isLamp, type Floor, type Room } from "./model.ts";
-import type { HomeAssistant } from "./types.ts";
+import type { HassEntity, HomeAssistant } from "./types.ts";
 
 export interface ServiceCall {
   domain: string;
@@ -57,8 +57,42 @@ export function callCount(calls: readonly ServiceCall[]): number {
 export function cleaningCall(hass: HomeAssistant, room: Room): ServiceCall | null {
   const id = room.cleaning;
   if (!id || !hass.states[id]) return null;
+  // a robot that cleans by Home Assistant area is sent to the room's area (#1209)
+  if (id.startsWith("vacuum.")) return room.area_id && canCleanArea(hass.states[id]) ? { domain: "vacuum", service: "clean_area", data: { entity_id: id, cleaning_area_id: [room.area_id] } } : null;
   const [domain, service] = favoriteCall(id);
   return { domain, service, data: { entity_id: id } };
+}
+
+/** VacuumEntityFeature.CLEAN_AREA: the robot's integration maps its rooms to Home Assistant areas. */
+const CLEAN_AREA = 16384;
+
+/** A robot vacuum that cleans by Home Assistant area (vacuum.clean_area). */
+export function canCleanArea(st: HassEntity | undefined): boolean {
+  return !!st && st.entity_id.startsWith("vacuum.") && ((Number(st.attributes.supported_features) || 0) & CLEAN_AREA) !== 0;
+}
+
+/** The areas a robot has rooms mapped to (the entity registry's options; admins only), empty when unknown. */
+async function mappedAreas(hass: HomeAssistant, vacuum: string): Promise<Set<string>> {
+  try {
+    const entry = await hass.callWS<{ options?: { vacuum?: { area_mapping?: Record<string, unknown> } } }>({ type: "config/entity_registry/get", entity_id: vacuum });
+    const map = entry.options?.vacuum?.area_mapping ?? {};
+    return new Set(Object.entries(map).filter(([, segments]) => Array.isArray(segments) && segments.length > 0).map(([area]) => area));
+  } catch {
+    return new Set();
+  }
+}
+
+/**
+ * The robot to suggest for a room's area: one with rooms mapped to it; with several, the one on the area's floor.
+ * Only a suggestion: the editor never replaces or removes what was chosen (#1209).
+ */
+export async function vacuumForArea(hass: HomeAssistant, areaId: string): Promise<string | null> {
+  const robots = Object.values(hass.states).filter(canCleanArea);
+  const maps = await Promise.all(robots.map((st) => mappedAreas(hass, st.entity_id)));
+  const mapped = robots.filter((_, i) => maps[i].has(areaId)).map((st) => st.entity_id);
+  const floor = hass.areas?.[areaId]?.floor_id;
+  const same = floor ? mapped.find((id) => hass.areas?.[entityAreaId(hass, id) ?? ""]?.floor_id === floor) : undefined;
+  return same ?? mapped[0] ?? null;
 }
 
 /** The plan room of a Home Assistant area (where a tablet hangs): the first indoor room linked to it. */

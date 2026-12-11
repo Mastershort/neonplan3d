@@ -1087,7 +1087,7 @@
  "help_hint": "Meld problem som eit GitHub-issue og ønske som ein diskusjon – då blir ingenting borte, og alle ser status.",
  "help_issue": "Meld eit problem",
  "help_idea": "Foreslå ein idé",
- "help_discord": "Fellesskap på Discord",
+ "help_discord": "Fellesskapsforum",
  "furn_name": "Namn (valfritt)",
  "furn_mirror": "Spegelvend",
  "furn_mirror_hint": "Byt venstre og høgre – L-sofaen andre vegen, skapet med døra på den andre sida, kjøkkenbenken spegelvend.",
@@ -2382,6 +2382,9 @@
  "fx3d_hint": "Vis vêr, sol, kjæledyr og spøkelse òg i 3D-ruta til redigeringa (av: ei roleg rute å teikne i)",
  "color_reset": "Tilbakestill",
  "facade_color": "Fasade",
+ "roof_color": "Tak",
+ "floor_color": "Golvfarge",
+ "floor_color_shown": "Golvfargar syner berre i dei koselege stilane – «3D ved sida av» viser no «Koseleg». I 3D-visinga: ⚙ → 🎨 Stil.",
  "style": "Stil",
  "style_ao": "Romhjørner",
  "style_bg_bottom": "Bakgrunn nederst",
@@ -2660,5 +2663,13 @@
  "license_error_expired": "Prøveperioden for denne utvidinga er ute.",
  "pack_error_expired": "Prøveperioden for denne utvidinga er ute.",
  "module_preview": "Førehandsvising – lagre berre med Supporter Pass",
- "module_preview_link": "Til Supporter Pass"
+ "module_preview_link": "Til Supporter Pass",
+ "room_cleaning_suggest": "Forslag: bruk {name} (kopla til dette området)",
+ "mirror_3d": "3D i eige vindauge",
+ "mirror_3d_hint": "Opnar 3D-visinga i eit eige vindauge, t.d. for ein ekstra skjerm. Kvar endring i planen syner der med ein gong; møblar og einingar kan òg dragast og veljast der.",
+ "mirror_blocked": "Nettlesaren blokkerte det nye vindauget. Tillat sprettoppvindauge for Home Assistant og trykk på «3D i eige vindauge» igjen.",
+ "mirror_wait": "Ventar på redigeringsverktøyet … Trykk på «3D i eige vindauge» i redigeringsverktøyet.",
+ "mirror_gone": "Redigeringsverktøyet er lukka. Dette vindauget syner siste tilstand.",
+ "mirror_fullscreen": "Fullskjerm",
+ "mirror_fullscreen_hint": "3D-visinga fyller heile skjermen (Esc avsluttar)"
 }

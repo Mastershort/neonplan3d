@@ -158,6 +158,7 @@ Ein ausgewählter Raum zeigt rechts:
 - **Name** und **Bereich**: Die Verknüpfung mit einem Home-Assistant-Bereich ist das Wichtigste. Darüber findet NeonPlan 3D Lichter, Rollläden, Sensoren und Szenen des Raums.
 - **Name verschieben (seit 3.2):** Links neben dem Namen des ausgewählten Raums steht im Plan ein kleiner Griff ✥. Zieh ihn, und der Name steht woanders – im Plan und in 3D, etwa wenn sich bei vielen kleinen Räumen die Namen verdecken. Er wandert mit, wenn du den Raum verschiebst. Doppelt tippen auf den Griff oder **Namen zurück in die Raummitte** setzt ihn zurück. Wie groß die Namen in 3D sind, stellst du unter **⚙ Einstellungen → Haus → Größe der Raumnamen in 3D** ein (50–200 %).
 - **Bodenbelag**: Holz, Eiche, Fliesen, Teppich, Stein oder Beton erscheinen in 3D als dezentes Muster.
+- **Bodenfarbe** (neu): färbt den Boden des Raums in den wohnlichen Stilen, das Muster des Belags bleibt darunter sichtbar – dunkle Fliesen, graues Laminat, ein blauer Teppich. ↺ nimmt wieder die Farbe des Belags. Im Neon-Look bleibt der Boden Neon.
 - **Ansicht als Start des Raums**: Schalte **3D daneben** ein, dreh und zoom den Raum so, wie er sich zeigen soll, und tippe den Knopf. Tippst du den Raum später in 3D an, fliegt die Kamera genau dorthin – Blickwinkel, Zoom und Bildausschnitt. ↺ nimmt das zurück, dann wird der Raum wieder von oben gezeigt.
 - Die **ID** des Raums für die Karten-Option `room:` (antippen kopiert sie).
 - **Deckenhöhe**: leer = Raumhöhe der Etage. Mit eigener Höhe enden die Wände des Raums dort (außer ein Nachbarraum ist höher), und Deckenleuchten hängen an dieser Decke – etwa 2,5 m im Wohnraum neben einer 5 m hohen Garage auf derselben Etage.
@@ -399,7 +400,7 @@ Kameras platzierst du wie jedes Gerät. Danach:
 - **Montage:** Wand mit Blickrichtung oder Decke als Dome, der rundum schaut.
 - Im Plan zeigt ein **Kegel**, wohin die Kamera schaut. Der **Griff an der Spitze** dreht die Kamera und setzt zugleich die Reichweite.
 - **Sichtwinkel (°)**, **Reichweite (m)** und **Neigung nach unten (°)** stellst du auch als Zahl ein.
-- **Sichtkegel in 3D zeigen** lässt sich je Kamera abschalten. In 3D endet der Kegel an der ersten Wand: Eine Innenkamera sieht nicht durch die Wand in den Nachbarraum.
+- **Sichtkegel in 3D zeigen** lässt sich je Kamera abschalten. In 3D endet der Kegel an der ersten Wand: Eine Innenkamera sieht nicht durch die Wand in den Nachbarraum. Auf der Qualitätsstufe **Tablet**, die NeonPlan auf schwachen Geräten von selbst wählt, zeichnet die 3D-Ansicht keine Sichtkegel; mit **Hoch** (⚙ → Qualität) erscheinen sie wieder.
 
 In 3D hängt die Kamera als kleines Modell an der Wand oder Decke, ihr Sichtfeld liegt als Kegel auf dem Boden. Meldet ein Bewegungs- oder Präsenzsensor der Kamera Bewegung, wird der Kegel rot.
 
@@ -449,6 +450,8 @@ Mit **Draußen → Außen** ziehst du Rasen, Terrasse, Weg, Einfahrt, Beet, Heck
 - Oben in der 3D-Hälfte schaltest du zwischen **Wände hoch** und **Schnitt**. Daneben steht **Effekte**: aus = kein Wetter, keine Sonne, keine Haustiere und kein Geist in der 3D-Hälfte, ein ruhiges Fenster zum Zeichnen. **Namen** (seit 3.2) blendet die Raumnamen in der 3D-Hälfte aus, wenn sie bei vielen Räumen die Sicht verstellen. Das Gerät merkt sich beide Schalter; die eigentliche 3D-Ansicht bleibt davon unberührt.
 - Ein Möbel oder Gerät kannst du auch in der 3D-Hälfte antippen und ziehen. Unten erscheint dann eine Leiste mit Breite, Tiefe, Höhe, Höhe über Boden, Drehung und Löschen.
 - Ohne Stecknadel klappt die Seitenleiste neben der 3D-Ansicht ein, sobald du dort etwas antippst, und öffnet sich über der 3D-Hälfte; **‹** am rechten Rand holt sie zurück. Mit **📌 Angeheftet** bleibt sie daneben stehen und klappt nur mit **Einklappen** ein.
+
+**3D in eigenem Fenster (neu in 4.2):** Mit zwei Bildschirmen öffnet **3D in eigenem Fenster** (am selben Ort wie **3D daneben**) die 3D-Ansicht in einem eigenen Browserfenster. Zieh es auf den zweiten Bildschirm und tippe unten rechts **Vollbild**. Das Fenster zeigt nur das Haus, ohne die Seitenleiste von Home Assistant; daneben schaltest du zwischen **Wände hoch** und **Schnitt** um. Der Editor hat dann die ganze Breite für den Plan, und jede Änderung erscheint im 3D-Fenster sofort, noch bevor du speicherst. Was du im Plan wählst, ist dort markiert; die Kamera bleibt, wo du sie hingedreht hast. Möbel und Geräte kannst du auch im 3D-Fenster antippen und ziehen. Schließt du den Editor, bleibt das Fenster mit dem letzten Stand stehen. Blockiert der Browser das Fenster, erlaube Pop-ups für Home Assistant.
 
 ### 4.19 Dach
 
@@ -573,7 +576,7 @@ Eine Installation kann mehrere Grundrisse haben: das Haus, die Garage, das Garte
 - **Verwalten:** In derselben Liste änderst du den Namen, wählst ein Symbol (🏠 🏡 🏢 🏖️ …), sortierst mit ↑ ↓ und öffnest mit **Öffnen**. 🗑 legt einen Grundriss in den **Papierkorb**: Er bleibt 30 Tage wiederherstellbar, erst dann wird er gelöscht. Der erste Grundriss lässt sich nicht löschen. Neben jedem Grundriss steht seine ID für die Dashboard-Karte.
 - **Alle Grundrisse:** In der Auswahl zeigt **▦ Alle Grundrisse** eine Kachel pro Grundriss mit den Lichtern, die an sind, offenen Fenstern und Türen, der Temperatur und Warnungen. Ein Tipp öffnet ihn.
 - **Warnungen von überall:** Meldet der Wassermelder im Gartenhaus etwas, während das Haus offen ist, erscheint oben „Gartenhaus: Werkstatt · Wasser …“ mit **Ansehen**. Das springt direkt in den Raum. Am Knopf der Auswahl steht die Zahl der Warnungen.
-- **Das Grundstück:** Unter ⚙ → 🏘 Grundrisse → **Grundstück** stellst du die anderen Gebäude neben das Haus: Haken setzen, in der Draufsicht an ihren Platz ziehen (Raster 0,5 m), mit ↺ ↻ in 15°-Schritten oder mit **90°** drehen. Ohne Haken steht ein Grundriss woanders, etwa die Ferienwohnung. Dann zeigt **🏘 Grundstück** in der Auswahl alle Gebäude zusammen in 3D, mit Licht, Geräten und Warnungen. Ein Tipp auf einen Raum eines Nebengebäudes öffnet dessen Grundriss in diesem Raum. Die Grundstücks-Ansicht ist zum Ansehen und Bedienen da; bearbeitet wird jeder Grundriss für sich. Jedes Gebäude bringt sein eigenes Dach mit.
+- **Das Grundstück:** Unter ⚙ → 🏘 Grundrisse → **Grundstück** stellst du die anderen Gebäude neben das Haus: Haken setzen, in der Draufsicht an ihren Platz ziehen (Raster 0,5 m), mit ↺ ↻ in 15°-Schritten oder mit **90°** drehen. Ohne Haken steht ein Grundriss woanders, etwa die Ferienwohnung. Dann zeigt **🏘 Grundstück** in der Auswahl alle Gebäude zusammen in 3D, mit Licht, Geräten und Warnungen. Ein Tipp auf einen Raum eines Nebengebäudes öffnet dessen Grundriss in diesem Raum. Die Grundstücks-Ansicht ist zum Ansehen und Bedienen da; bearbeitet wird jeder Grundriss für sich. Jedes Gebäude bringt sein eigenes Dach mit. Das Panel merkt sich auf jedem Gerät, was zuletzt zu sehen war, auch das Grundstück (seit 4.2). In der Handy-Ansicht wählst du Grundrisse und Grundstück unter **Mehr**.
 - **Live Presence** arbeitet mit einem Grundriss. Welchem, wählst du unten in der Liste.
 - **Durchsagen** finden Räume in allen Grundrissen. Ohne Raum gehen sie an die Grundrisse auf dem Grundstück, mit **Grundriss** (`plan:`) nur an einen.
 
@@ -844,7 +847,7 @@ data:
 
 **„da“ – der angetippte Raum.** Hast du in der 3D-Ansicht einen Raum geöffnet, meint „da“ diesen Raum: Auf dem Küchentablet ins Wohnzimmer getippt, dann „Mach da das Licht aus“ oder „Fernseher da aus“. „hier“ bleibt der Raum des Tablets.
 
-**Saugen und „Alles aus“ pro Raum.** Im Editor hat jeder Raum das Feld **Reinigung (Saugroboter)**: das Skript oder den Knopf, der deinen Roboter in diesen Raum schickt (die Raumreinigung deiner Roboter-Integration, z. B. ein Skript mit den Raum-Segmenten). Dann zeigt das Raumfenster **🧹 Saugen**, und per Sprache gehen „Saug hier“, „Saug die Küche“ oder „Saug da“. **⏻ Alles aus** im Raumfenster und per Sprache („Alles aus“, „Mach da alles aus“, „Alles aus in der Küche“) schaltet die Lichter und Ventilatoren des Raums aus, den Fernseher ab und hält laufende Lautsprecher an. Schaltsteckdosen nur, wenn im Plan eine Lampe daran hängt, damit nie der Kühlschrank ausgeht.
+**Saugen und „Alles aus“ pro Raum.** Im Editor hat jeder Raum das Feld **Reinigung (Saugroboter)**: das Skript oder den Knopf, der deinen Roboter in diesen Raum schickt (die Raumreinigung deiner Roboter-Integration, z. B. ein Skript mit den Raum-Segmenten). Seit 4.2 geht auch der Roboter selbst, wenn er in Home Assistant nach Bereichen saugt (seine Räume sind in Home Assistant den Bereichen zugeordnet): Er reinigt dann den Bereich des Raums. Ist einem Bereich ein Roboter zugeordnet und das Feld noch leer, schlägt der Editor ihn mit einem Knopf vor; eine schon getroffene Wahl ändert er nie. Dann zeigt das Raumfenster **🧹 Saugen**, und per Sprache gehen „Saug hier“, „Saug die Küche“ oder „Saug da“. **⏻ Alles aus** im Raumfenster und per Sprache („Alles aus“, „Mach da alles aus“, „Alles aus in der Küche“) schaltet die Lichter und Ventilatoren des Raums aus, den Fernseher ab und hält laufende Lautsprecher an. Schaltsteckdosen nur, wenn im Plan eine Lampe daran hängt, damit nie der Kühlschrank ausgeht.
 
 **Testen:** Im Abschnitt **🎙️ Sprachsteuerung** startet **🎙️ Mikrofon testen** eine Probe. Sie prüft der Reihe nach https, Mikrofon, Pegel und Assist. Sie zeigt auch, welchen Raum ein gesprochener Satz öffnen würde, und schaltet dabei nichts. Steht irgendwo ein ✖, steht daneben, was zu tun ist.
 
@@ -950,9 +953,9 @@ Den ESP32 kannst du danach weiterverwenden, am besten als ESPHome-Bluetooth-Prox
 | **Gestaltet** | Synthwave, Architekturmodell, Pastell, Warm / Holz & Papier |
 | **Eigene Stile** | Was du selbst angelegt hast (unten) |
 
-Lichter, offene Fenster und aktive Geräte behalten in jedem Stil ihre Signalfarbe, damit du auf einen Blick siehst, was los ist. Wandfarben und Fassade zeigen nur die wohnlichen Stile (siehe [4.4](#44-wände)).
+Lichter, offene Fenster und aktive Geräte behalten in jedem Stil ihre Signalfarbe, damit du auf einen Blick siehst, was los ist. Wandfarben, Bodenfarben, Fassade und Dach zeigen nur die wohnlichen Stile (siehe [4.4](#44-wände)).
 
-**Die Stile im Editor.** **⚙ Einstellungen → 🎨 Stile** zeigt oben das Haus groß im gewählten Stil, darunter jeden Stil als Kachel. **In „3D daneben“ zeigen** übernimmt ihn in die 3D-Ansicht neben dem Plan; dafür steht dort auch eine Stil-Auswahl neben **Effekte**. **Fassade** setzt die Farbe der Außenwände in den wohnlichen Stilen.
+**Die Stile im Editor.** **⚙ Einstellungen → 🎨 Stile** zeigt oben das Haus groß im gewählten Stil, darunter jeden Stil als Kachel. **In „3D daneben“ zeigen** übernimmt ihn in die 3D-Ansicht neben dem Plan; dafür steht dort auch eine Stil-Auswahl neben **Effekte**. **Fassade** setzt die Farbe der Außenwände und Giebel in den wohnlichen Stilen, **Dach** die Farbe des Dachs (neu; ohne eigene Farbe bleibt es schiefergrau).
 
 **Eigene Stile.** **＋ Als eigenen Stil anlegen** macht aus jedem Stil eine Kopie mit allen Einstellungen: Name, **Echte Materialien** oder eine eigene Farbpalette (Linien, dunkle und helle Flächen, Farbanteil, Grundhelligkeit, Kontrast), **Dunkler Stil – Linien leuchten**, **Abendstimmung**, **Bodenstruktur**, **Licht nach Richtung**, **Raumecken**, **Kontaktschatten unter Möbeln**, **Aktive Geräte farbig** und der Hintergrund oben und unten. Jede Änderung siehst du sofort im großen Bild. Eigene Stile stehen danach in jeder Stil-Liste (Ansicht, Karte, Vorlagen) und hören auf ihren Namen in der Sprachsteuerung.
 
@@ -1580,6 +1583,12 @@ buttons:                # eigene Knöpfe nur für diese Karte (ersetzen die aus 
     icon: window-shutter
     action: fire_dom_event   # navigate | more_info | service | fire_dom_event
     data: { browser_mod: { service: browser_mod.popup, data: { title: Rollos, content: { type: "custom:meine-rollo-karte" } } } }
+device_actions:         # seit 4.2: eigenes Antippen (tap) und langes Drücken (hold) pro Gerät; weggelassen = wie immer
+  media_player.tv:
+    tap: { action: navigate, target: /lovelace/fernbedienung }
+    hold: { action: more_info }        # ohne target: das Gerät selbst
+  light.flur:
+    tap: { action: none }              # Antippen tut nichts (Wischen dimmt weiter)
 heatmap: none           # none | temperature | humidity | co2 | values (Zahlen an den Raumnamen)
 room_panel: true        # Raum antippen öffnet das Raumfenster
 room_names: true
@@ -1676,7 +1685,7 @@ Das normale Backup von Home Assistant sichert NeonPlan 3D ebenfalls vollständig
 - Die Zeitreise liest den Verlauf aus dem Recorder von Home Assistant, nur für die Geräte des Plans. Personen und ihre Tracker liest sie nie.
 - Die **Ortung** wertet die Bluetooth-Signale nur in Home Assistant aus. Nichts darüber, wer wo ist, verlässt dein Haus.
 - **Hilf mit, NeonPlan besser zu machen (freiwillig, standardmäßig aus):** Unter **⚙ Einstellungen → 🛟 Hilf mit** kannst du anonyme Nutzungs- und Fehlerberichte einschalten. Wer sie noch nicht eingeschaltet hat, bekommt als Admin im Editor einmal einen Hinweis; **Ansehen** öffnet die Einstellung, **Nicht jetzt** blendet ihn auf diesem Gerät für immer aus. Dann geht höchstens einmal am Tag ein Bericht (und höchstens einmal pro Stunde ein Bündel Fehlermeldungen) an api.mastershort.de.
-  - **Gesendet wird:** eine zufällige Kennung (nicht die von Home Assistant, sie entsteht beim Einschalten), die Versionen von NeonPlan, Home Assistant und Python, die Sprache, die installierten Packs und Pro-Erweiterungen, Anzahlen aus dem Plan (Etagen, Räume, Möbel, verknüpfte Geräte, Kameras), Geräteart, Browser und System der Bildschirme mit Bildrate und Grafikklasse, wie oft welche Ansicht geöffnet wurde, und Fehlermeldungen von NeonPlan ohne Namen und Adressen.
+  - **Gesendet wird:** eine zufällige Kennung (nicht die von Home Assistant, sie entsteht beim Einschalten), die Versionen von NeonPlan, Home Assistant und Python, die Sprache, die installierten Packs und Pro-Erweiterungen (bei Modulen ihr Release und ob ihr Code freigegeben ist), Anzahlen aus dem Plan (Etagen, Räume, Möbel, verknüpfte Geräte, Kameras), Geräteart, Browser und System der Bildschirme mit Bildrate und Grafikklasse, wie oft welche Ansicht geöffnet wurde, und Fehlermeldungen von NeonPlan ohne Namen und Adressen.
   - **Nie gesendet werden:** Namen, Entitäten, Bereiche, die Form deines Grundrisses, IP-Adressen, die Kennung deiner Home-Assistant-Installation, Benutzernamen, dein Lizenzschlüssel – und nichts aus der Ortung.
   - **„Bericht ansehen“** zeigt genau den nächsten Bericht, bevor er gesendet wird. **„Daten löschen“** entfernt alles, was schon gesendet wurde. Ausschalten vergisst die Kennung.
 
@@ -1684,7 +1693,7 @@ Das normale Backup von Home Assistant sichert NeonPlan 3D ebenfalls vollständig
 
 ## 12. Häufige Fragen und Fehlerbehebung
 
-**Hilfe und Rückmeldung:** Einen Fehler meldest du am besten als [Issue auf GitHub](https://github.com/Mastershort/neonplan3d/issues/new/choose), eine Idee als [Diskussion](https://github.com/Mastershort/neonplan3d/discussions/categories/ideas). So geht nichts verloren, alle sehen den Stand, und du wirst in den Release-Notizen genannt, wenn es umgesetzt ist. Die beiden Knöpfe dafür stehen auch im Editor unten in der Seitenleiste und auf der Seite Erweiterungen.
+**Hilfe und Rückmeldung:** Einen Fehler meldest du am besten als [Issue auf GitHub](https://github.com/Mastershort/neonplan3d/issues/new/choose). Fragen und Ideen gehören in die [NeonPlan Community](https://community.neonplan.app). So geht nichts verloren, alle sehen den Stand, und du wirst in den Release-Notizen genannt, wenn es umgesetzt ist. Die beiden Knöpfe dafür stehen auch im Editor unten in der Seitenleiste und auf der Seite Erweiterungen.
 
 **Wie bekomme ich das neueste Update?**
 Einstellungen → System → Updates. Der Marketplace sucht nur alle paar Stunden nach neuen Versionen, deshalb fehlt ein frisches Update dort manchmal noch; dann etwas später noch einmal nachsehen. Mit HACS (Home Assistant vor 2026.11) geht es sofort: HACS → NeonPlan 3D → ⋮ → **Informationen aktualisieren** → **Herunterladen**. Danach Home Assistant neu starten und die Seite neu laden (Strg+F5, in der Companion-App: Einstellungen → Companion-App → Frontend-Cache zurücksetzen).

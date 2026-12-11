@@ -98,6 +98,8 @@ ROOM_SCHEMA = vol.Schema(
             None, vol.All([vol.Any(None, vol.All(str, vol.Length(max=16)))], vol.Length(max=MAX_POINTS))
         ),
         vol.Optional("wall_color"): vol.Any(None, vol.All(str, vol.Length(max=16))),
+        # colour of the room's floor over its material (homely styles, None = the material's own)
+        vol.Optional("floor_color"): vol.Any(None, vol.All(str, vol.Length(max=16))),
         # thickness of the wall on each edge in m (None = the building's exterior / interior thickness)
         vol.Optional("wall_thickness"): vol.All(
             [vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0.02, max=1.5)))],
@@ -837,7 +839,7 @@ FLOOR_SCHEMA = vol.Schema(
 )
 
 
-# the styles' text settings: the house's plan for day, evening and night, a helper entity, the facade colour
+# the styles' text settings: the house's plan for day, evening and night, a helper entity, the facade and roof colour
 _STYLE_TEXTS: dict[Any, Any] = {
     vol.Optional(key): vol.Any(None, vol.All(str, vol.Length(max=64)))
     for key in (
@@ -849,6 +851,7 @@ _STYLE_TEXTS: dict[Any, Any] = {
         "style_night_at",
         "style_entity",
         "facade_color",
+        "roof_color",
     )
 }
 

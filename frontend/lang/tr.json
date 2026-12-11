@@ -1388,7 +1388,7 @@
  "help_hint": "Sorunları GitHub'da issue, istekleri ise tartışma olarak bildir – böylece hiçbir şey kaybolmaz ve durum herkese açık olur.",
  "help_issue": "Sorun bildir",
  "help_idea": "Fikir öner",
- "help_discord": "Discord'daki topluluk",
+ "help_discord": "Topluluk forumu",
  "furn_name": "Ad (isteğe bağlı)",
  "furn_mirror": "Aynala",
  "furn_mirror_hint": "Sağ ve solu değiştirir – köşe kanepe ters, dolabın kapağı diğer tarafta, mutfak tezgâhı aynalanmış.",
@@ -1952,6 +1952,9 @@
  "style_entity": "Yardımcı varlıktan stil",
  "style_entity_hint": "Durumu bir stili adlandıran bir input_select veya input_text (örn. “Sıcak yuva”). Bir stil adlandırdığı sürece o stil geçerlidir – otomasyonlar böylece değiştirebilir.",
  "facade_color": "Cephe",
+ "roof_color": "Çatı",
+ "floor_color": "Zemin rengi",
+ "floor_color_shown": "Zemin renkleri yalnızca sıcak stillerde görünür – “Yanda 3D” artık “Sıcak yuva”yı gösteriyor. 3D görünümde: ⚙ → 🎨 Stil.",
  "wall_colors": "Duvar renkleri",
  "wall_colors_all": "Tüm duvarlar",
  "wall_color_n": "Duvar {n} rengi",
@@ -2660,5 +2663,13 @@
  "license_error_expired": "Bu eklentinin deneme süresi doldu.",
  "pack_error_expired": "Bu eklentinin deneme süresi doldu.",
  "module_preview": "Önizleme – kaydetmek yalnızca Supporter Pass ile",
- "module_preview_link": "Supporter Pass'e git"
+ "module_preview_link": "Supporter Pass'e git",
+ "room_cleaning_suggest": "Öneri: {name} kullan (bu alana atanmış)",
+ "mirror_3d": "3D ayrı pencerede",
+ "mirror_3d_hint": "3D görünümü ayrı bir pencerede açar, ör. ikinci bir ekran için. Plandaki her değişiklik orada hemen görünür; mobilyalar ve cihazlar orada da sürüklenip seçilebilir.",
+ "mirror_blocked": "Tarayıcı yeni pencereyi engelledi. Home Assistant için açılır pencerelere izin verin ve “3D ayrı pencerede” öğesine yeniden dokunun.",
+ "mirror_wait": "Düzenleyici bekleniyor … Düzenleyicide “3D ayrı pencerede” öğesine dokunun.",
+ "mirror_gone": "Düzenleyici kapalı. Bu pencere son durumu gösteriyor.",
+ "mirror_fullscreen": "Tam ekran",
+ "mirror_fullscreen_hint": "3D görünüm tüm ekranı kaplar (Esc ile çıkılır)"
 }

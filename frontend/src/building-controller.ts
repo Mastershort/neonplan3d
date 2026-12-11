@@ -64,6 +64,15 @@ function writeDraft(plan: string, draft: Draft | null): void {
   }
 }
 
+/**
+ * Where the panel opens: a link (?plan=) first, else what this device showed last. "site" is the property view
+ * (all buildings of the plans together); it is drawn over the main plan, which the controller then loads.
+ */
+export function startView(link: string | null, remembered: string | null): { plan: string | null; site: boolean } {
+  const plan = link ?? remembered;
+  return { plan, site: plan === "site" };
+}
+
 /** The plan to show: the one asked for while it exists, else the main plan (a plan in the bin, a card of a deleted
  * one). An empty list (an older backend) knows only the main plan. */
 export function choosePlan(wanted: string | null | undefined, plans: readonly { id: string }[]): string {

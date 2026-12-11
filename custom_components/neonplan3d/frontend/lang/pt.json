@@ -1087,7 +1087,7 @@
  "help_hint": "Comunique problemas como issue no GitHub e desejos como discussão – nada se perde e todos veem o estado.",
  "help_issue": "Comunicar um problema",
  "help_idea": "Propor uma ideia",
- "help_discord": "Comunidade no Discord",
+ "help_discord": "Fórum da comunidade",
  "furn_name": "Nome (opcional)",
  "furn_mirror": "Espelhar",
  "furn_mirror_hint": "Trocar esquerda e direita – o sofá em L ao contrário, o armário com a porta do outro lado, a bancada da cozinha espelhada.",
@@ -2382,6 +2382,9 @@
  "fx3d_hint": "Mostrar tempo, sol, animais e fantasma também no painel 3D do editor (desligado: um painel calmo para desenhar)",
  "color_reset": "Repor",
  "facade_color": "Fachada",
+ "roof_color": "Telhado",
+ "floor_color": "Cor do chão",
+ "floor_color_shown": "As cores do chão só aparecem nos estilos acolhedores – «3D ao lado» mostra agora «Acolhedor». Na vista 3D: ⚙ → 🎨 Estilo.",
  "style": "Estilo",
  "style_ao": "Cantos da divisão",
  "style_bg_bottom": "Fundo em baixo",
@@ -2660,5 +2663,13 @@
  "license_error_expired": "A experiência desta extensão terminou.",
  "pack_error_expired": "A experiência desta extensão terminou.",
  "module_preview": "Pré-visualização – guardar só com o Supporter Pass",
- "module_preview_link": "Ir para o Supporter Pass"
+ "module_preview_link": "Ir para o Supporter Pass",
+ "room_cleaning_suggest": "Sugestão: usar {name} (associado a esta área)",
+ "mirror_3d": "3D em janela própria",
+ "mirror_3d_hint": "Abre a vista 3D numa janela própria, p. ex. para um segundo ecrã. Cada alteração na planta aparece lá de imediato; móveis e dispositivos também podem ser arrastados e escolhidos lá.",
+ "mirror_blocked": "O navegador bloqueou a nova janela. Permita pop-ups para o Home Assistant e toque novamente em «3D em janela própria».",
+ "mirror_wait": "À espera do editor … No editor, toque em «3D em janela própria».",
+ "mirror_gone": "O editor está fechado. Esta janela mostra o último estado.",
+ "mirror_fullscreen": "Ecrã inteiro",
+ "mirror_fullscreen_hint": "A vista 3D preenche todo o ecrã (Esc termina)"
 }

@@ -1087,7 +1087,7 @@
  "help_hint": "Problémy prosím hlas jako issue na GitHubu a přání jako diskuzi – nic se neztratí a každý vidí stav.",
  "help_issue": "Nahlásit problém",
  "help_idea": "Navrhnout nápad",
- "help_discord": "Komunita na Discordu",
+ "help_discord": "Komunitní fórum",
  "furn_name": "Název (volitelné)",
  "furn_mirror": "Zrcadlit",
  "furn_mirror_hint": "Prohodí levou a pravou stranu – rohová pohovka obráceně, skříň s dvířky na druhé straně, kuchyňská linka zrcadlově.",
@@ -2382,6 +2382,9 @@
  "fx3d_hint": "Zobrazit počasí, slunce, mazlíčky a ducha i ve 3D okně editoru (vypnuto: klidné okno pro kreslení)",
  "color_reset": "Obnovit",
  "facade_color": "Fasáda",
+ "roof_color": "Střecha",
+ "floor_color": "Barva podlahy",
+ "floor_color_shown": "Barvy podlah jsou vidět jen v útulných stylech – „3D vedle“ teď ukazuje „Útulný“. Ve 3D zobrazení: ⚙ → 🎨 Styl.",
  "style": "Styl",
  "style_ao": "Rohy místnosti",
  "style_bg_bottom": "Pozadí dole",
@@ -2660,5 +2663,13 @@
  "license_error_expired": "Zkušební doba tohoto rozšíření skončila.",
  "pack_error_expired": "Zkušební doba tohoto rozšíření skončila.",
  "module_preview": "Náhled – uložení jen se Supporter Pass",
- "module_preview_link": "K Supporter Pass"
+ "module_preview_link": "K Supporter Pass",
+ "room_cleaning_suggest": "Návrh: použít {name} (přiřazeno k této oblasti)",
+ "mirror_3d": "3D ve vlastním okně",
+ "mirror_3d_hint": "Otevře 3D pohled ve vlastním okně, např. pro druhou obrazovku. Každá změna v plánu se tam hned projeví; nábytek a zařízení lze i tam přetahovat a vybírat.",
+ "mirror_blocked": "Prohlížeč zablokoval nové okno. Povolte vyskakovací okna pro Home Assistant a znovu klepněte na „3D ve vlastním okně“.",
+ "mirror_wait": "Čekám na editor … V editoru klepněte na „3D ve vlastním okně“.",
+ "mirror_gone": "Editor je zavřený. Toto okno ukazuje poslední stav.",
+ "mirror_fullscreen": "Celá obrazovka",
+ "mirror_fullscreen_hint": "3D pohled vyplní celou obrazovku (Esc ukončí)"
 }

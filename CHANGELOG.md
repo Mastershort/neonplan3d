@@ -4,6 +4,38 @@ All notable changes to NeonPlan 3D. The full notes in German and English are on 
 [releases page](https://github.com/Mastershort/neonplan3d/releases). Ideas and votes:
 [Discussions → Ideas](https://github.com/Mastershort/neonplan3d/discussions/categories/ideas).
 
+## Unreleased
+
+## 4.2.0
+
+Plan on two screens: the editor on one, your house in 3D in a window of its own on the other. Plus roof and floor colours, an own tap per device on a card, and fixes from your reports.
+
+### New
+- **3D in its own window, for a second screen:** in the editor, **3D in its own window** (next to 3D beside) opens the 3D view in a browser window of its own, with a full-screen button and the choice between tall walls and the cut; it shows only the house, without Home Assistant's sidebar. Every change in the plan shows there at once, even before saving; what you choose in the plan is marked there without moving the camera, and items and devices can be tapped and dragged there too. Nothing changes for anyone who does not open it.
+- **An own tap and long press per device on a card:** `device_actions` in the card's YAML gives a device its own action for a tap or a long press – open a dashboard, the details of another entity, a service, a DOM event, or nothing at all. Left out, everything stays as it was (#1227, thanks bpaludo; wish #1172).
+- **Robot vacuums that clean by area:** a robot whose rooms are mapped to Home Assistant areas can be a room's cleaning itself; it then cleans the room's area (room panel and voice). When a robot is mapped to the room's area and the field is empty, the editor suggests it; a choice already made is never changed (#1209, thanks bscholer).
+- **Traditional Chinese:** NeonPlan now speaks Traditional Chinese (zh-Hant, also for Taiwan, Hong Kong and Macau) instead of showing the Simplified texts (#1279, thanks ZiegerJheng).
+- **The panel opens where you left it:** each device remembers the floor plan or the property view it showed last (a link still comes first), and in the phone view the floor plans and the property are chosen under More (#1447, thanks ManuelHecht).
+- **Motion sensors send out waves:** a motion, occupancy or presence sensor no longer glows like a lamp while it senses someone; waves run out from its symbol instead (a steady ring on the tablet quality level). Idea from vinimeca, voted in discussion #886.
+- **"Ask before switching" for roof window blinds:** like a wall window's blind, a roof window's blind can ask first in the quick menu and the room panel, and a swipe on its marker no longer moves it (discussion #1425).
+- **Roof and floor colours:** in the homely styles the roof takes a colour of its own (⚙ Settings → 🎨 Styles → Roof, next to the facade), and every room can colour its floor over its material, with the material's pattern still showing (room form → Floor colour). Gables now take the facade colour too. The neon look is unchanged. Wished for in discussions #1108, #1211, #1343, #1278 and #1091.
+
+### Fixed
+- **Dormer front stayed dark:** the front and sides of a dormer did not turn to glass like the outer walls when facing the camera, so its window showed no room behind it. They now fade like the other outer walls (#1431, thanks pzehnter-lab).
+- **Gutter line through an Erker:** where a flat-roofed Erker juts out of a sloped roof, the main roof's eave line and edge strip ran straight through it. They now stop at the Erker on both sides (#1385, thanks RobertSorgenfrei).
+- **Editor stopped with "Maximum call stack size exceeded":** a solar field with an enormous number of modules (from a plan made elsewhere) overflowed the stack each time it was drawn. A field now keeps at most 40 rows of 60 modules wherever it comes from, as the form already allowed.
+- **The property missed a building after a restart:** a floor plan that failed to load while the page started (the connection still settling) was not asked for again, so the property view could stay without it. It is now asked again up to five times (#1447, thanks ManuelHecht).
+- **Shadow floating above a sunken piece:** a piece set below the floor (a podium used as a retaining wall in the garden, for example) left its soft shadow at floor level, hanging in the air above it. The shadow now lies where the piece stands (#1461, thanks daene85).
+- **Modules during the time travel:** a module that had to load while the time travel ran (the picture frames, for example) did not load until it ended – the time travel's read-only Home Assistant refused to hand out module code. Reading a module's code is allowed now.
+
+### Changed
+- **Slovak and Chinese texts:** Slovak corrections and the Slovak texts for the actions (#1418, thanks Bearstorm), and the Simplified Chinese text for "Reload screens" (#1414, thanks felix-windsor).
+- **Manual:** at the Tablet quality level the 3D view draws no camera fields of view; High shows them again (#1437, thanks fischerbe).
+- **For modules:** a module may now bring the time travel. When one does, it starts in place of the built-in time travel; when it is missing or fails to start, the built-in one runs as before, so nothing changes for anyone. A module may also bring the live screens (the app's colour and cover on a TV, picture rules): the 3D view asks it what a screen shows, and when it is missing, throws or answers out of shape the built-in live screens answer instead. The browser console (F12) tells once per page when the time travel or the live screens come from a module.
+- **Help improve NeonPlan:** the optional diagnostics also tell, for packs with a module, their release and whether an admin approved the code.
+- **The 3D view loads a little less at start:** the walk through the house, the winter parts (snow, fairy lights, firework) and the pool water now load the first time a house needs them.
+- **NeonPlan has its own forum:** questions and ideas now go to the [NeonPlan Community](https://community.neonplan.app) – answers stay findable, the solution is marked, ideas can be voted on, and English and German posts are translated automatically. The help buttons in the editor and on the Extensions page, the README, the manual and the issue chooser point there. Bugs still go to GitHub issues.
+
 ## 4.1.2
 
 Four fixes: the wall tablet keeps the floor you tapped, set points stay out of room temperatures, blue and violet keep their colour, and inner doors no longer count as open to the outside.

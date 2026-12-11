@@ -1087,7 +1087,7 @@
  "help_hint": "Ilmoita ongelmista GitHub-issuena ja toiveista keskusteluna – mitään ei katoa, ja kaikki näkevät tilanteen.",
  "help_issue": "Ilmoita ongelmasta",
  "help_idea": "Ehdota ideaa",
- "help_discord": "Yhteisö Discordissa",
+ "help_discord": "Yhteisön foorumi",
  "furn_name": "Nimi (valinnainen)",
  "furn_mirror": "Peilaa",
  "furn_mirror_hint": "Vaihda vasen ja oikea – L-sohva toisin päin, kaappi ovineen toisella puolella, keittiörivi peilattuna.",
@@ -2382,6 +2382,9 @@
  "fx3d_hint": "Näytä sää, aurinko, lemmikit ja kummitus myös editorin 3D-ruudussa (pois: rauhallinen ruutu piirtämiseen)",
  "color_reset": "Palauta",
  "facade_color": "Julkisivu",
+ "roof_color": "Katto",
+ "floor_color": "Lattian väri",
+ "floor_color_shown": "Lattiavärit näkyvät vain kodikkaissa tyyleissä – ”3D vieressä” näyttää nyt ”Kodikas”. 3D-näkymässä: ⚙ → 🎨 Tyyli.",
  "style": "Tyyli",
  "style_ao": "Huoneen nurkat",
  "style_bg_bottom": "Tausta alhaalla",
@@ -2660,5 +2663,13 @@
  "license_error_expired": "Tämän laajennuksen kokeilu on päättynyt.",
  "pack_error_expired": "Tämän laajennuksen kokeilu on päättynyt.",
  "module_preview": "Esikatselu – tallennus vain Supporter Passilla",
- "module_preview_link": "Supporter Passiin"
+ "module_preview_link": "Supporter Passiin",
+ "room_cleaning_suggest": "Ehdotus: käytä laitetta {name} (liitetty tähän alueeseen)",
+ "mirror_3d": "3D omassa ikkunassa",
+ "mirror_3d_hint": "Avaa 3D-näkymän omaan ikkunaansa, esim. toista näyttöä varten. Jokainen pohjapiirroksen muutos näkyy siellä heti; huonekaluja ja laitteita voi myös vetää ja valita siellä.",
+ "mirror_blocked": "Selain esti uuden ikkunan. Salli ponnahdusikkunat Home Assistantille ja napauta uudelleen ”3D omassa ikkunassa”.",
+ "mirror_wait": "Odotetaan editoria … Napauta editorissa ”3D omassa ikkunassa”.",
+ "mirror_gone": "Editori on suljettu. Tämä ikkuna näyttää viimeisimmän tilan.",
+ "mirror_fullscreen": "Koko näyttö",
+ "mirror_fullscreen_hint": "3D-näkymä täyttää koko näytön (Esc lopettaa)"
 }

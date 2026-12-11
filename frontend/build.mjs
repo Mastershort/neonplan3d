@@ -2,7 +2,7 @@
 
 import { build, context } from "esbuild";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync } from "node:fs";
 import { resolve as resolvePath } from "node:path";
 
 const out = "../custom_components/neonplan3d/frontend";
@@ -20,10 +20,16 @@ const common = {
   logLevel: "info",
 };
 
-const viewerConfig = { ...common, entryPoints: ["src/viewer/viewer3d.ts"], outfile: `${out}/neonplan3d-3d.js` };
+// the 3D view (three.js) with parts not every home uses split off: they load the first time they are needed and share
+// three.js with it (code splitting). Their chunks are named neonplan3d-3d-<hash>.js; the old ones are removed first.
+const VIEWER_OUT = `${out}/neonplan3d-3d.js`;
+const viewerConfig = { ...common, entryPoints: { "neonplan3d-3d": "src/viewer/viewer3d.ts" }, outdir: out, splitting: true, chunkNames: "neonplan3d-3d-[hash]", metafile: true };
+function clearViewerChunks() {
+  for (const f of readdirSync(out)) if (/^neonplan3d-3d-[\w-]+\.js$/.test(f)) unlinkSync(`${out}/${f}`);
+}
 // the card's visual editor only loads in the dashboard's card dialog
 // the language files (lang/*.json) are fetched with a hash of their content, so a new text is never stale
-const LANGS = ["fr", "es", "nl", "it", "hu", "da", "sv", "nb", "nn", "fi", "cs", "pl", "ro", "sl", "sk", "zh", "pt", "tr"];
+const LANGS = ["fr", "es", "nl", "it", "hu", "da", "sv", "nb", "nn", "fi", "cs", "pl", "ro", "sl", "sk", "zh", "zh-hant", "pt", "tr"];
 const langHash = createHash("sha256")
   // line endings normalised: a file written with CRLF on Windows must give the same hash as the LF copy CI checks out
   .update(LANGS.map((l) => (existsSync(`lang/${l}.json`) ? readFileSync(`lang/${l}.json`, "utf8").replace(/\r\n/g, "\n") : "")).join("\n"))
@@ -208,17 +214,18 @@ if (watch) {
   // in watch mode the hash is not tracked; a dev reload fetches the bundle anyway
   for (const c of [viewerConfig, editorConfig("dev", "dev", "dev", "dev"), cardEditorConfig, timeTravelConfig, funConfig, voiceConfig, locateConfig, osmConfig, mainConfig("dev", "dev", "dev", "dev", "dev", "dev", "dev")]) await (await context(c)).watch();
 } else {
-  await build(viewerConfig);
+  clearViewerChunks();
+  const viewer = await build(viewerConfig);
   await build(locateConfig);
   await build(osmConfig);
   await build(cardEditorConfig);
-  const editor = editorConfig(hashOf(viewerConfig.outfile), hashOf(locateConfig.outfile), hashOf(cardEditorConfig.outfile), hashOf(osmConfig.outfile));
+  const editor = editorConfig(hashOf(VIEWER_OUT), hashOf(locateConfig.outfile), hashOf(cardEditorConfig.outfile), hashOf(osmConfig.outfile));
   await build(editor);
   await build(timeTravelConfig);
   await build(funConfig);
   await build(voiceConfig);
   await build(importConfig);
-  await build(mainConfig(hashOf(viewerConfig.outfile), hashOf(editor.outfile), hashOf(cardEditorConfig.outfile), hashOf(timeTravelConfig.outfile), hashOf(funConfig.outfile), hashOf(voiceConfig.outfile), hashOf(locateConfig.outfile)));
+  await build(mainConfig(hashOf(VIEWER_OUT), hashOf(editor.outfile), hashOf(cardEditorConfig.outfile), hashOf(timeTravelConfig.outfile), hashOf(funConfig.outfile), hashOf(voiceConfig.outfile), hashOf(locateConfig.outfile)));
   let over = false;
   // old Fire-tablet WebViews (Chrome before 91, e.g. Fully Kiosk on a Fire 7) throw on an optional call with spread
   // arguments, `a?.b(...x)` – the roof failed there; lowering the target for it would cost ~11 KB, so it is banned
@@ -245,8 +252,26 @@ if (watch) {
       }
     });
   }
+  // the 3D view: what always loads is its file and the chunks it imports at once (three.js); split-off parts load later
+  const outputs = viewer.metafile.outputs;
+  const key = Object.keys(outputs).find((k) => k.endsWith("/neonplan3d-3d.js"));
+  const always = new Set([key]);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const k of [...always]) for (const i of outputs[k].imports) if (i.kind === "import-statement" && !always.has(i.path)) always.add(i.path), (grew = true);
+  }
+  const later = Object.keys(outputs).filter((k) => !always.has(k));
+  for (const k of later) console.log(`     ${k.split("/").pop()}: ${(outputs[k].bytes / 1024).toFixed(1)} KB (loads when needed)`);
+  for (const k of [...always, ...later]) {
+    const hit = readFileSync(k, "utf8").match(/\?\.(?:[\w$]+)?\(\.\.\./);
+    if (hit) {
+      over = true;
+      console.log(`OLD-WEBVIEW ${k}: "${hit[0]}" breaks Chrome < 91`);
+    }
+  }
+  const sizes = { "neonplan3d-3d.js": [...always].reduce((sum, k) => sum + outputs[k].bytes, 0) };
   for (const [file, limit] of Object.entries(BUDGET)) {
-    const size = statSync(`${out}/${file}`).size;
+    const size = sizes[file] ?? statSync(`${out}/${file}`).size;
     const ok = size <= limit;
     over ||= !ok;
     console.log(`${ok ? "ok  " : "OVER"} ${file}: ${(size / 1024).toFixed(1)} KB (budget ${limit / 1024} KB)`);

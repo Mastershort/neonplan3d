@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { emptyBuilding, newFloor, type Building, type RoofSection, type SolarField } from "./model.ts";
-import { bestFace, clampField, proposeWindow, roofWindowsOver, faceAt, faceCompass, fieldFace, fieldModules, fieldPlan, fieldCenter, groundFace, groundFloor, moveField, proposeField, proposeGroundField, proposeWallField, roofFaces, turnGroundField, wallFaces, windowCorners } from "./solar.ts";
+import { bestFace, clampField, rowCounts, proposeWindow, roofWindowsOver, faceAt, faceCompass, fieldFace, fieldModules, fieldPlan, fieldCenter, groundFace, groundFloor, moveField, proposeField, proposeGroundField, proposeWallField, roofFaces, turnGroundField, wallFaces, windowCorners } from "./solar.ts";
 
 /** A 10 × 8 m house of one floor (walls 2.5 m high) with the given roof. */
 function house(roof: Building["settings"]["roof"]): Building {
@@ -411,4 +411,13 @@ test("a flat roof with the floor's outline taken over is lit along that outline,
   // a plain flat section keeps its rectangle and no outline
   const plain = roofFaces(house({ type: "custom", pitch: 30, overhang: 0.3, sections: [{ ...sec, points: null }] }));
   assert.equal(plain[0].rim, undefined);
+});
+
+test("a field from elsewhere stays within 40 rows of 60 modules (a huge one overflowed the editor's stack)", () => {
+  assert.deepEqual(rowCounts({ rows: 2, cols: 3, layout: null }), [3, 3]);
+  const huge = rowCounts({ rows: 100000, cols: 100000, layout: null });
+  assert.equal(huge.length, 40);
+  assert.equal(Math.max(...huge), 60);
+  assert.deepEqual(rowCounts({ rows: Number.NaN, cols: Number.NaN, layout: null }), [1]);
+  assert.equal(rowCounts({ rows: 1, cols: 1, layout: Array(500).fill(9999) }).length, 40);
 });

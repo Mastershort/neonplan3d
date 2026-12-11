@@ -1087,7 +1087,7 @@
  "help_hint": "A problémákat GitHub issue-ként, a kívánságokat discussionként jelezd – így semmi nem veszik el, és mindenki látja az állapotot.",
  "help_issue": "Probléma jelentése",
  "help_idea": "Ötlet javaslása",
- "help_discord": "Közösség a Discordon",
+ "help_discord": "Közösségi fórum",
  "furn_name": "Név (opcionális)",
  "furn_mirror": "Tükrözés",
  "furn_mirror_hint": "Bal és jobb felcserélése – az L-kanapé fordítva, a szekrény ajtaja a másik oldalon, a konyhasor tükrözve.",
@@ -2382,6 +2382,9 @@
  "fx3d_hint": "Időjárás, nap, háziállatok és szellem a szerkesztő 3D-ablakában is (ki: nyugodt ablak a rajzoláshoz)",
  "color_reset": "Visszaállítás",
  "facade_color": "Homlokzat",
+ "roof_color": "Tető",
+ "floor_color": "Padló színe",
+ "floor_color_shown": "A padlószínek csak az otthonos stílusokban látszanak – a „3D mellette” most „Otthonos” stílust mutat. A 3D nézetben: ⚙ → 🎨 Stílus.",
  "style": "Stílus",
  "style_ao": "Szobasarkok",
  "style_bg_bottom": "Háttér lent",
@@ -2660,5 +2663,13 @@
  "license_error_expired": "Ennek a kiegészítőnek lejárt a próbaideje.",
  "pack_error_expired": "Ennek a kiegészítőnek lejárt a próbaideje.",
  "module_preview": "Előnézet – mentés csak a Supporter Passszal",
- "module_preview_link": "A Supporter Passhoz"
+ "module_preview_link": "A Supporter Passhoz",
+ "room_cleaning_suggest": "Javaslat: {name} használata (ehhez a területhez rendelve)",
+ "mirror_3d": "3D külön ablakban",
+ "mirror_3d_hint": "Külön ablakban nyitja meg a 3D nézetet, pl. egy második képernyőhöz. Az alaprajz minden változása azonnal megjelenik ott; a bútorok és eszközök ott is húzhatók és kiválaszthatók.",
+ "mirror_blocked": "A böngésző letiltotta az új ablakot. Engedélyezd a felugró ablakokat a Home Assistant számára, és koppints újra erre: „3D külön ablakban”.",
+ "mirror_wait": "Várakozás a szerkesztőre … A szerkesztőben koppints erre: „3D külön ablakban”.",
+ "mirror_gone": "A szerkesztő bezárult. Ez az ablak az utolsó állapotot mutatja.",
+ "mirror_fullscreen": "Teljes képernyő",
+ "mirror_fullscreen_hint": "A 3D nézet kitölti az egész képernyőt (Esc kilép)"
 }

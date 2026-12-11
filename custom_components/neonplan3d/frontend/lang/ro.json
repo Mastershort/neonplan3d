@@ -1087,7 +1087,7 @@
  "help_hint": "Raportează problemele ca issue pe GitHub și dorințele ca discuție – nu se pierde nimic și toată lumea vede stadiul.",
  "help_issue": "Raportează o problemă",
  "help_idea": "Propune o idee",
- "help_discord": "Comunitatea pe Discord",
+ "help_discord": "Forumul comunității",
  "furn_name": "Nume (opțional)",
  "furn_mirror": "Oglindește",
  "furn_mirror_hint": "Inversează stânga și dreapta – canapeaua în L invers, dulapul cu ușa pe cealaltă parte, rândul de bucătărie în oglindă.",
@@ -2382,6 +2382,9 @@
  "fx3d_hint": "Arată vremea, soarele, animalele și fantoma și în panoul 3D al editorului (oprit: un panou liniștit pentru desen)",
  "color_reset": "Resetează",
  "facade_color": "Fațadă",
+ "roof_color": "Acoperiș",
+ "floor_color": "Culoarea pardoselii",
+ "floor_color_shown": "Culorile pardoselii apar doar în stilurile primitoare – „3D alături” arată acum „Primitor”. În vizualizarea 3D: ⚙ → 🎨 Stil.",
  "style": "Stil",
  "style_ao": "Colțurile camerei",
  "style_bg_bottom": "Fundal jos",
@@ -2660,5 +2663,13 @@
  "license_error_expired": "Perioada de probă a acestei extensii s-a încheiat.",
  "pack_error_expired": "Perioada de probă a acestei extensii s-a încheiat.",
  "module_preview": "Previzualizare – salvare doar cu Supporter Pass",
- "module_preview_link": "La Supporter Pass"
+ "module_preview_link": "La Supporter Pass",
+ "room_cleaning_suggest": "Sugestie: folosește {name} (asociat acestei zone)",
+ "mirror_3d": "3D în fereastră proprie",
+ "mirror_3d_hint": "Deschide vizualizarea 3D într-o fereastră proprie, de ex. pentru un al doilea ecran. Fiecare modificare din plan apare acolo imediat; mobila și dispozitivele pot fi trase și selectate și acolo.",
+ "mirror_blocked": "Browserul a blocat fereastra nouă. Permite ferestrele pop-up pentru Home Assistant și atinge din nou „3D în fereastră proprie”.",
+ "mirror_wait": "Se așteaptă editorul … În editor, atinge „3D în fereastră proprie”.",
+ "mirror_gone": "Editorul este închis. Această fereastră arată ultima stare.",
+ "mirror_fullscreen": "Ecran complet",
+ "mirror_fullscreen_hint": "Vizualizarea 3D umple tot ecranul (Esc închide)"
 }

@@ -3,6 +3,7 @@
 import type { PhonePlace } from "./phone.ts";
 import type { Building, CardTemplate, StartView } from "./model.ts";
 import type { Quality, WallMode } from "./viewer/viewer3d.ts";
+import type { DeviceActions } from "./device-actions.ts";
 
 /** Where the clock sits: a corner, or none. */
 export type ClockPos = "off" | "tl" | "tr" | "bl" | "br";
@@ -68,6 +69,11 @@ export interface CardConfig {
   ghost?: boolean;
   /** Own buttons in the central menu (replace the ones set in the editor): label, icon, action, target, data (D143). */
   buttons?: { label: string; icon?: string; action: "navigate" | "more_info" | "service" | "fire_dom_event"; target?: string; data?: Record<string, unknown> }[];
+  /**
+   * An own tap and long press per device (by entity id) instead of the default: `{ tap: { action, target, data },
+   * hold: … }` with the own buttons' actions, or "none" for a gesture that does nothing. Left out: the default (#1227).
+   */
+  device_actions?: Record<string, DeviceActions>;
   /** Heatmap of the rooms: none | temperature | humidity | co2 | values (the numbers at the room names). */
   heatmap?: "none" | "temperature" | "humidity" | "co2" | "values";
   /**

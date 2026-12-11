@@ -1087,7 +1087,7 @@
  "help_hint": "请将问题作为 GitHub issue 报告，将愿望作为讨论提出——这样不会遗漏，每个人都能看到进展。",
  "help_issue": "报告问题",
  "help_idea": "提出想法",
- "help_discord": "Discord 社区",
+ "help_discord": "社区论坛",
  "furn_name": "名称（可选）",
  "furn_mirror": "镜像",
  "furn_mirror_hint": "左右互换——L 形沙发反向、柜门换到另一侧、厨房橱柜镜像。",
@@ -2382,6 +2382,9 @@
  "fx3d_hint": "在编辑器的 3D 窗格中也显示天气、太阳、宠物和幽灵（关闭：安静的绘图窗格）",
  "color_reset": "重置",
  "facade_color": "外墙",
+ "roof_color": "屋顶",
+ "floor_color": "地面颜色",
+ "floor_color_shown": "地面颜色只在温馨风格中显示——“旁边的 3D”现在显示“温馨”。在 3D 视图中：⚙ → 🎨 风格。",
  "style": "风格",
  "style_ao": "房间角落阴影",
  "style_bg_bottom": "背景下方",
@@ -2660,5 +2663,13 @@
  "license_error_expired": "此扩展的试用已结束。",
  "pack_error_expired": "此扩展的试用已结束。",
  "module_preview": "预览——仅在 Supporter Pass 中可保存",
- "module_preview_link": "前往 Supporter Pass"
+ "module_preview_link": "前往 Supporter Pass",
+ "room_cleaning_suggest": "建议：使用 {name}（已关联到此区域）",
+ "mirror_3d": "在独立窗口中显示 3D",
+ "mirror_3d_hint": "在独立窗口中打开 3D 视图，例如用于第二个屏幕。平面图中的每项更改都会立即显示在那里；也可以在那里拖动和选择家具与设备。",
+ "mirror_blocked": "浏览器阻止了新窗口。请允许 Home Assistant 弹出窗口，然后再次点按“在独立窗口中显示 3D”。",
+ "mirror_wait": "正在等待编辑器 … 请在编辑器中点按“在独立窗口中显示 3D”。",
+ "mirror_gone": "编辑器已关闭。此窗口显示最后的状态。",
+ "mirror_fullscreen": "全屏",
+ "mirror_fullscreen_hint": "3D 视图铺满整个屏幕（按 Esc 退出）"
 }

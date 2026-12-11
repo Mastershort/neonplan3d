@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { BufferGeometry } from "three";
+import { Color, type BufferGeometry } from "three";
 import type { Floor, Furniture, Opening, Room, Vec2 } from "../model.ts";
 import { newFloor, pointInPolygon, stairsULayout } from "../model.ts";
 import { generateWalls } from "../geometry/walls.ts";
@@ -570,4 +570,32 @@ test("the map's ground gives the same vertices in the neon and the homely look, 
   };
   assert.equal(area(neon), 0);
   near(area(homely), 80 * 80, 1e-3);
+});
+
+test("a room's floor colour lies over its material in the homely styles only, the pattern stays (#1108)", () => {
+  const floorOf = (natural: boolean, floor_color: string | null) => {
+    setNaturalPalette(natural);
+    try {
+      const room = { ...rect("a", 0, 0, 4, 3), floor_material: "tiles", floor_color };
+      const geo = buildFloorGeometry(floorWith([room]), EXT, INT);
+      const tri = geo.roomTris[0];
+      const col = geo.floor.getAttribute("color");
+      const tile = geo.floor.getAttribute("tile");
+      return { color: tri.color, first: [col.getX(tri.start * 3), col.getY(tri.start * 3), col.getZ(tri.start * 3)], tile: tile ? [tile.getX(tri.start * 3), tile.getY(tri.start * 3)] : null };
+    } finally {
+      setNaturalPalette(false);
+    }
+  };
+  const plain = floorOf(true, null);
+  assert.equal(plain.color, 0xdedbd5);
+  const own = floorOf(true, "#3a5f8a");
+  assert.equal(own.color, 0x3a5f8a);
+  const blue = new Color(0x3a5f8a);
+  near(own.first[0], blue.r, 1e-4);
+  near(own.first[2], blue.b, 1e-4);
+  // the tiles' pattern stays under the colour
+  assert.ok(own.tile);
+  assert.deepEqual(own.tile, plain.tile);
+  // neon keeps its own floor
+  assert.notEqual(floorOf(false, "#3a5f8a").color, 0x3a5f8a);
 });

@@ -26,6 +26,8 @@ export const WS_ALLOWED: ReadonlySet<string> = new Set([
   "neonplan3d/plans/list",
   "neonplan3d/image/get",
   "neonplan3d/packs/list",
+  // a module's code (only read): modules synced while the time travel runs still load
+  "neonplan3d/modules/code",
   "neonplan3d/timetravel/history",
   "history/history_during_period",
   "recorder/statistics_during_period",

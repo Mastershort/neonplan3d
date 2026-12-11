@@ -1087,7 +1087,7 @@
  "help_hint": "Signale les problèmes comme issue sur GitHub et les souhaits comme discussion – rien ne se perd, et tout le monde voit où ça en est.",
  "help_issue": "Signaler un problème",
  "help_idea": "Proposer une idée",
- "help_discord": "Communauté sur Discord",
+ "help_discord": "Forum de la communauté",
  "furn_name": "Nom (optionnel)",
  "furn_mirror": "Miroir",
  "furn_mirror_hint": "Inverser gauche et droite – le canapé d'angle dans l'autre sens, l'armoire avec la porte de l'autre côté, la cuisine en miroir.",
@@ -2382,6 +2382,9 @@
  "fx3d_hint": "Afficher aussi météo, soleil, animaux et fantôme dans la vue 3D de l’éditeur (désactivé : une vue calme pour dessiner)",
  "color_reset": "Réinitialiser",
  "facade_color": "Façade",
+ "roof_color": "Toit",
+ "floor_color": "Couleur du sol",
+ "floor_color_shown": "Les couleurs du sol n’apparaissent que dans les styles chaleureux – « 3D à côté » affiche maintenant « Chaleureux ». Dans la vue 3D : ⚙ → 🎨 Style.",
  "style": "Style",
  "style_ao": "Coins de pièce",
  "style_bg_bottom": "Fond en bas",
@@ -2660,5 +2663,13 @@
  "license_error_expired": "L'essai de cette extension est terminé.",
  "pack_error_expired": "L'essai de cette extension est terminé.",
  "module_preview": "Aperçu – enregistrer uniquement avec le Supporter Pass",
- "module_preview_link": "Vers le Supporter Pass"
+ "module_preview_link": "Vers le Supporter Pass",
+ "room_cleaning_suggest": "Suggestion : utiliser {name} (associé à cette zone)",
+ "mirror_3d": "3D dans une fenêtre à part",
+ "mirror_3d_hint": "Ouvre la vue 3D dans sa propre fenêtre, p. ex. pour un second écran. Chaque modification du plan s'y affiche aussitôt ; meubles et appareils peuvent aussi y être déplacés et sélectionnés.",
+ "mirror_blocked": "Le navigateur a bloqué la nouvelle fenêtre. Autorisez les pop-ups pour Home Assistant et touchez à nouveau « 3D dans une fenêtre à part ».",
+ "mirror_wait": "En attente de l'éditeur … Dans l'éditeur, touchez « 3D dans une fenêtre à part ».",
+ "mirror_gone": "L'éditeur est fermé. Cette fenêtre montre le dernier état.",
+ "mirror_fullscreen": "Plein écran",
+ "mirror_fullscreen_hint": "La vue 3D remplit tout l'écran (Échap pour quitter)"
 }

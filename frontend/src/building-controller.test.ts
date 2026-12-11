@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BuildingController, choosePlan, compareVersions, draftKey, nextPackEnd } from "./building-controller.ts";
+import { BuildingController, choosePlan, compareVersions, draftKey, nextPackEnd, startView } from "./building-controller.ts";
 import { emptyBuilding, newFloor, type Building } from "./model.ts";
 import { packItem } from "./packs.ts";
 import type { HomeAssistant } from "./types.ts";
@@ -221,4 +221,14 @@ test("an open screen asks for the packs again a minute after the next trial pack
   // already over (the integration drops it): in a minute; far away: a day at a time
   assert.equal(nextPackEnd([{ valid_until: "2026-12-04T11:00:00Z" }], now), 60_000);
   assert.equal(nextPackEnd([{ valid_until: "2026-12-11T12:00:00Z" }], now), 86_400_000);
+});
+
+test("the panel opens where this device left it: the property or a plan; a link comes first (#1447)", () => {
+  assert.deepEqual(startView(null, "site"), { plan: "site", site: true });
+  assert.deepEqual(startView(null, "garage"), { plan: "garage", site: false });
+  assert.deepEqual(startView(null, null), { plan: null, site: false });
+  assert.deepEqual(startView("garage", "site"), { plan: "garage", site: false });
+  assert.deepEqual(startView("site", "garage"), { plan: "site", site: true });
+  // the property is drawn over the main plan
+  assert.equal(choosePlan("site", [{ id: "main" }, { id: "garage" }]), "main");
 });

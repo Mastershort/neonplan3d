@@ -19,7 +19,7 @@ import { carState, type CarState, heatSensorOn, roomClimateValue,
   openingState,
   TOGGLE_KINDS,
   type FurnitureLinks,
-  type OpeningEntities, awningStates, confirmEntities, fridgeDoors, hasScreen, pictureRuleMatches,
+  type OpeningEntities, awningStates, confirmEntities, fridgeDoors, hasScreen,
   fromCelsius,
   tempUnit,
   robotRoomAcross,
@@ -44,6 +44,7 @@ import { carState, type CarState, heatSensorOn, roomClimateValue,
   displayOn,
   meteredSwitch,
   waterHeating,
+  sensesPresence,
 } from "../devices.ts";
 import type { NowInput, NowTarget } from "../now.ts";
 import { roomTiles } from "../room-bar.ts";
@@ -130,10 +131,12 @@ import { SHOW_PRESENCE } from "../flags.ts";
 import { hasFeature, manualUrl, projectionOn, released, shopUrl, type Feature } from "../features.ts";
 import { searchIndex, searchItems, type SearchItem } from "../search.ts";
 import type { Shown } from "../voice/targets.ts";
-import { anyModule, moduleAlerts, moduleCards, moduleMenuSheets, modulePools, moduleRoomSheets, moduleScene, moduleSettings, modulesWithSettings, moduleVoice, moduleWatched, modulePopups, syncModules, type ModuleCard, type ModuleField, type ModuleHost, type ModuleSheet, type PlanCamera, type PopupSection, type ScenePiece, type SpokenAlert, type SpokenCar, type SpokenDevice, type SpokenOpening, type VoiceAnswer } from "../modules.ts";
+import { guardedScreensLive, type ScreensLive } from "../screens-live.ts";
+import { anyModule, moduleAlerts, moduleScreensLive, moduleCards, moduleMenuSheets, modulePools, moduleRoomSheets, moduleScene, moduleSettings, modulesWithSettings, moduleVoice, moduleWatched, modulePopups, syncModules, type ModuleCard, type ModuleField, type ModuleHost, type ModuleSheet, type PlanCamera, type PopupSection, type ScenePiece, type SpokenAlert, type SpokenCar, type SpokenDevice, type SpokenOpening, type VoiceAnswer } from "../modules.ts";
 import { lineFlows, majorOnly, markerEmoji, markerPath, sparkPoints } from "../module-scene.ts";
 import { freeOpeningTurned, generateWalls, openingHost, openingLeadsOutside, placeWallPlate, pointOnRoomEdge, type Wall } from "../geometry/walls.ts";
 import { signedArea } from "../model.ts";
+import { deviceAction, switchesSomething, type DeviceActions, type DeviceGesture } from "../device-actions.ts";
 import { OSM_COPYRIGHT } from "../surroundings.ts";
 import { coverPositionable, lightAbilities } from "./quick-menu.ts";
 import "./quick-menu.ts";
@@ -265,6 +268,18 @@ async function chime(): Promise<void> {
 }
 
 /** The size of the room names in 3D: the house's setting, between half and double (1 = as before). */
+/** A failing "Bildschirme live" module is reported once per page, not on every redraw. */
+let screensModuleWarned = false;
+/** "Bildschirme live" (Pro), null without it: a module's when one brings it (guarded, the core's own answers for it when it fails), else the core's own. */
+function screensLive(): ScreensLive | null {
+  if (!hasFeature("screens")) return null;
+  return guardedScreensLive(moduleScreensLive(), (err) => {
+    if (screensModuleWarned) return;
+    screensModuleWarned = true;
+    console.warn("NeonPlan 3D: the screens module failed, the built-in screens take over", err);
+  });
+}
+
 function roomScale(b: Building | null | undefined): number {
   const v = b?.settings.label_scale;
   return typeof v === "number" && Number.isFinite(v) ? Math.min(2, Math.max(0.5, v)) : 1;
@@ -360,6 +375,7 @@ export class Fp3dView3d extends LitElement {
     _armed: { state: true },
     central: { attribute: false },
     buttons: { attribute: false },
+    deviceActions: { attribute: false },
     _thumbs: { state: true },
     _cardsQuiet: { state: true },
     floorThumbs: { attribute: false },
@@ -723,6 +739,8 @@ export class Fp3dView3d extends LitElement {
   private walkRoomPts: [number, number][] | null = null;
   /** Own buttons from the card's YAML (replace the house's buttons when set). */
   declare buttons: CustomButton[] | null;
+  /** Own tap and long-press actions per device from the card's YAML (`device_actions`, by entity id; #1227). */
+  declare deviceActions: Record<string, DeviceActions> | null;
   private swipeSent = 0;
   /** The farthest the finger went in the running swipe, in pixels. */
   private swipeFar = 0;
@@ -862,6 +880,7 @@ export class Fp3dView3d extends LitElement {
     this.ghostOn = true;
     this._walk = false;
     this.buttons = null;
+    this.deviceActions = null;
     this._thumbs = [];
     this._cardsQuiet = false;
     this.floorThumbs = true;
@@ -1391,7 +1410,7 @@ export class Fp3dView3d extends LitElement {
     const summary = energySummary(hass, b, consumers, deviceSensors(b, (f) => this.furnitureLinks?.get(f.id)?.power ?? null));
     // a placed power sensor shows its value as state text already, so only devices get a watt badge
     const byDevice = new Map(consumers.filter((c) => c.id !== c.powerEntity).map((c) => [c.id, c.power]));
-    this.confirmSet = confirmEntities(hass, b.floors);
+    this.confirmSet = confirmEntities(hass, b.floors, b.settings.roof?.windows);
     const trail = this.trail ? this.trailNow(hass, b) : [];
     const detections = hasFeature("camera_cockpit") && !this.dimmed ? this.detectionPins(hass, deviceMarkers) : [];
     this.detecting = detections.length > 0;
@@ -1413,7 +1432,7 @@ export class Fp3dView3d extends LitElement {
         // (only while the cards show at all: else the pin stays – it vanished with no card in its place)
         const carded = this.cardsOn() && ((hasFeature("sound") && this.mediaCardUp(hass, m.id)) || (hasFeature("auto_pro") && !!m.furnitureId && carSpots.has(m.furnitureId)));
         // a lock at its door asks for its text itself (full): the symbol mode does not take that away
-        return { ...marker, pin: this.showPin(marker) && !carded, full: m.show === "always" || m.full === true, caption };
+        return { ...marker, pin: this.showPin(marker) && !carded, full: m.show === "always" || m.full === true, caption, sense: sensesPresence(hass.states[m.id]) };
       }),
       // Energie Pro: the street end of the grid cable carries a pin with what comes in or goes out
       ...(pro && (this.flows ?? this._flows) && !this.dimmed && summary.grid !== null ? [this.gridPin(hass, b, summary.grid)] : []).filter((m): m is NonNullable<typeof m> => !!m),
@@ -3075,6 +3094,8 @@ export class Fp3dView3d extends LitElement {
     const consumers: Consumer[] = [];
     const screens = new Map<string, ScreenState>();
     const targets = new Map<string, string>();
+    // "Bildschirme live" (Pro): a module's when it brings it, else the core's own
+    const liveScreens = screensLive();
     // devices placed on their own keep their pin; two pieces of furniture on one entity (a copy) each get theirs, like lamps (#688)
     const placed = new Set(taken);
     // Haushalt Pro: what is due now, for the glass card
@@ -3281,17 +3302,17 @@ export class Fp3dView3d extends LitElement {
         }
         // a roll-down screen driven by a cover moves (pushPackMotion) instead of lighting up while it is "open" (#511)
         if (st && hasScreen(f.type) && !isPackCooktop(f.type) && !(packMotion(f.type) && kindOf(st.entity_id) === "cover")) {
-          // without the "screens" feature a screen is only lit or dark: no app colour, no picture
-          const live = hasFeature("screens");
           // a light (an aquarium, a lit panel) glows in its own colour, other entities in the neon cyan
           const lit = kindOf(st.entity_id) === "light" ? lightGlow(st) : null;
           // many TV integrations (Samsung, LG) only report "on", never "playing": on is lit, dimmed; an idle player
           // (Music Assistant with nothing queued) is dark (#1417)
           const media = kindOf(st.entity_id) === "media";
+          // without the "screens" feature a screen is only lit or dark: no app colour, no picture
+          const live = media && mediaScreenLit(st) ? (liveScreens?.mediaScreen(st) ?? null) : null;
           const color = media
             ? mediaScreenLit(st)
               ? live
-                ? appColor(st)
+                ? live.color
                 : ([0.22, 0.88, 1] as [number, number, number])
               : null
             : lit
@@ -3300,7 +3321,7 @@ export class Fp3dView3d extends LitElement {
                 displayOn(st, metered, running)
                 ? ([0.22, 0.88, 1] as [number, number, number])
                 : null;
-          const picture = live && kindOf(st.entity_id) === "media" ? ((st.attributes.entity_picture as string | undefined) ?? null) : null;
+          const picture = live?.picture ?? null;
           if (color) screens.set(f.id, { color, level: st.state === "playing" ? 1 : 0.6, picture, ring: ringed && hasFeature("sound") && st.state === "playing" });
         }
         // a pack's towel radiator on a switch or thermostat alone (no "state from"): it glows warm on the wall behind
@@ -3384,13 +3405,13 @@ export class Fp3dView3d extends LitElement {
     // picture rules: the first rule whose entity is in its state puts its picture on the screen (a Pro feature)
     this.cameraScreens = 0;
     const fridges = fridgeDoors(hass, b.floors);
-    const rulesOn = hasFeature("screens");
+    const rulesOn = screensLive();
     for (const floor of b.floors) {
       for (const f of floor.furniture) {
         if (!rulesOn || !f.pictures?.length || !hasScreen(f.type)) continue;
         // a fridge's screen sits on its right door: no picture while that door stands open
         if (f.type === "fridge_smart" && fridges.get(f.id)?.right) continue;
-        const rule = f.pictures.find((r) => pictureRuleMatches(hass, r));
+        const rule = rulesOn.pictureRule(hass, f.pictures);
         if (!rule) continue;
         const picture = this.pictureUrl(rule.image);
         const bg: [number, number, number] = f.screen_bg === "white" ? [0.92, 0.94, 1] : [0.08, 0.08, 0.1];
@@ -4194,6 +4215,7 @@ export class Fp3dView3d extends LitElement {
       else this.onDeviceTap(entityId, x, y);
       return;
     }
+    if (this.ownDeviceAction(entityId, "hold")) return;
     if (this.ro) {
       this.onDeviceTap(entityId, x, y);
       return;
@@ -4420,11 +4442,12 @@ export class Fp3dView3d extends LitElement {
     this.petsLoading = true;
     try {
       const [fun, mod] = await Promise.all([loadFun(), load3d()]);
+      const walk = await mod.loadWalk();
       if (!this.viewer || this.pets) return;
       this.petsFor = this.building;
       this.pets = fun.startPets({
         lib: mod.funLib,
-        FloorMap: mod.FloorMap,
+        FloorMap: walk.FloorMap,
         viewer: this.viewer as never,
         building: this.building!,
         pets: this.building?.settings.pets?.on !== false && this.petsOn !== false ? (this.building?.settings.pets?.list ?? []) : [],
@@ -4495,7 +4518,7 @@ export class Fp3dView3d extends LitElement {
     const byRoom = roomId ? withRooms.find((f) => f.rooms.some((r) => r.id === roomId)) : undefined;
     const floor = byRoom ?? withRooms.find((f) => f.id === this.floorId) ?? [...withRooms].sort((x, y) => Math.abs(x.elevation) - Math.abs(y.elevation))[0];
     if (!floor) return;
-    const mod = await load3d();
+    const mod = await (await load3d()).loadWalk();
     this._walk = { room: null, hint: true };
     this.walkChanged(true);
     await this.updateComplete;
@@ -6374,6 +6397,22 @@ export class Fp3dView3d extends LitElement {
     if (floor && f) this.viewer?.focus(floor.id, f.x, f.z, mountBase(floor, f) + f.h * 0.6, `module:${m.id}`);
   }
 
+  /**
+   * The card's own action for a device and gesture (`device_actions`): true when it took the gesture ("none" too).
+   * Read only (a view-only card, the time travel) nothing is switched, so a service or DOM event leaves the default
+   * there; a device that asks before switching asks before its own service or DOM event too.
+   */
+  private ownDeviceAction(entityId: string, gesture: DeviceGesture): boolean {
+    const own = this.deviceActions ? deviceAction(this.deviceActions, entityId, gesture) : null;
+    if (!own || !this.hass) return false;
+    if (own.action === "none") return true;
+    const switches = switchesSomething(own);
+    if (switches && this.ro) return false;
+    if (switches && this.confirmSet.has(entityId) && !confirm(translate(this.hass, "confirm_switch", { name: entityName(this.hass, entityId) }))) return true;
+    runButton(this.hass, this, own);
+    return true;
+  }
+
   private onDeviceTap(entityId: string, x = 0, y = 0): void {
     // trail pins and lamps without a light are drawn, but nothing of Home Assistant stands behind them
     if (entityId.startsWith("trail:") || entityId.startsWith("lamp:")) return;
@@ -6411,6 +6450,7 @@ export class Fp3dView3d extends LitElement {
       else openMoreInfo(this, id);
       return;
     }
+    if (this.ownDeviceAction(entityId, "tap")) return;
     if (this.ro) {
       const b = this.building;
       const grid = b ? (b.energy.grid ?? deviceSensors(b, (f) => this.furnitureLinks?.get(f.id)?.power ?? null).grid) : null;
@@ -6572,6 +6612,7 @@ export class Fp3dView3d extends LitElement {
     this._through = null;
     this.viewer?.resetView();
   }
+
 
   private fire(type: string, detail: unknown): void {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
@@ -9341,6 +9382,52 @@ export class Fp3dView3d extends LitElement {
       }
       .fp3d-dev-on .fp3d-dev-text {
         color: #2a1a00;
+      }
+      /* a motion, occupancy or presence sensor is no lamp: while it senses someone, waves run out from its pin (#886) */
+      .fp3d-dev-sense.fp3d-dev-on {
+        color: var(--fp3d-text);
+        border-color: var(--fp3d-accent);
+        background: var(--fp3d-chrome);
+        box-shadow: none;
+      }
+      .fp3d-dev-sense.fp3d-dev-on .fp3d-dev-icon {
+        background: rgba(91, 124, 255, 0.14);
+        color: var(--fp3d-accent);
+      }
+      .fp3d-dev-sense.fp3d-dev-on .fp3d-dev-text {
+        color: var(--fp3d-text);
+      }
+      .fp3d-dev-sense.fp3d-dev-on::after {
+        content: "";
+        position: absolute;
+        inset: -1px;
+        border-radius: inherit;
+        border: 2px solid var(--fp3d-accent);
+        pointer-events: none;
+        animation: fp3d-sense-wave 1.6s ease-out infinite;
+      }
+      @keyframes fp3d-sense-wave {
+        from {
+          transform: scale(1);
+          opacity: 0.85;
+        }
+        to {
+          transform: scale(1.8);
+          opacity: 0;
+        }
+      }
+      /* the tablet level and reduced motion: a steady ring, no wave repainting every frame */
+      .fp3d-low .fp3d-dev-sense.fp3d-dev-on::after {
+        animation: none;
+        opacity: 0.6;
+        inset: -4px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .fp3d-dev-sense.fp3d-dev-on::after {
+          animation: none;
+          opacity: 0.6;
+          inset: -4px;
+        }
       }
       .fp3d-dev-na {
         opacity: 0.45;

@@ -1087,7 +1087,7 @@
  "help_hint": "Informa de los problemas como issue en GitHub y de los deseos como discusión: así nada se pierde y todos ven el estado.",
  "help_issue": "Informar de un problema",
  "help_idea": "Proponer una idea",
- "help_discord": "Comunidad en Discord",
+ "help_discord": "Foro de la comunidad",
  "furn_name": "Nombre (opcional)",
  "furn_mirror": "Reflejar",
  "furn_mirror_hint": "Intercambiar izquierda y derecha: el sofá en L al revés, el armario con la puerta al otro lado, la cocina reflejada.",
@@ -2382,6 +2382,9 @@
  "fx3d_hint": "Mostrar también tiempo, sol, mascotas y fantasma en la vista 3D del editor (desactivado: una vista tranquila para dibujar)",
  "color_reset": "Restablecer",
  "facade_color": "Fachada",
+ "roof_color": "Tejado",
+ "floor_color": "Color del suelo",
+ "floor_color_shown": "Los colores del suelo solo se ven en los estilos acogedores – «3D al lado» muestra ahora «Acogedor». En la vista 3D: ⚙ → 🎨 Estilo.",
  "style": "Estilo",
  "style_ao": "Esquinas de la habitación",
  "style_bg_bottom": "Fondo abajo",
@@ -2660,5 +2663,13 @@
  "license_error_expired": "La prueba de esta extensión ha terminado.",
  "pack_error_expired": "La prueba de esta extensión ha terminado.",
  "module_preview": "Vista previa – guardar solo con el Supporter Pass",
- "module_preview_link": "Ir al Supporter Pass"
+ "module_preview_link": "Ir al Supporter Pass",
+ "room_cleaning_suggest": "Sugerencia: usar {name} (asignado a esta área)",
+ "mirror_3d": "3D en ventana propia",
+ "mirror_3d_hint": "Abre la vista 3D en una ventana propia, p. ej. para una segunda pantalla. Cada cambio en el plano aparece allí al instante; los muebles y dispositivos también se pueden arrastrar y seleccionar allí.",
+ "mirror_blocked": "El navegador bloqueó la nueva ventana. Permite las ventanas emergentes para Home Assistant y vuelve a tocar «3D en ventana propia».",
+ "mirror_wait": "Esperando al editor … En el editor, toca «3D en ventana propia».",
+ "mirror_gone": "El editor está cerrado. Esta ventana muestra el último estado.",
+ "mirror_fullscreen": "Pantalla completa",
+ "mirror_fullscreen_hint": "La vista 3D llena toda la pantalla (Esc para salir)"
 }

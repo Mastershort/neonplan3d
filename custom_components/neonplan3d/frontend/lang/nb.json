@@ -1087,7 +1087,7 @@
  "help_hint": "Meld problemer som en GitHub-issue og ønsker som en diskusjon – da blir ingenting borte, og alle ser status.",
  "help_issue": "Meld et problem",
  "help_idea": "Foreslå en idé",
- "help_discord": "Fellesskap på Discord",
+ "help_discord": "Fellesskapsforum",
  "furn_name": "Navn (valgfritt)",
  "furn_mirror": "Speilvend",
  "furn_mirror_hint": "Bytt venstre og høyre – L-sofaen andre veien, skapet med døren på den andre siden, kjøkkenbenken speilvendt.",
@@ -2382,6 +2382,9 @@
  "fx3d_hint": "Vis vær, sol, kjæledyr og spøkelse også i 3D-ruten til redigeringen (av: en rolig rute å tegne i)",
  "color_reset": "Tilbakestill",
  "facade_color": "Fasade",
+ "roof_color": "Tak",
+ "floor_color": "Gulvfarge",
+ "floor_color_shown": "Gulvfarger vises bare i de koselige stilene – «3D ved siden av» viser nå «Koselig». I 3D-visningen: ⚙ → 🎨 Stil.",
  "style": "Stil",
  "style_ao": "Romhjørner",
  "style_bg_bottom": "Bakgrunn nederst",
@@ -2660,5 +2663,13 @@
  "license_error_expired": "Prøveperioden for denne utvidelsen er utløpt.",
  "pack_error_expired": "Prøveperioden for denne utvidelsen er utløpt.",
  "module_preview": "Forhåndsvisning – lagre kun med Supporter Pass",
- "module_preview_link": "Til Supporter Pass"
+ "module_preview_link": "Til Supporter Pass",
+ "room_cleaning_suggest": "Forslag: bruk {name} (koblet til dette området)",
+ "mirror_3d": "3D i eget vindu",
+ "mirror_3d_hint": "Åpner 3D-visningen i et eget vindu, f.eks. for en ekstra skjerm. Hver endring i planen vises der med en gang; møbler og enheter kan også dras og velges der.",
+ "mirror_blocked": "Nettleseren blokkerte det nye vinduet. Tillat popup-vinduer for Home Assistant og trykk på «3D i eget vindu» igjen.",
+ "mirror_wait": "Venter på redigeringsverktøyet … Trykk på «3D i eget vindu» i redigeringsverktøyet.",
+ "mirror_gone": "Redigeringsverktøyet er lukket. Dette vinduet viser siste tilstand.",
+ "mirror_fullscreen": "Fullskjerm",
+ "mirror_fullscreen_hint": "3D-visningen fyller hele skjermen (Esc avslutter)"
 }

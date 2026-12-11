@@ -12,6 +12,10 @@ const de = {
   open_editor: "Editor öffnen",
   phone_hint: "Zeichnen geht am besten am PC oder Tablet – auf dem Handy kannst du ansehen und bedienen.",
   loading: "Lädt …",
+  mirror_wait: "Warte auf den Editor … Tippe im Editor auf „3D in eigenem Fenster“.",
+  mirror_gone: "Der Editor ist geschlossen. Dieses Fenster zeigt den letzten Stand.",
+  mirror_fullscreen: "Vollbild",
+  mirror_fullscreen_hint: "Die 3D-Ansicht füllt den ganzen Bildschirm (Esc beendet das)",
   load_error: "Laden fehlgeschlagen",
   saving: "Speichert …",
   saved: "Gespeichert",
@@ -1484,6 +1488,10 @@ const en: Record<keyof typeof de, string> = {
   open_editor: "Open editor",
   phone_hint: "Drawing works best on a PC or tablet – on a phone you can look around and control your home.",
   loading: "Loading …",
+  mirror_wait: "Waiting for the editor … In the editor, tap “3D in its own window”.",
+  mirror_gone: "The editor is closed. This window shows the last state.",
+  mirror_fullscreen: "Full screen",
+  mirror_fullscreen_hint: "The 3D view fills the whole screen (Esc ends it)",
   load_error: "Loading failed",
   saving: "Saving …",
   saved: "Saved",
@@ -2954,16 +2962,17 @@ declare const __FP3D_LANG_HASH__: string;
  * load texts they do not need) and are fetched once when Home Assistant runs in that language. Missing
  * keys fall back to English.
  */
-// "zh" is Simplified Chinese (zh-Hans; zh-Hant reads it too until it has its own), "pt" Portuguese for Portugal and Brazil
-export const EXTRA_LANGUAGES = ["fr", "es", "nl", "it", "hu", "da", "sv", "nb", "nn", "fi", "cs", "pl", "ro", "sl", "sk", "zh", "pt", "tr"] as const;
+// "zh" is Simplified Chinese (zh-Hans), "zh-hant" Traditional Chinese (zh-Hant, Taiwan, Hong Kong, Macau),
+// "pt" Portuguese for Portugal and Brazil
+export const EXTRA_LANGUAGES = ["fr", "es", "nl", "it", "hu", "da", "sv", "nb", "nn", "fi", "cs", "pl", "ro", "sl", "sk", "zh", "zh-hant", "pt", "tr"] as const;
 const extra = new Map<string, Record<string, string>>();
 const pending = new Map<string, Promise<void>>();
 
 /** The language file a Home Assistant language needs (null: German or English, built in). */
 export function languageCode(lang: string | undefined): string | null {
   const raw = (lang ?? navigator.language).toLowerCase();
-  // plain "no" (Norwegian) reads as Bokmål
-  const code = raw.startsWith("no") ? "nb" : raw.slice(0, 2);
+  // plain "no" (Norwegian) reads as Bokmål; Chinese in Traditional script (zh-Hant, zh-TW, zh-HK, zh-MO) has its own file
+  const code = raw.startsWith("no") ? "nb" : /^zh[-_](hant|tw|hk|mo)/.test(raw) ? "zh-hant" : raw.slice(0, 2);
   return (EXTRA_LANGUAGES as readonly string[]).includes(code) ? code : null;
 }
 
@@ -2993,8 +3002,14 @@ export function loadLanguage(lang: string | undefined): Promise<void> {
 /**
  * Texts only the editor needs live in its own bundle (i18n-editor.ts): it adds them here when it loads, so the
  * main bundle every wall tablet loads carries the texts of the 3D view, the card and the panel only.
+ *
+ * They are kept on globalThis, not in this module: a page can hold the main bundle twice for a while (after an
+ * update the dashboard's script address and the panel's differ until the page is reloaded). The editor then added
+ * its texts to one copy and asked the other for them – the whole editor showed the raw keys ("tool_select").
  */
-const more: { de: Record<string, string>; en: Record<string, string> } = { de: {}, en: {} };
+type MoreTexts = { de: Record<string, string>; en: Record<string, string> };
+const shared = globalThis as { __fp3dMoreTexts?: MoreTexts };
+const more: MoreTexts = (shared.__fp3dMoreTexts ??= { de: {}, en: {} });
 
 export function addTexts(deTexts: Record<string, string>, enTexts: Record<string, string>): void {
   Object.assign(more.de, deTexts);

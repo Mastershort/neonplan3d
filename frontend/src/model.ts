@@ -69,6 +69,8 @@ export interface Room {
   wall_colors?: (string | null)[] | null;
   /** Colour of every wall of the room on its own side, unless the wall has its own (null = the style's white). */
   wall_color?: string | null;
+  /** Colour of the room's floor over its material ("#rrggbb", null = the material's own), shown in the homely styles. */
+  floor_color?: string | null;
   /**
    * Split points on each edge (index = edge): distances in metres from points[i] where the wall is cut
    * into parts of their own (each with its own height), e.g. a 2.5 m wall next to a 1.7 m one in line.
@@ -680,6 +682,8 @@ export interface RoofWindow {
   name?: string | null;
   /** Fixed: cannot be moved by accident. */
   locked?: boolean;
+  /** Its blind asks before it is moved, like a wall window's (#1425). */
+  confirm?: boolean;
   /**
    * Stays over its room when the roof fades out (zooming in on a floor or a room), open or shut, the blind down or
    * up (#482). Off (the default): the window shows in the roof only and fades out with it.
@@ -754,6 +758,8 @@ export const DOG_BREEDS = ["dachshund", "pug", "terrier", "labrador", "shepherd"
 export interface BuildingSettings extends StylePlan {
   /** The outside of the house in the homely styles ("#rrggbb", null = like the walls). */
   facade_color?: string | null;
+  /** The roof in the homely styles ("#rrggbb", null = slate grey). */
+  roof_color?: string | null;
   /** Own styles: built-in ones adjusted and named (listed with the others everywhere). */
   styles_custom?: CustomStyle[] | null;
   /** The background behind the 3D house (null: the look's own sky): a colour, a gradient or a picture. */
