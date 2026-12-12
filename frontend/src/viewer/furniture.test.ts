@@ -324,6 +324,38 @@ test("fan blades of a pack turn as a model of their own about their middle (#108
   setPacks([]);
 });
 
+test("a turned part of a pack item stays inside a footprint of another shape (#1462)", () => {
+  // a winder tread across the corner of a 2.1 × 2.12 m stair, placed at 2.54 × 1.25 m
+  const item: PackItem = {
+    id: "winder",
+    name: { en: "Winder" },
+    size: [2.1, 2.12, 2.9],
+    parts: [{ shape: "box", x: 0.2, z: 0.2, w: 0.58, d: 0.14, y: 0.3, h: 0.02, color: "wood", rot: 45 }],
+  } as PackItem;
+  setPacks([{ id: "t", name: "T", items: [item] } as unknown as FurniturePack]);
+  const reach = (w: number, d: number): [number, number] => {
+    const f: Furniture = { id: "f", type: "pack:t:winder", x: 0, z: 0, rotation: 0, w, d, h: 2.9, variant: null, entity: null, power: null };
+    const b = new GeoBuffer();
+    pushFurniture(b, new LineBuffer(), new GeoBuffer(), f, 0, true);
+    let mx = 0;
+    let mz = 0;
+    for (let i = 0; i < b.p.length; i += 3) {
+      mx = Math.max(mx, Math.abs(b.p[i]));
+      mz = Math.max(mz, Math.abs(b.p[i + 2]));
+    }
+    return [mx, mz];
+  };
+  // at its own size the tread reaches the corner and no further
+  const [x0, z0] = reach(2.1, 2.12);
+  assert.ok(x0 <= 1.05 + 1e-6 && z0 <= 1.06 + 1e-6, `own size: ${x0}, ${z0}`);
+  // stretched in x and squeezed in z it is stretched and squeezed with the stair
+  const [x1, z1] = reach(2.54, 1.25);
+  assert.ok(Math.abs(x1 - (x0 * 2.54) / 2.1) < 1e-6, `x ${x1}`);
+  assert.ok(Math.abs(z1 - (z0 * 1.25) / 2.12) < 1e-6, `z ${z1}`);
+  assert.ok(z1 <= 0.625 + 1e-6);
+  setPacks([]);
+});
+
 test("a finish colours a sofa's fabric in the homely styles only, and live parts are left to the viewer", async () => {
   const { setNaturalPalette } = await import("./palette.ts");
   const sofa = (finish: Furniture["finish"]) => {

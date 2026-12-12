@@ -6,6 +6,9 @@ All notable changes to NeonPlan 3D. The full notes in German and English are on 
 
 ## Unreleased
 
+### Fixed
+- **Turned stair treads ran through the walls:** in a pack item placed at another shape than its own (a U-stair made wider and much shorter, for example), parts set at an angle – the winder treads of a turn – kept their own length and stuck out of the footprint, through the room walls. They are now stretched and squeezed with the item and stay inside it (#1462, thanks adegruijl).
+
 ## 4.2.0
 
 Plan on two screens: the editor on one, your house in 3D in a window of its own on the other. Plus roof and floor colours, an own tap per device on a card, and fixes from your reports.

@@ -148,12 +148,18 @@ class Builder {
   }
 
   /** The same buffers with the local coordinates turned by `deg` around (cx, cz): turned parts of pack items. */
-  rotated(cx: number, cz: number, deg: number): Builder {
+  rotated(cx: number, cz: number, deg: number, kx = 1, kz = 1): Builder {
     const a = deg * DEG;
     const c = Math.cos(a);
     const s = Math.sin(a);
     const tf = this.tf;
-    return new Builder(this.buf, this.lines, (x, z) => tf(cx + (x - cx) * c - (z - cz) * s, cz + (x - cx) * s + (z - cz) * c));
+    // `kx`, `kz`: what a metre here was in the item's own size. The part turns there and is stretched with the item
+    // afterwards, so a stair's turned winder treads stay inside a footprint of another shape (#1462)
+    return new Builder(this.buf, this.lines, (x, z) => {
+      const dx = (x - cx) * kx;
+      const dz = (z - cz) * kz;
+      return tf(cx + (dx * c - dz * s) / kx, cz + (dx * s + dz * c) / kz);
+    });
   }
 
   /** Axis-aligned box in local coordinates; `edges` draws its outline. */
@@ -2059,7 +2065,8 @@ function packModel(
     // "glow" lines are as bright as the wall lines, so a pack item can be drawn like the walls
     const edges = p.edges === "glow" ? EDGE_TOP : p.edges === "faint" ? EDGE_FAINT : p.edges ? EDGE_FURN : null;
     // a turned part draws through a builder whose coordinates turn around the part's centre
-    const bb = p.rot ? b.rotated(p.x * w, p.z * d, p.rot) : b;
+    // (a part that keeps its measure when the item is resized turns as it is)
+    const bb = p.rot ? (p.fix ? b.rotated(p.x * w, p.z * d, p.rot) : b.rotated(p.x * w, p.z * d, p.rot, item.size[0] / w, item.size[1] / d)) : b;
     if (p.shape === "poly" && (p.pts?.length ?? 0) >= 3) {
       // a polygon in the part's own box (fractions of it), pushed along its axis: up (a plate), across x or along z
       const X = (a: number) => (p.x + a * p.w) * w;
