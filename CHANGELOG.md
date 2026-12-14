@@ -4,6 +4,11 @@ All notable changes to NeonPlan 3D. The full notes in German and English are on 
 [releases page](https://github.com/Mastershort/neonplan3d/releases). Ideas and votes:
 [Discussions → Ideas](https://github.com/Mastershort/neonplan3d/discussions/categories/ideas).
 
+## Unreleased
+
+### Fixed
+- **Haushalt Pro: a washer flipped between running and finished.** An appliance behind a smart plug counted as finished the moment its power fell to standby, so a washer that soaks or a dryer that cools in the middle of its programme showed "finished" and then ran on. A programme now counts as ended when the appliance has stayed still for three minutes (reported by Klaus on Discord).
+
 ## 4.3.0
 
 Your own furniture: the furniture workshop takes 3D models of your own (GLB files) – a thank-you to everyone with the Supporter Pass, who wished for it most. For everyone: furniture that snaps to its neighbours, tall pieces that stay whole in the cut view, and fixes from your reports.
