@@ -39,6 +39,13 @@ export const NEON = palette({
 }, { floor: 0xd9d3c9, slab: 0xc9c3b9, wall: 0xf0ede8, get wallTop() { return cutTopColor() ?? 0xf7f5f1; }, edge: 0x37e0ff, edgeSoft: 0x5b7cff });
 
 /** Floor tint and pattern tile (column, row in the pattern atlas) per floor material. */
+/**
+ * Added to the atlas column of a room floor's `tile`: tells a room's floor from the other level faces of the floor
+ * mesh (terraces, slab sides), which carry the default tile. Far inside the atlas cell's margin, so the neon pattern
+ * does not move.
+ */
+export const ROOM_TILE_MARK = 0.002;
+
 export const FLOOR_LOOK: Record<string, { color: number; tile: [number, number] }> = palette({
   wood: { color: 0x111a2e, tile: [0, 0] },
   oak: { color: 0x131b2d, tile: [1, 0] },
@@ -295,6 +302,8 @@ export function buildFloorGeometry(
     // the homely styles: the room's own floor colour over its material's pattern
     const tint = (naturalPalette() ? hexColor(room.floor_color) : null) ?? look.color;
     const top = new Color(tint);
+    // marked as a room's floor: the homely styles take its structure from the material, not from the colour (#1466)
+    const roomTile: [number, number] = [look.tile[0] + ROOM_TILE_MARK, look.tile[1]];
     // an opening snapped to the room's edge is still cut, a few millimetres in from it
     // an opening across a room line is cut in every room it covers: here, the part inside this room (#353)
     // the openings are clipped one by one and only then merged: an opening joined with the stairs' own hole before
@@ -316,7 +325,7 @@ export function buildFloorGeometry(
       const a = all[i];
       const b = all[j];
       const c = all[l];
-      floorBuf.tri([a[0], 0, a[1]], [c[0], 0, c[1]], [b[0], 0, b[1]], top, top, top, [a[0], a[1], c[0], c[1], b[0], b[1]], ALWAYS, look.tile);
+      floorBuf.tri([a[0], 0, a[1]], [c[0], 0, c[1]], [b[0], 0, b[1]], top, top, top, [a[0], a[1], c[0], c[1], b[0], b[1]], ALWAYS, roomTile);
     }
     roomTris.push({ roomId: room.id, start, end: floorBuf.count, color: tint });
     const slab = new Color(NEON.slab);

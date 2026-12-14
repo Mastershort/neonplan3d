@@ -9,6 +9,7 @@ All notable changes to NeonPlan 3D. The full notes in German and English are on 
 ### Fixed
 - **Turned stair treads ran through the walls:** in a pack item placed at another shape than its own (a U-stair made wider and much shorter, for example), parts set at an angle – the winder treads of a turn – kept their own length and stuck out of the footprint, through the room walls. They are now stretched and squeezed with the item and stay inside it (#1462, thanks adegruijl).
 - **Water in the bathtub and washbasin flickered white:** in the homely styles the water surface lay level with the white top beneath it, so patches of it turned white as the view turned. The water now stands a few millimetres higher (#1465, thanks chrisboyle).
+- **An own floor colour changed the floor's structure:** in the homely styles the planks, tile joints or fine grain of a floor were read from its colour, so a room painted dark lost its planks or tiles and looked like carpet. A room's floor now takes its structure from its covering, and the colour only tints it. Floors without an own colour look as before (#1466, thanks daene85).
 
 ## 4.2.0
 
