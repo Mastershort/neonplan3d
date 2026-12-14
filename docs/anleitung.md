@@ -1481,7 +1481,7 @@ Module heute:
 
 ### 7.6 Möbelwerkstatt (Supporter-Beta)
 
-In der **Möbelwerkstatt** baust du Möbel selbst zusammen, statt ein fertiges aus der Möbelliste zu nehmen. Es gibt zwei Baukästen, beide Module (7.5): den **Treppen-Baukasten** und den **Küchen-Baukasten**. Die Baukästen gibt es nur mit dem Supporter-Pass; der Küchen-Baukasten ist noch eine Beta.
+In der **Möbelwerkstatt** baust du Möbel selbst zusammen, statt ein fertiges aus der Möbelliste zu nehmen. Es gibt zwei Baukästen, beide Module (7.5): den **Treppen-Baukasten** und den **Küchen-Baukasten**. Dazu kommt seit 4.3 **Eigene Modelle**: eigene 3D-Modelle als GLB-Datei (weiter unten). Die Baukästen gibt es nur mit dem Supporter-Pass; der Küchen-Baukasten ist noch eine Beta.
 
 **So baust du eine Treppe:**
 
@@ -1503,6 +1503,58 @@ In der **Möbelwerkstatt** baust du Möbel selbst zusammen, statt ein fertiges a
 5. **Kochfeld:** Unter **Gerät** den Herd verknüpfen, dann glühen die Kochzonen, solange er kocht.
 
 **Gut zu wissen:** Wie bei der Treppe gilt eine Änderung in der Werkstatt für alle Exemplare im Plan. Hinweise sagen, wenn etwas unpraktisch ist (Kochfeld in der Ecke, Hängeschrank über dem Kochfeld, Geschirrspüler weit von der Spüle, Gang an der Insel zu schmal). Eine Küche hat höchstens 400 Teile; sehr große Küchen werden zuerst vereinfacht.
+
+#### Eigene Modelle (Beta)
+
+![Eigene Modelle in der Möbelwerkstatt](images/release-4.3-own-models-de.jpg)
+
+Mit „Eigene Modelle“ stellst du ein eigenes 3D-Modell als Möbel in deinen Plan: das Sofa, das du wirklich hast, den Billardtisch, die Stehlampe. Du brauchst es als **GLB-Datei** (binäres glTF). Solche Dateien gibt es zum Beispiel bei Sketchfab, Poly Pizza oder im Kenney Furniture Kit, und Blender speichert sie über Datei → Exportieren → glTF 2.0 (Format „glTF Binary (.glb)“).
+
+Das Modul gehört zur Möbelwerkstatt und ist im Supporter-Pass enthalten. Es braucht NeonPlan 4.3.0 oder neuer.
+
+**So geht's**
+
+1. **⚙ Einstellungen → Erweiterungen → Möbelwerkstatt: Eigene Modelle**.
+2. **GLB-Datei wählen.** Nach ein paar Sekunden steht das Modell in der Vorschau.
+3. Fragt die Seite **„Wie groß ist das Möbel wirklich?“**, trag die längste Seite in Zentimetern ein und drück „Übernehmen“. Das passiert bei Dateien, die keine echten Maße nennen.
+4. Liegt das Modell auf der Seite oder schaut es in die falsche Richtung: **Vierteldrehung** und **Kippen**.
+5. **In den Plan stellen** und in einen Raum tippen. Ab da ist es ein Möbel wie jedes andere: verschieben, drehen, Größe ändern, an die Wand hängen.
+6. **Möbel speichern** bringt dich zurück zur Übersicht. Dort stehen alle deine Modelle unter **Meine Modelle**; ein Tipp auf eines öffnet es wieder zum Ändern. Jede Änderung wird sofort gespeichert.
+
+Das Modell steht danach auch in der Möbel-Bibliothek unter **Meine Möbel**.
+
+**Was NeonPlan aus der Datei macht**
+
+NeonPlan soll auch auf einem alten Wand-Tablet flüssig laufen. Deshalb wird jedes Modell beim Laden vereinfacht:
+
+- **Feinheit beim Laden:** „Grob“ (rund 1.500 Dreiecke), „Mittel“ (3.000) oder „Fein“ (6.000). Stell die Stufe ein, bevor du die Datei wählst. „Mittel“ reicht für die meisten Möbel.
+- **Farben:** Bilder auf den Flächen (Texturen) werden nicht gezeichnet. Jede Fläche bekommt die Farbe, die ihr Bild an dieser Stelle hat. Daraus werden höchstens acht Farben. Ein Muster, das vielfach über das Möbel läuft (Stoff, Holzmaserung), wird zu einer Farbe.
+- **Kanten:** NeonPlan zieht Linien an den Knicken des Modells, wie bei den eingebauten Möbeln.
+
+Das fertige Modell liegt in deinem Plan, nicht die Datei. Auf den anderen Geräten (Wand-Tablet, Handy) muss dafür nichts installiert sein.
+
+**Anpassen**
+
+- **Größe:** Breite, Tiefe und Höhe in Zentimetern. Mit „Seitenverhältnis beibehalten“ gehen die anderen Maße mit.
+- **Farben:** Jede Farbe kannst du ändern oder deinem Stil folgen lassen (Holz, Stoff, Metall …). Dann passt sich das Möbel an, wenn du den Stil wechselst.
+- **Kanten zeichnen:** aus, wenn die Linien bei einem sehr runden Modell unruhig wirken.
+- **Flächen von beiden Seiten zeigen:** hilft, wenn Flächen fehlen oder man durch das Modell hindurchsieht. Es verdoppelt die Dreiecke.
+- **Andere Datei laden:** ersetzt die Form. Alle Exemplare im Plan ändern sich mit.
+- **Kopie anlegen** und **Modell löschen:** Ein gelöschtes Modell lässt seine Exemplare im Plan stehen.
+
+**Grenzen**
+
+- Nur **.glb**. Eine .gltf mit Einzeldateien bitte vorher als .glb speichern.
+- Dateien bis 100 MB und 1,5 Millionen Dreiecke.
+- Dateien mit **Draco-Kompression** werden abgelehnt (ohne Kompression speichern). Meshopt-Kompression wird gelesen.
+- Keine Animationen, keine beweglichen Teile, kein Leuchten mit einer Lampe.
+- Bis zu 40 Modelle je Plan.
+- Auf einem alten Wand-Tablet lieber wenige Modelle in „Mittel“ oder mehrere in „Grob“.
+- NeonPlan Print druckt ein eigenes Modell als einfachen Klotz, nicht in seiner Form.
+
+**Wichtig:** Fremde Modelle können wir nicht reparieren. Was die Datei nicht hergibt, zeigt auch NeonPlan nicht. Achte bei Modellen aus dem Netz auf die Lizenz der Datei.
+
+Das Modul ist eine Beta. Fehler bitte als GitHub-Issue melden, am besten mit der Datei oder einem Link dazu.
 
 ## 8. Die Dashboard-Karte
 

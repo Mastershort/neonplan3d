@@ -1481,7 +1481,7 @@ Modules today:
 
 ### 7.6 Furniture workshop (supporter beta)
 
-In the **furniture workshop** you build furniture yourself instead of taking a ready-made piece from the library. There are two kits, both modules (7.5): the **stair kit** and the **kitchen kit**. The kits come only with the Supporter Pass; the kitchen kit is still a beta.
+In the **furniture workshop** you build furniture yourself instead of taking a ready-made piece from the library. There are two kits, both modules (7.5): the **stair kit** and the **kitchen kit**. Since 4.3 there is also **Own models**: 3D models of your own as GLB files (further down). The kits come only with the Supporter Pass; the kitchen kit is still a beta.
 
 **How to build stairs:**
 
@@ -1503,6 +1503,58 @@ In the **furniture workshop** you build furniture yourself instead of taking a r
 5. **Hob:** link the cooker under **Device**, and its zones glow while it cooks.
 
 **Good to know:** as with the stairs, a change in the workshop applies to every copy in the plan. Notes tell you when something is impractical (hob in a corner, a wall unit over the hob, the dishwasher far from the sink, a narrow walkway at the island). A kitchen has at most 400 parts; very large kitchens are simplified first.
+
+#### Own models (beta)
+
+![Own models in the furniture workshop](images/release-4.3-own-models.jpg)
+
+"Own models" puts a 3D model of your own into your plan as a piece of furniture: the sofa you really have, the pool table, the floor lamp. You need it as a **GLB file** (binary glTF). You find such files at Sketchfab, Poly Pizza or in the Kenney Furniture Kit, for example, and Blender saves them with File → Export → glTF 2.0 (format "glTF Binary (.glb)").
+
+The module is part of the furniture workshop and comes with the Supporter Pass. It needs NeonPlan 4.3.0 or newer.
+
+**How it works**
+
+1. **⚙ Settings → Extensions → Furniture workshop: Own models**.
+2. **Choose a GLB file.** After a few seconds the model stands in the preview.
+3. If the page asks **"How big is the piece really?"**, enter its longest side in centimetres and press "Apply". That happens with files that give no real measures.
+4. If the model lies on its side or faces the wrong way: **Quarter turn** and **Tip up**.
+5. **Place in the plan** and tap a room. From then on it is a piece of furniture like any other: move it, turn it, resize it, hang it on a wall.
+6. **Save the piece** takes you back to the overview. All your models are there under **My models**; a tap on one opens it again to change it. Every change is saved at once.
+
+The model is also in the furniture library under **My furniture**.
+
+**What NeonPlan makes of the file**
+
+NeonPlan should run smoothly on an old wall tablet too. So every model is simplified when it is loaded:
+
+- **Detail when loading:** "Coarse" (about 1,500 triangles), "Medium" (3,000) or "Fine" (6,000). Set it before you choose the file. "Medium" is enough for most furniture.
+- **Colours:** pictures on the faces (textures) are not drawn. Each face takes the colour its picture has at that spot. That gives eight colours at most. A pattern laid many times over the piece (fabric, wood grain) becomes one colour.
+- **Edges:** NeonPlan draws lines along the creases of the model, as on the built-in furniture.
+
+The finished model is kept in your plan, not the file. Nothing has to be installed on your other devices (wall tablet, phone).
+
+**Adjusting**
+
+- **Size:** width, depth and height in centimetres. With "Keep the proportions" the other measures follow.
+- **Colours:** change any colour, or let it follow your style (wood, fabric, metal …). The piece then changes with the style.
+- **Draw the edges:** off, if the lines look restless on a very round model.
+- **Show faces from both sides:** helps if faces are missing or you can see through the model. It doubles the triangles.
+- **Load another file:** replaces the shape. Every copy in the plan changes with it.
+- **Make a copy** and **Delete the model:** a deleted model leaves its copies standing in the plan.
+
+**Limits**
+
+- **.glb** only. Save a .gltf with separate files as .glb first.
+- Files up to 100 MB and 1.5 million triangles.
+- Files with **Draco compression** are refused (save without compression). Meshopt compression is read.
+- No animations, no moving parts, no glow with a lamp.
+- Up to 40 models a plan.
+- On an old wall tablet rather a few models in "Medium", or several in "Coarse".
+- NeonPlan Print prints an own model as a plain block, not in its shape.
+
+**Important:** we cannot repair models from elsewhere. What the file does not give, NeonPlan does not show either. For models from the web, mind the licence of the file.
+
+The module is a beta. Please report problems as a GitHub issue, best with the file or a link to it.
 
 ## 8. The dashboard card
 
