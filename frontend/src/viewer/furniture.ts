@@ -11,7 +11,7 @@ import { fitParts } from "../pack-scale.ts";
 import { hasLiveParts, liveKey, type PartBind } from "../live-parts.ts";
 import { binColors, binShape, householdCountry, mailboxShape, type BinShape, type MailboxShape } from "../household.ts";
 import type { Floor } from "../model.ts";
-import { ALWAYS, DEG, EDGE_TOP, GeoBuffer, LineBuffer, pushLoft, pushLyingCyl, pushPrism, pushSlab, shade } from "./geo.ts";
+import { ALWAYS, DEG, EDGE_TOP, GeoBuffer, LineBuffer, pushLoft, pushLyingCyl, pushMesh, pushPrism, pushSlab, shade } from "./geo.ts";
 import { hexColor, naturalPalette, palette } from "./palette.ts";
 import { finishTargetOf, finishTargets } from "../finishes.ts";
 
@@ -209,6 +209,30 @@ class Builder {
     });
   }
 
+  /**
+   * A free shape: the points `m.v` (16-bit fractions of the box from (x0, y0, z0), `sx`, `sy`, `sz` in size) with the
+   * triangles `m.i`; `edges` draws its creases and open rims.
+   */
+  mesh(m: MeshData, x0: number, sx: number, y0: number, sy: number, z0: number, sz: number, side: number, top = side, edges: Color | null = null): void {
+    if (sx < 1e-4 || sy < 1e-4 || sz < 1e-4) return;
+    const n = m.v.length / 3;
+    const pos = new Float32Array(n * 3);
+    for (let j = 0; j < n; j++) {
+      const p = this.tf(x0 + (m.v[j * 3] / 65535) * sx, z0 + (m.v[j * 3 + 2] / 65535) * sz);
+      pos[j * 3] = p[0];
+      pos[j * 3 + 1] = y0 + (m.v[j * 3 + 1] / 65535) * sy;
+      pos[j * 3 + 2] = p[1];
+    }
+    pushMesh(this.buf, pos, m.i, side, top, this.mirrored);
+    if (!edges) return;
+    const e = meshCreases(m, sx, sy, sz);
+    for (let j = 0; j + 1 < e.length; j += 2) {
+      const a = e[j] * 3;
+      const b = e[j + 1] * 3;
+      this.lines.seg([pos[a], pos[a + 1], pos[a + 2]], [pos[b], pos[b + 1], pos[b + 2]], edges, ALWAYS);
+    }
+  }
+
   /** Box with bevelled top and bottom edges (cushions, mattresses, arm rests). */
   pad(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, side: number, top = side, r = 0.03, edges: Color | null = null): void {
     r = Math.min(r, (x1 - x0) / 2 - 0.005, (z1 - z0) / 2 - 0.005, (y1 - y0) / 2);
@@ -270,6 +294,96 @@ class Builder {
 }
 
 /** Whether a plan transform mirrors (its determinant is negative). */
+/** A mesh part's shape as numbers (PackPart.mesh), with its creases for the size they were last asked for. */
+interface MeshData {
+  v: Uint16Array;
+  i: Uint16Array;
+  creases?: { key: string; pairs: number[] };
+}
+
+const meshes = new WeakMap<object, MeshData | null>();
+
+function words(b64: string): Uint16Array | null {
+  let bin: string;
+  try {
+    bin = atob(b64);
+  } catch {
+    return null;
+  }
+  if (bin.length % 6) return null;
+  const out = new Uint16Array(bin.length / 2);
+  for (let j = 0; j < out.length; j++) out[j] = bin.charCodeAt(j * 2) | (bin.charCodeAt(j * 2 + 1) << 8);
+  return out;
+}
+
+/** A mesh part's points and triangles (null: not readable, or a triangle names a point that is not there). */
+export function meshOf(mesh: { v: string; i: string }): MeshData | null {
+  const known = meshes.get(mesh);
+  if (known !== undefined) return known;
+  let out: MeshData | null = null;
+  if (typeof mesh.v === "string" && typeof mesh.i === "string") {
+    const v = words(mesh.v);
+    const i = words(mesh.i);
+    if (v && i && v.length && i.length) {
+      const n = v.length / 3;
+      let ok = true;
+      for (let j = 0; j < i.length && ok; j++) ok = i[j] < n;
+      if (ok) out = { v, i };
+    }
+  }
+  meshes.set(mesh, out);
+  return out;
+}
+
+/** Cosine of the angle between two faces from which their shared edge is drawn (a crease). */
+const CREASE = Math.cos(38 * DEG);
+
+/** The edges of a mesh worth a line: creases and open rims, as pairs of point numbers (for a box of this size). */
+function meshCreases(m: MeshData, sx: number, sy: number, sz: number): number[] {
+  const key = `${sx.toFixed(3)}/${sy.toFixed(3)}/${sz.toFixed(3)}`;
+  if (m.creases?.key === key) return m.creases.pairs;
+  const { v, i } = m;
+  const nrm = new Float32Array(i.length);
+  for (let t = 0; t < i.length; t += 3) {
+    const a = i[t] * 3;
+    const b = i[t + 1] * 3;
+    const c = i[t + 2] * 3;
+    const ux = (v[b] - v[a]) * sx;
+    const uy = (v[b + 1] - v[a + 1]) * sy;
+    const uz = (v[b + 2] - v[a + 2]) * sz;
+    const wx = (v[c] - v[a]) * sx;
+    const wy = (v[c + 1] - v[a + 1]) * sy;
+    const wz = (v[c + 2] - v[a + 2]) * sz;
+    const nx = uy * wz - uz * wy;
+    const ny = uz * wx - ux * wz;
+    const nz = ux * wy - uy * wx;
+    const l = Math.hypot(nx, ny, nz) || 1;
+    nrm[t] = nx / l;
+    nrm[t + 1] = ny / l;
+    nrm[t + 2] = nz / l;
+  }
+  // edge -> the first triangle on it (-1 once a second one came and the edge is settled)
+  const first = new Map<number, number>();
+  const pairs: number[] = [];
+  for (let t = 0; t < i.length; t += 3) {
+    for (let e = 0; e < 3; e++) {
+      const a = i[t + e];
+      const b = i[t + ((e + 1) % 3)];
+      if (a === b) continue;
+      const id = a < b ? a * 65536 + b : b * 65536 + a;
+      const other = first.get(id);
+      if (other === undefined) first.set(id, t);
+      else if (other >= 0) {
+        first.set(id, -1);
+        if (nrm[t] * nrm[other] + nrm[t + 1] * nrm[other + 1] + nrm[t + 2] * nrm[other + 2] < CREASE) pairs.push(a, b);
+      }
+    }
+  }
+  for (const [id, t] of first) if (t >= 0) pairs.push(Math.floor(id / 65536), id % 65536);
+  m.creases = { key, pairs };
+  return pairs;
+}
+
 function tfMirrors(tf: Tf): boolean {
   const o = tf(0, 0);
   const ex = tf(1, 0);
@@ -2069,7 +2183,13 @@ function packModel(
     // a turned part draws through a builder whose coordinates turn around the part's centre
     // (a part that keeps its measure when the item is resized turns as it is)
     const bb = p.rot ? (p.fix ? b.rotated(p.x * w, p.z * d, p.rot) : b.rotated(p.x * w, p.z * d, p.rot, item.size[0] / w, item.size[1] / d)) : b;
-    if (p.shape === "poly" && (p.pts?.length ?? 0) >= 3) {
+    const mesh = p.shape === "mesh" && p.mesh ? meshOf(p.mesh) : null;
+    if (mesh) {
+      // a free shape in the part's own box
+      bb.mesh(mesh, (p.x - p.w / 2) * w, p.w * w, y0, y1 - y0, (p.z - p.d / 2) * d, p.d * d, side, top, edges);
+    } else if (p.shape === "mesh") {
+      // (a shape that cannot be read draws nothing rather than a box the size of the whole item)
+    } else if (p.shape === "poly" && (p.pts?.length ?? 0) >= 3) {
       // a polygon in the part's own box (fractions of it), pushed along its axis: up (a plate), across x or along z
       const X = (a: number) => (p.x + a * p.w) * w;
       const Z = (c: number) => (p.z + c * p.d) * d;

@@ -322,6 +322,42 @@ export function pushSlab(buf: GeoBuffer, face: [number, number, number][], dir: 
 }
 
 /**
+ * A free shape: the triangles `idx` over the points `pos` (world x, y, z, three numbers a point), lit like the boxes'
+ * faces by where each triangle looks; one looking up takes `top`. `flip` turns every triangle around (the points of a
+ * mirrored item). Indices past the points are left out.
+ */
+export function pushMesh(buf: GeoBuffer, pos: ArrayLike<number>, idx: ArrayLike<number>, side: number, top: number, flip = false): void {
+  const n = Math.floor(pos.length / 3);
+  const topC = new Color(top);
+  const under = shade(side, 0.55);
+  const k = (y: number) => 0.5 + 0.5 * Math.min(1, Math.max(0, y / 1.6));
+  for (let t = 0; t + 2 < idx.length; t += 3) {
+    const ia = idx[t];
+    const ib = idx[flip ? t + 2 : t + 1];
+    const ic = idx[flip ? t + 1 : t + 2];
+    if (ia >= n || ib >= n || ic >= n) continue;
+    const a = [pos[ia * 3], pos[ia * 3 + 1], pos[ia * 3 + 2]];
+    const b = [pos[ib * 3], pos[ib * 3 + 1], pos[ib * 3 + 2]];
+    const c = [pos[ic * 3], pos[ic * 3 + 1], pos[ic * 3 + 2]];
+    const nx = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]);
+    const ny0 = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
+    const nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    const l = Math.hypot(nx, ny0, nz);
+    if (l < 1e-12) continue;
+    const ny = ny0 / l;
+    if (ny < -0.7) {
+      buf.tri(a, b, c, under);
+      continue;
+    }
+    const hl = Math.hypot(nx, nz);
+    const facing = hl > 1e-9 ? ((nx / hl) * LIGHT[0] + (nz / hl) * LIGHT[1] + 1) / 2 : 0.5;
+    const up = Math.max(0, ny);
+    const tint = (y: number) => shade(side, k(y) * (0.8 + 0.28 * facing)).lerp(topC, up);
+    buf.tri(a, b, c, tint(a[1]), tint(b[1]), tint(c[1]));
+  }
+}
+
+/**
  * A cylinder lying along the x or z axis (wheels, rollers, pipes): `at` maps the along-axis value
  * and the across value to world (x, z); `c` is the across-centre, `cy` the centre height.
  */

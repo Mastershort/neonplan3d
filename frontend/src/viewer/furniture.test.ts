@@ -684,3 +684,54 @@ test("a poly part is one closed piece, turned outwards, as big as its outline: a
   assert.equal(volume("pack:t.e:plate").lines, 6);
   assert.equal(volume("pack:t.e:side").lines, 12);
 });
+
+test("a mesh part is a free shape in its own box: closed, turned outwards also mirrored, with lines on its creases", () => {
+  const b64 = (words: number[]) => btoa(String.fromCharCode(...words.flatMap((n) => [n & 255, n >> 8])));
+  const F = 65535;
+  // a tetrahedron in the corner of the box: a sixth of half the box ... its volume is a sixth of the box
+  const v = b64([0, 0, 0, F, 0, 0, 0, F, 0, 0, 0, F]);
+  const i = b64([0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3]);
+  const part = (p: Partial<PackItem["parts"][number]>) => ({ shape: "mesh", x: 0, z: 0, w: 1, d: 1, y: 0, h: 1, color: "#aa5533", ...p }) as PackItem["parts"][number];
+  const item = (id: string, parts: PackItem["parts"]): PackItem => ({ id, name: { en: id }, size: [2, 4, 1], parts });
+  setPacks([
+    {
+      id: "t.mesh",
+      name: { en: "Mesh" },
+      items: [
+        item("tetra", [part({ mesh: { v, i } })]),
+        item("half", [part({ mesh: { v, i }, x: 0.25, w: 0.5, y: 0.5, h: 0.5 })]),
+        item("lined", [part({ mesh: { v, i }, edges: true })]),
+        // a triangle naming a point that is not there, and no base64 at all: nothing is drawn
+        item("bad", [part({ mesh: { v, i: b64([0, 1, 9]) } })]),
+        item("junk", [part({ mesh: { v: "###", i } })]),
+        item("none", [part({})]),
+      ],
+    } as unknown as FurniturePack,
+  ]);
+  const draw = (type: string, extra: Partial<Furniture> = {}) => {
+    const buf = new GeoBuffer();
+    const lines = new LineBuffer();
+    pushFurniture(buf, lines, new GeoBuffer(), { id: "f", type, x: 1, z: 2, rotation: 0, w: 2, d: 4, h: 1, variant: null, ...extra } as Furniture);
+    let vol = 0;
+    for (let k = 0; k < buf.p.length; k += 9) {
+      const [ax, ay, az, bx, by, bz, cx, cy, cz] = buf.p.slice(k, k + 9);
+      vol += (ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx)) / 6;
+    }
+    return { vol, tris: buf.p.length / 9, lines: lines.p.length / 6, buf };
+  };
+  for (const extra of [{}, { rotation: 90 }, { mirror: true }, { rotation: 33, mirror: true }] as Partial<Furniture>[]) {
+    const tag = JSON.stringify(extra);
+    assert.ok(Math.abs(draw("pack:t.mesh:tetra", extra).vol - 8 / 6) < 1e-5, `tetra ${tag}`);
+    assert.ok(Math.abs(draw("pack:t.mesh:half", extra).vol - 2 / 6) < 1e-5, `half ${tag}`);
+  }
+  // it stands where its box is: the item from x 0 to 2, y 0 to 1, z 0 to 4
+  const { buf } = draw("pack:t.mesh:half");
+  const span = (o: number) => [Math.min(...buf.p.filter((_, k) => k % 3 === o)), Math.max(...buf.p.filter((_, k) => k % 3 === o))];
+  assert.deepEqual(span(0).map((n) => +n.toFixed(4)), [1, 2]);
+  assert.deepEqual(span(1).map((n) => +n.toFixed(4)), [0.5, 1]);
+  assert.deepEqual(span(2).map((n) => +n.toFixed(4)), [0, 4]);
+  assert.equal(draw("pack:t.mesh:tetra").tris, 4);
+  assert.equal(draw("pack:t.mesh:tetra").lines, 0);
+  assert.equal(draw("pack:t.mesh:lined").lines, 6);
+  for (const id of ["bad", "junk", "none"]) assert.equal(draw(`pack:t.mesh:${id}`).tris, 0, id);
+});

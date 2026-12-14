@@ -23,9 +23,17 @@ export function isPackCooktop(type: string): boolean {
 export interface PackPart {
   /**
    * A box, a cylinder, a loft (a box whose top face is another rectangle: sloped sides), or a polygon `pts` pushed
-   * along `axis` (4.0.7: a winder's wedge, a stringer's side view in one piece).
+   * along `axis` (4.0.7: a winder's wedge, a stringer's side view in one piece), or a free shape of triangles `mesh`
+   * (4.3: a model somebody made elsewhere, brought in by a module).
    */
-  shape: "box" | "cyl" | "loft" | "poly";
+  shape: "box" | "cyl" | "loft" | "poly" | "mesh";
+  /**
+   * mesh: the free shape in the part's own box. `v`: its points, three 16-bit numbers each (x, y, z; 0 = the box's
+   * left, bottom and back, 65535 = its right, top and front), `i`: its triangles, three 16-bit point numbers each,
+   * counter-clockwise seen from outside; both little-endian as base64. At most 12,000 triangles an item. Without the
+   * shape (an older NeonPlan) the box is drawn.
+   */
+  mesh?: { v: string; i: string };
   /**
    * poly: the outline in the part's own box, each point in fractions of it (-0.5..0.5): along x and z for the axis
    * "y" (a plate, pushed up from y), x and y for "z" (pushed along z over d), z and y for "x" (pushed along x over w).
@@ -383,6 +391,7 @@ const PACK_NAMES_EN: Record<string, string> = {
   leave_check: "Module: Leave check",
   pro_stairs: "Furniture workshop: Stair kit",
   pro_kitchen: "Furniture workshop: Kitchen kit",
+  pro_models: "Furniture workshop: Own models",
 };
 
 /** A pack's name in the user's language: our own packs in English outside German, others as they come. */

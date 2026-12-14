@@ -12,7 +12,7 @@ from typing import Any
 
 import voluptuous as vol
 
-from .packs import MAX_PLAN_ITEMS, PLAN_ITEM_SCHEMA
+from .packs import MAX_PLAN_ITEMS, PLAN_ITEM_SCHEMA, mesh_budget
 
 MAX_FLOORS = 20
 MAX_ROOMS = 200
@@ -911,7 +911,7 @@ def _plan_items(items: dict[str, Any]) -> dict[str, Any]:
     """Check the items a plan carries itself; each is kept under its own id, without the format's empty defaults."""
     out = {}
     for key, raw in items.items():
-        item = PLAN_ITEM_SCHEMA(raw)
+        item = mesh_budget(PLAN_ITEM_SCHEMA(raw))
         if item["id"] != key:
             raise vol.Invalid("a plan item is kept under its own id")
         # hundreds of parts: what a part does not do (no outline, no glow, no screen) need not be stored with each

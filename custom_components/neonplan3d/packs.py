@@ -10,10 +10,13 @@ uses the same schema and canonical form.
 
 from __future__ import annotations
 
+from array import array
 import base64
+import binascii
 from datetime import UTC, datetime
 import hashlib
 import json
+import sys
 from typing import Any
 
 from cryptography.exceptions import InvalidSignature
@@ -51,11 +54,60 @@ _SPAN = vol.All(vol.Coerce(float), vol.Range(min=0.001, max=1))
 _LEVEL = vol.All(vol.Coerce(float), vol.Range(min=0, max=1))
 _METRES = vol.All(vol.Coerce(float), vol.Range(min=0.01, max=10))
 
+# A free shape (4.3): points and triangles as 16-bit numbers, little-endian, base64. "v": three numbers a point (x, y,
+# z as fractions of the part's box, 0..65535), "i": three point numbers a triangle. An item holds at most
+# MAX_MESH_TRIANGLES triangles in all its parts.
+MAX_MESH_TRIANGLES = 12_000
+_MESH_CHARS = MAX_MESH_TRIANGLES * 3 * 6 * 4 // 3
+
+
+def _mesh(value: Any) -> dict[str, str]:
+    """A mesh part's shape: readable, whole points and triangles, and no triangle naming a point that is not there."""
+    if not isinstance(value, dict) or set(value) != {"v", "i"}:
+        raise vol.Invalid("expected a mesh with v and i")
+    words: dict[str, array] = {}
+    for key in ("v", "i"):
+        text = value[key]
+        if not isinstance(text, str) or not text or len(text) > _MESH_CHARS:
+            raise vol.Invalid(f"mesh {key}: expected base64 of at most {_MESH_CHARS} characters")
+        try:
+            raw = base64.b64decode(text, validate=True)
+        except (binascii.Error, ValueError) as err:
+            raise vol.Invalid(f"mesh {key}: not base64") from err
+        if not raw or len(raw) % 6:
+            raise vol.Invalid(f"mesh {key}: expected whole triples of 16-bit numbers")
+        numbers = array("H")
+        numbers.frombytes(raw)
+        if sys.byteorder == "big":
+            numbers.byteswap()
+        words[key] = numbers
+    if len(words["i"]) // 3 > MAX_MESH_TRIANGLES:
+        raise vol.Invalid(f"mesh: more than {MAX_MESH_TRIANGLES} triangles")
+    if max(words["i"]) >= len(words["v"]) // 3:
+        raise vol.Invalid("mesh: a triangle names a point that is not there")
+    return {"v": value["v"], "i": value["i"]}
+
+
+def mesh_budget(item: dict[str, Any]) -> dict[str, Any]:
+    """An item's mesh parts together stay within MAX_MESH_TRIANGLES; a mesh part has its mesh."""
+    total = 0
+    for part in item.get("parts", []):
+        if part.get("shape") != "mesh":
+            continue
+        if "mesh" not in part:
+            raise vol.Invalid("a mesh part needs its mesh")
+        # 8 base64 characters a triangle (three 16-bit numbers)
+        total += len(part["mesh"]["i"]) // 8
+    if total > MAX_MESH_TRIANGLES:
+        raise vol.Invalid(f"more than {MAX_MESH_TRIANGLES} triangles in one item")
+    return item
+
+
 # Parts in fractions of the item's size: x/z centre (-0.5..0.5, front at +z), w/d extent, y/h bottom
 # and height of the item height. A cylinder's diameter is the smaller of w and d.
 PART_SCHEMA = vol.Schema(
     {
-        vol.Required("shape"): vol.In(["box", "cyl", "loft", "poly"]),
+        vol.Required("shape"): vol.In(["box", "cyl", "loft", "poly", "mesh"]),
         vol.Required("x"): _FRACTION,
         vol.Required("z"): _FRACTION,
         vol.Required("w"): _SPAN,
@@ -85,6 +137,8 @@ PART_SCHEMA = vol.Schema(
         vol.Optional("pts"): vol.All(
             [vol.All(vol.ExactSequence([_FRACTION, _FRACTION]), vol.Coerce(list))], vol.Length(min=3, max=24)
         ),
+        # mesh (4.3): a free shape in the part's own box, see _mesh; an older NeonPlan draws the box
+        vol.Optional("mesh"): _mesh,
         # turn of the part around its own centre (degrees around the vertical axis): spiral steps, diagonals
         vol.Optional("rot"): vol.All(vol.Coerce(float), vol.Range(min=-360, max=360)),
         # free sizes (1.23): the measures that stay when the item is resized ("w", "d", "h" or several): legs,
@@ -277,7 +331,7 @@ PAYLOAD_SCHEMA = vol.Schema(
             [vol.In(KNOWN_FEATURES)],
             vol.Length(max=10),
         ),
-        vol.Required("items"): vol.All([ITEM_SCHEMA], vol.Length(min=0, max=200)),
+        vol.Required("items"): vol.All([vol.All(ITEM_SCHEMA, mesh_budget)], vol.Length(min=0, max=200)),
         # a module (see MODULE_SCHEMA); such a pack usually carries no furniture
         vol.Optional("module"): MODULE_SCHEMA,
         # a trial pack (4.1, the free trial of all extensions): not loaded after this moment and then removed; a

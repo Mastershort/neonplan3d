@@ -409,3 +409,39 @@ def test_a_broken_end_or_preview_flag_is_refused() -> None:
         with pytest.raises(packs.PackError) as err:
             packs.verify_pack(_sign(private, keys, {**PAYLOAD, **bad}), keys)
         assert err.value.code == "invalid_content", bad
+
+
+def test_mesh_parts_are_accepted_with_whole_points_and_triangles() -> None:
+    """A mesh (4.3): 16-bit points and triangles as base64; broken data and too many triangles are refused."""
+    import base64
+    import struct
+
+    def words(*numbers: int) -> str:
+        return base64.b64encode(struct.pack(f"<{len(numbers)}H", *numbers)).decode()
+
+    private, keys = _key()
+    box = {"shape": "mesh", "x": 0, "z": 0, "w": 1, "d": 1, "y": 0, "h": 1, "color": "#aa5533"}
+    points = words(0, 0, 0, 65535, 0, 0, 0, 65535, 0, 0, 0, 65535)
+    faces = words(0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3)
+
+    def pack(parts: list[dict]) -> dict:
+        shaped = copy.deepcopy(PAYLOAD)
+        shaped["items"][0]["parts"] = parts
+        return packs.verify_pack(_sign(private, keys, shaped), keys)
+
+    payload = pack([{**box, "mesh": {"v": points, "i": faces}, "edges": True}])
+    assert payload["items"][0]["parts"][0]["mesh"] == {"v": points, "i": faces}
+    many = words(*([0, 1, 2] * 7000))
+    for parts in (
+        [box],
+        [{**box, "mesh": {"v": points}}],
+        [{**box, "mesh": {"v": points, "i": faces, "more": 1}}],
+        [{**box, "mesh": {"v": "###", "i": faces}}],
+        [{**box, "mesh": {"v": points, "i": words(0, 1)}}],
+        [{**box, "mesh": {"v": words(0, 0, 0, 1), "i": faces}}],
+        [{**box, "mesh": {"v": points, "i": words(0, 1, 4)}}],
+        [{**box, "mesh": {"v": points, "i": many}}, {**box, "mesh": {"v": points, "i": many}}],
+    ):
+        with pytest.raises(packs.PackError):
+            pack(parts)
+    assert len(pack([{**box, "mesh": {"v": points, "i": many}}])["items"][0]["parts"]) == 1
