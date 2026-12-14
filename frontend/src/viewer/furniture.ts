@@ -1009,7 +1009,8 @@ function bathtub(b: Builder, w: number, d: number, h: number): void {
   b.box(-w / 2, w / 2, h - 0.02, h, d / 2 - rim, d / 2, C.whiteTop);
   b.box(-w / 2, -w / 2 + rim, h - 0.02, h, -d / 2 + rim, d / 2 - rim, C.whiteTop);
   b.box(w / 2 - rim, w / 2, h - 0.02, h, -d / 2 + rim, d / 2 - rim, C.whiteTop);
-  b.box(-w / 2 + rim, w / 2 - rim, h - 0.03, h - 0.02, -d / 2 + rim, d / 2 - rim, C.glass, C.glass, EDGE_GLOW);
+  // the water stands a few millimetres above the tub's own top inside the rim: level with it, the two flickered as the view turned (#1465)
+  b.box(-w / 2 + rim, w / 2 - rim, h - 0.03, h - 0.014, -d / 2 + rim, d / 2 - rim, C.glass, C.glass, EDGE_GLOW);
   b.cyl(-w / 2 + 0.04, 0, 0.02, h, h + 0.12, C.metal, C.metal, 8);
 }
 
@@ -1040,7 +1041,8 @@ function wc(b: Builder, w: number, d: number, h: number): void {
 function washbasin(b: Builder, w: number, d: number, h: number): void {
   cabinet(b, w, d - 0.02, h - 0.12, w > 0.8 ? 2 : 1, h - 0.3);
   b.box(-w / 2, w / 2, h - 0.12, h, -d / 2, d / 2, C.white, C.whiteTop, EDGE_FURN);
-  b.box(-w / 2 + 0.07, w / 2 - 0.07, h - 0.005, h, -d / 2 + 0.12, d / 2 - 0.06, C.glass, C.glass, EDGE_GLOW);
+  // a few millimetres proud of the top, as in the tub (#1465)
+  b.box(-w / 2 + 0.07, w / 2 - 0.07, h - 0.005, h + 0.006, -d / 2 + 0.12, d / 2 - 0.06, C.glass, C.glass, EDGE_GLOW);
   b.cyl(0, -d / 2 + 0.06, 0.018, h, h + 0.2, C.metal, C.metal, 8);
   // mirror above
   b.box(-w / 2 + 0.04, w / 2 - 0.04, h + 0.35, h + 1.0, -d / 2, -d / 2 + 0.02, C.glass, C.glass, EDGE_GLOW);
