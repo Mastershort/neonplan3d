@@ -127,6 +127,11 @@ export interface ModuleHost {
   api: typeof MODULE_API;
   /** What the stage can do beyond api 1: 2 = pictures on screen faces, pop-ups, uploaded pictures (NeonPlan 3.0.6). */
   stage?: number;
+  /**
+   * The part shapes this NeonPlan draws beyond box, cyl, loft and poly ("mesh" since 4.3). A module that makes items
+   * of such parts asks first: an older NeonPlan draws a plain box in their place.
+   */
+  shapes?: readonly string[];
   hass(): HomeAssistant;
   building(): Building | null;
   /** The language of the user ("de", "en-GB" …). */

@@ -20,6 +20,9 @@ export function isPackCooktop(type: string): boolean {
   return !!item && /(hob|cooker|stove|herd)/.test(type) && item.parts.filter(isCooktopZone).length >= 2;
 }
 
+/** The part shapes drawn beyond box, cyl, loft and poly (what a module learns as `host.shapes`). */
+export const EXTRA_SHAPES: readonly string[] = ["mesh"];
+
 export interface PackPart {
   /**
    * A box, a cylinder, a loft (a box whose top face is another rectangle: sloped sides), or a polygon `pts` pushed

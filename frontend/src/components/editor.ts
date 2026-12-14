@@ -178,7 +178,7 @@ import { load3d } from "../load3d.ts";
 import "./library.ts";
 import { basicTypes, buildIndex, roomKindOf, shopText, type LibraryEntry, type Previews } from "../library-index.ts";
 import { getPreviews } from "../api.ts";
-import { packsVersion as libPacksVersion, type PackItem } from "../packs.ts";
+import { EXTRA_SHAPES, packsVersion as libPacksVersion, type PackItem } from "../packs.ts";
 import type { WallMode } from "../viewer/viewer3d.ts";
 import { furnitureName } from "../furniture-names.ts";
 import { furnitureShown } from "../show-if.ts";
@@ -10757,6 +10757,7 @@ export class Fp3dEditor extends LitElement {
     return {
       api: 1,
       stage: 2,
+      shapes: EXTRA_SHAPES,
       hass: () => hass,
       building: () => this._doc,
       language: () => hass.language || "en",
