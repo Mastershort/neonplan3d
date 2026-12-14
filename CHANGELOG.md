@@ -4,9 +4,12 @@ All notable changes to NeonPlan 3D. The full notes in German and English are on 
 [releases page](https://github.com/Mastershort/neonplan3d/releases). Ideas and votes:
 [Discussions → Ideas](https://github.com/Mastershort/neonplan3d/discussions/categories/ideas).
 
-## Unreleased
+## 4.3.0
+
+Your own furniture: the furniture workshop takes 3D models of your own (GLB files) – a thank-you to everyone with the Supporter Pass, who wished for it most. For everyone: furniture that snaps to its neighbours, tall pieces that stay whole in the cut view, and fixes from your reports.
 
 ### New
+- **Furniture workshop: own models (Supporter Pass, beta).** The new workshop kit *Own models* loads a 3D model as a GLB file, makes it light enough for wall tablets (about 3,000 triangles instead of hundreds of thousands) and puts it into your plan as a piece of furniture, in the file's colours or in those of your style. The file is read in the browser and does not leave your computer. All your models are kept in one overview with preview pictures. It comes with the Supporter Pass and needs NeonPlan 4.3.
 - **Furniture snaps to its neighbours:** a piece you drag sits flush against the one beside it, without a gap or an overlap, or in line with it, as soon as a side comes within a few centimetres. It works for pieces standing square to the plan; Alt moves freely, as with the wall snap. Idea from Hnners' fork.
 - **Keep whole in the cut view:** a tick in the form of a piece taller than the cut height. A tall wardrobe or a stair is then not cut off with the walls. Off by default, so nothing changes in existing plans. Idea from Hnners' fork.
 - **Packs and modules: free shapes.** A part of a pack item can be a free shape of points and triangles (`mesh`) besides boxes, cylinders, lofts and outlines; an item holds at most 12,000 triangles. Outlines follow its creases.
