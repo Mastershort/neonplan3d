@@ -1089,6 +1089,8 @@
  "help_idea": "Propune o idee",
  "help_discord": "Forumul comunității",
  "furn_name": "Nume (opțional)",
+ "furn_uncut": "Păstrează întreg în vederea secționată",
+ "furn_uncut_hint": "Piesa nu este tăiată odată cu pereții în vederea secționată – un dulap înalt sau o scară rămâne întreagă.",
  "furn_mirror": "Oglindește",
  "furn_mirror_hint": "Inversează stânga și dreapta – canapeaua în L invers, dulapul cu ușa pe cealaltă parte, rândul de bucătărie în oglindă.",
  "cables_title": "Cabluri (Energie Pro)",

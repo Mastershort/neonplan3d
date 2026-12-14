@@ -731,8 +731,9 @@ export function buildFloorGeometry(
       base = at.y;
     }
     pushFurniture(wallBuf, lines, shadow, f, base);
-    // a wardrobe or a stair reaching above the cut height is cut with the walls, so it hides nothing behind it
-    if (base + f.h > cut + 0.05) {
+    // a wardrobe or a stair reaching above the cut height is cut with the walls, so it hides nothing behind it –
+    // unless the piece is set to stay whole
+    if (base + f.h > cut + 0.05 && !f.uncut) {
       cutAbove(wallBuf, start, cut, FURN_OFFSET);
       cutLinesAbove(lines, l0, cut, FURN_OFFSET);
     }

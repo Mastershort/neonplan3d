@@ -136,3 +136,56 @@ export function snapToWall(floor: Floor, f: Furniture, wallInterior: number, rea
   }
   return best ? { x: best.x, z: best.z, rotation: best.rotation } : null;
 }
+
+/** How near a side has to come to a neighbour's side to snap to it (m). */
+export const NEIGHBOUR_SNAP = 0.04;
+
+type Box = Pick<Furniture, "x" | "z" | "w" | "d" | "rotation">;
+
+/** The item's sides along the plan's axes, for an item turned by a multiple of 90° (null for any other angle). */
+function axisBox(f: Box, x = f.x, z = f.z): { x0: number; x1: number; z0: number; z1: number } | null {
+  const r = (((f.rotation ?? 0) % 180) + 180) % 180;
+  const flat = r < 0.5 || r > 179.5;
+  if (!flat && Math.abs(r - 90) > 0.5) return null;
+  const hw = (flat ? f.w : f.d) / 2;
+  const hd = (flat ? f.d : f.w) / 2;
+  return { x0: x - hw, x1: x + hw, z0: z - hd, z1: z + hd };
+}
+
+/**
+ * A dragged item sits flush against its neighbours: a side that comes within `reach` of a neighbour's side takes
+ * its place there – side by side without a gap or an overlap, or in one line with it. Only items standing square to
+ * the plan, and only neighbours close by (within half a metre across). `free` leaves an axis alone (the wall
+ * snap has set it).
+ */
+export function snapToNeighbours(f: Box, x: number, z: number, others: readonly Box[], reach = NEIGHBOUR_SNAP, free: { x: boolean; z: boolean } = { x: true, z: true }): [number, number] {
+  const near = 0.5;
+  const boxes = others.map((o) => axisBox(o)).filter((b) => b !== null);
+  if (!axisBox(f) || !boxes.length) return [x, z];
+  const best = (m0: number, m1: number, pick: (b: NonNullable<ReturnType<typeof axisBox>>) => [number, number] | null): number => {
+    let d = 0;
+    let found = false;
+    for (const b of boxes) {
+      const n = pick(b);
+      if (!n) continue;
+      for (const c of [n[1] - m0, n[0] - m1, n[0] - m0, n[1] - m1]) {
+        if (Math.abs(c) <= reach + 1e-9 && (!found || Math.abs(c) < Math.abs(d))) {
+          d = c;
+          found = true;
+        }
+      }
+    }
+    return d;
+  };
+  let nx = x;
+  let nz = z;
+  if (free.x) {
+    const m = axisBox(f, nx, nz)!;
+    nx += best(m.x0, m.x1, (b) => (b.z0 - m.z1 <= near && m.z0 - b.z1 <= near ? [b.x0, b.x1] : null));
+  }
+  if (free.z) {
+    const m = axisBox(f, nx, nz)!;
+    nz += best(m.z0, m.z1, (b) => (b.x0 - m.x1 <= near && m.x0 - b.x1 <= near ? [b.z0, b.z1] : null));
+  }
+  return [round(nx), round(nz)];
+}

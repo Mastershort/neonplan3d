@@ -1089,6 +1089,8 @@
  "help_idea": "Föreslå en idé",
  "help_discord": "Communityforum",
  "furn_name": "Namn (valfritt)",
+ "furn_uncut": "Behåll hel i snittvyn",
+ "furn_uncut_hint": "Möbeln skärs inte av med väggarna i snittvyn – ett högt skåp eller en trappa förblir hel.",
  "furn_mirror": "Spegelvänd",
  "furn_mirror_hint": "Byt vänster och höger – L-soffan åt andra hållet, skåpet med dörren på andra sidan, köksraden spegelvänd.",
  "cables_title": "Kablar (Energi Pro)",

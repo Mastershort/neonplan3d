@@ -1390,6 +1390,8 @@
  "help_idea": "Fikir öner",
  "help_discord": "Topluluk forumu",
  "furn_name": "Ad (isteğe bağlı)",
+ "furn_uncut": "Kesit görünümünde bütün bırak",
+ "furn_uncut_hint": "Parça kesit görünümünde duvarlarla birlikte kesilmez – yüksek bir dolap veya merdiven bütün kalır.",
  "furn_mirror": "Aynala",
  "furn_mirror_hint": "Sağ ve solu değiştirir – köşe kanepe ters, dolabın kapağı diğer tarafta, mutfak tezgâhı aynalanmış.",
  "cables_title": "Kablolar (Enerji Pro)",

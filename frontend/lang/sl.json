@@ -1089,6 +1089,8 @@
  "help_idea": "Predlagaj idejo",
  "help_discord": "Forum skupnosti",
  "furn_name": "Ime (izbirno)",
+ "furn_uncut": "V prerezu pusti celo",
+ "furn_uncut_hint": "Kos se v pogledu prereza ne odreže skupaj s stenami – visoka omara ali stopnice ostanejo cele.",
  "furn_mirror": "Zrcali",
  "furn_mirror_hint": "Zamenjaj levo in desno – sedežna garnitura L obratno, omara z vrati na drugi strani, kuhinjski niz zrcaljeno.",
  "cables_title": "Kabli (Energija Pro)",

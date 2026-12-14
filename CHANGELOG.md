@@ -6,6 +6,10 @@ All notable changes to NeonPlan 3D. The full notes in German and English are on 
 
 ## Unreleased
 
+### New
+- **Furniture snaps to its neighbours:** a piece you drag sits flush against the one beside it, without a gap or an overlap, or in line with it, as soon as a side comes within a few centimetres. It works for pieces standing square to the plan; Alt moves freely, as with the wall snap. Idea from Hnners' fork.
+- **Keep whole in the cut view:** a tick in the form of a piece taller than the cut height. A tall wardrobe or a stair is then not cut off with the walls. Off by default, so nothing changes in existing plans. Idea from Hnners' fork.
+
 ### Fixed
 - **Turned stair treads ran through the walls:** in a pack item placed at another shape than its own (a U-stair made wider and much shorter, for example), parts set at an angle – the winder treads of a turn – kept their own length and stuck out of the footprint, through the room walls. They are now stretched and squeezed with the item and stay inside it (#1462, thanks adegruijl).
 - **Water in the bathtub and washbasin flickered white:** in the homely styles the water surface lay level with the white top beneath it, so patches of it turned white as the view turned. The water now stands a few millimetres higher (#1465, thanks chrisboyle).

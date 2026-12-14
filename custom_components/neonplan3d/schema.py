@@ -326,6 +326,8 @@ FURNITURE_SCHEMA = vol.Schema(
         vol.Optional("fan"): vol.Any(None, vol.All(str, vol.Length(max=255))),
         # mirrored left-right
         vol.Optional("mirror", default=False): bool,
+        # stays whole in the cut view (a tall piece is not cut off with the walls)
+        vol.Optional("uncut"): bool,
         # awning: the fabric's fall (degrees), the valance, a position sensor, its run time and the other direction
         vol.Optional("awning_pitch", default=None): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0, max=80))),
         vol.Optional("awning_valance", default=True): bool,

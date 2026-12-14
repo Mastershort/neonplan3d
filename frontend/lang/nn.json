@@ -1089,6 +1089,8 @@
  "help_idea": "Foreslå ein idé",
  "help_discord": "Fellesskapsforum",
  "furn_name": "Namn (valfritt)",
+ "furn_uncut": "Behald heil i snittvisinga",
+ "furn_uncut_hint": "Møbelet blir ikkje kutta saman med veggene i snittvisinga – eit høgt skap eller ei trapp blir ståande heil.",
  "furn_mirror": "Spegelvend",
  "furn_mirror_hint": "Byt venstre og høgre – L-sofaen andre vegen, skapet med døra på den andre sida, kjøkkenbenken spegelvend.",
  "cables_title": "Kablar (Energi Pro)",

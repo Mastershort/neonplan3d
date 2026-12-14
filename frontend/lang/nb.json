@@ -1089,6 +1089,8 @@
  "help_idea": "Foreslå en idé",
  "help_discord": "Fellesskapsforum",
  "furn_name": "Navn (valgfritt)",
+ "furn_uncut": "Behold hel i snittvisningen",
+ "furn_uncut_hint": "Møbelet kuttes ikke sammen med veggene i snittvisningen – et høyt skap eller en trapp forblir hel.",
  "furn_mirror": "Speilvend",
  "furn_mirror_hint": "Bytt venstre og høyre – L-sofaen andre veien, skapet med døren på den andre siden, kjøkkenbenken speilvendt.",
  "cables_title": "Kabler (Energi Pro)",

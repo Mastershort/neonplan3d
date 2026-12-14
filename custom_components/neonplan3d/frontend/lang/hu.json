@@ -1089,6 +1089,8 @@
  "help_idea": "Ötlet javaslása",
  "help_discord": "Közösségi fórum",
  "furn_name": "Név (opcionális)",
+ "furn_uncut": "Metszetnézetben maradjon egész",
+ "furn_uncut_hint": "A bútort a metszetnézet nem vágja le a falakkal együtt – a magas szekrény vagy a lépcső egészben látszik.",
  "furn_mirror": "Tükrözés",
  "furn_mirror_hint": "Bal és jobb felcserélése – az L-kanapé fordítva, a szekrény ajtaja a másik oldalon, a konyhasor tükrözve.",
  "cables_title": "Kábelek (Energy Pro)",

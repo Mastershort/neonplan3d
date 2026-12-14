@@ -1089,6 +1089,8 @@
  "help_idea": "Proponer una idea",
  "help_discord": "Foro de la comunidad",
  "furn_name": "Nombre (opcional)",
+ "furn_uncut": "Mantener entero en la vista de corte",
+ "furn_uncut_hint": "El mueble no se corta con las paredes en la vista de corte: un armario alto o una escalera se ve entero.",
  "furn_mirror": "Reflejar",
  "furn_mirror_hint": "Intercambiar izquierda y derecha: el sofá en L al revés, el armario con la puerta al otro lado, la cocina reflejada.",
  "cables_title": "Cables (Energía Pro)",

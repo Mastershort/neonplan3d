@@ -1089,6 +1089,8 @@
  "help_idea": "Navrhnúť nápad",
  "help_discord": "Komunitné fórum",
  "furn_name": "Názov (voliteľné)",
+ "furn_uncut": "V reze ponechať celé",
+ "furn_uncut_hint": "Kus sa v pohľade rezu neoreže so stenami – vysoká skriňa alebo schodisko zostane celé.",
  "furn_mirror": "Zrkadliť",
  "furn_mirror_hint": "Prehodí ľavú a pravú stranu – rohová pohovka opačne, skriňa s dvierkami na druhej strane, kuchynská linka zrkadlovo.",
  "cables_title": "Káble (Energy Pro)",

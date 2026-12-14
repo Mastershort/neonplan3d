@@ -1089,6 +1089,8 @@
  "help_idea": "Propor uma ideia",
  "help_discord": "Fórum da comunidade",
  "furn_name": "Nome (opcional)",
+ "furn_uncut": "Manter inteiro na vista em corte",
+ "furn_uncut_hint": "O móvel não é cortado com as paredes na vista em corte – um armário alto ou uma escada fica inteiro.",
  "furn_mirror": "Espelhar",
  "furn_mirror_hint": "Trocar esquerda e direita – o sofá em L ao contrário, o armário com a porta do outro lado, a bancada da cozinha espelhada.",
  "cables_title": "Cabos (Energy Pro)",

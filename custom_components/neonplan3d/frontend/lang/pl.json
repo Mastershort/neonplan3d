@@ -1089,6 +1089,8 @@
  "help_idea": "Zaproponuj pomysł",
  "help_discord": "Forum społeczności",
  "furn_name": "Nazwa (opcjonalnie)",
+ "furn_uncut": "Zostaw w całości w widoku przekroju",
+ "furn_uncut_hint": "Mebel nie jest przycinany razem ze ścianami w widoku przekroju – wysoka szafa lub schody pozostają w całości.",
  "furn_mirror": "Odbij lustrzanie",
  "furn_mirror_hint": "Zamień lewo i prawo – sofa narożna w drugą stronę, szafka z drzwiami po drugiej stronie, zabudowa kuchenna w odbiciu.",
  "cables_title": "Kable (Energia Pro)",

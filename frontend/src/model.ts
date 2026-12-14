@@ -339,6 +339,8 @@ export interface Furniture {
   extra?: EntityRef;
   /** Mirrored (left-right) – an L-sofa the other way round, a cabinet with its door on the other side. */
   mirror?: boolean;
+  /** Stays whole in the cut view: a tall piece (a wardrobe, a stair) is not cut off with the walls. */
+  uncut?: boolean;
   /** LED strip: tilt about its length (°; 0 = lying flat, 90 = its face points sideways, e.g. along a roof slope). */
   tilt?: number;
   /** LED strip: rising along its length (°; up the stairs, a handrail; D539); its height above the floor is its middle. */

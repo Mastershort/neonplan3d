@@ -1089,6 +1089,8 @@
  "help_idea": "Idee voorstellen",
  "help_discord": "Communityforum",
  "furn_name": "Naam (optioneel)",
+ "furn_uncut": "Heel laten in de doorsnede",
+ "furn_uncut_hint": "Het meubel wordt in de doorsnede niet met de muren afgesneden – een hoge kast of een trap blijft heel.",
  "furn_mirror": "Spiegelen",
  "furn_mirror_hint": "Links en rechts omwisselen – de hoekbank andersom, de kast met de deur aan de andere kant, het keukenblok gespiegeld.",
  "cables_title": "Kabels (Energie Pro)",

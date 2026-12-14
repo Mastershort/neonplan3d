@@ -1089,6 +1089,8 @@
  "help_idea": "提出想法",
  "help_discord": "社群論壇",
  "furn_name": "名稱（可選）",
+ "furn_uncut": "在剖切檢視中保持完整",
+ "furn_uncut_hint": "在剖切檢視中，該家具不會隨牆體一起被切掉——高櫃或樓梯保持完整。",
  "furn_mirror": "鏡像翻轉",
  "furn_mirror_hint": "左右互換——L 形沙發反向、櫃門換到另一側、廚房櫥櫃映象。",
  "cables_title": "電纜（能源 Pro）",

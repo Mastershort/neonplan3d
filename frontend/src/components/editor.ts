@@ -16,7 +16,7 @@ import { furnitureSymbol } from "./furniture2d.ts";
 import { clipConvex, netRoomArea } from "../geometry/area.ts";
 import { areaText, formatImperial, lengthText, lengthUnit, parseLength, unitLabel, type LengthUnit } from "../units.ts";
 import { closeGaps, straightenEdges, suggestedThickness } from "../geometry/gaps.ts";
-import { clampIntoRoom, keepInRoom, sharedEdge, snapToWall } from "../geometry/snap.ts";
+import { clampIntoRoom, keepInRoom, NEIGHBOUR_SNAP, sharedEdge, snapToNeighbours, snapToWall } from "../geometry/snap.ts";
 import { cornerPoint, nearestOnPath, onWall, pipePath, type P3 } from "../geometry/runs.ts";
 import { connectionsAt, laidPipe, nearestOnOutline, planConnection, poolNodeAt, runLead, runsOnWall, splitPipe, type Connection, type ConnectVia, type WallRun } from "../pool-runs.ts";
 import { devicePorts, FILTER_VALVES, jointPortAt, jointPorts, nodePart, poolPortFlow, portFlow, splitNode, type PortName } from "../pool-ports.ts";
@@ -2758,7 +2758,15 @@ export class Fp3dEditor extends LitElement {
         let rotation = f.rotation;
         // near a wall: turn the back (or a side) to it and sit flush; Alt moves freely
         const snap = e.altKey ? null : this.snapToWall({ ...f, x, z });
+        const gx = x;
+        const gz = z;
         if (snap) ({ x, z, rotation } = snap);
+        // and flush against the pieces beside it (Alt moves freely): along the wall it was set against, or both ways
+        const floorNow = drag.base.floors.find((q) => q.id === this._floorId);
+        if (!e.altKey && floorNow) {
+          const free = { x: !snap || Math.abs(snap.x - gx) < 0.0005, z: !snap || Math.abs(snap.z - gz) < 0.0005 };
+          if (free.x || free.z) [x, z] = snapToNeighbours({ ...f, rotation }, x, z, this.snapNeighbours(floorNow, f), Math.max(NEIGHBOUR_SNAP, g / 2), free);
+        }
         this.change((_, floor) => patchItem(floor.furniture.find((q) => q.id === drag.id), { x, z, rotation }), drag.base, false);
         break;
       }
@@ -5480,6 +5488,17 @@ export class Fp3dEditor extends LitElement {
     this.selectItem("furniture", item.id);
     // small items are easy to lose in a large plan: bring the new one into view
     this.showPoint(item.x, item.z);
+  }
+
+  /** The pieces a dragged one sits flush against: those standing at its height (no rug under it, no lamp above it). */
+  private snapNeighbours(floor: Floor, f: Furniture): Furniture[] {
+    const y0 = mountBase(floor, f);
+    const y1 = y0 + f.h;
+    return floor.furniture.filter((o) => {
+      if (o.id === f.id || isLamp(o.type) || o.h < 0.05) return false;
+      const b = mountBase(floor, o);
+      return b < y1 - 0.01 && b + o.h > y0 + 0.01;
+    });
   }
 
   /**
@@ -12519,6 +12538,12 @@ export class Fp3dEditor extends LitElement {
               ><input type="checkbox" .checked=${!!f.mirror} ?disabled=${!admin} @change=${(ev: Event) => this.updateFurniture({ mirror: (ev.target as HTMLInputElement).checked })} />
               ${this.t("furn_mirror")}</label
             >`}
+        ${!isLamp(f.type) && this.floor && mountBase(this.floor, f) + f.h > Math.min(this.floor.cut_height, this.floor.height) + 0.05
+          ? html`<label class="fp3d-check" title=${this.t("furn_uncut_hint")}
+              ><input type="checkbox" .checked=${!!f.uncut} ?disabled=${!admin} @change=${(ev: Event) => this.updateFurniture({ uncut: (ev.target as HTMLInputElement).checked || undefined })} />
+              ${this.t("furn_uncut")}</label
+            >`
+          : nothing}
         ${f.type === "led_strip"
           ? html`${this.num(this.t("strip_tilt"), f.tilt ?? 0, (v) => this.updateFurniture({ tilt: Math.max(-90, Math.min(90, Math.round(v))) }), 5)}
               ${f.upright ? nothing : html`<span title=${this.t("strip_rise_hint")}>${this.num(this.t("strip_rise"), f.rise ?? 0, (v) => this.updateFurniture({ rise: Math.max(-80, Math.min(80, Math.round(v))) || undefined }), 5)}</span>`}

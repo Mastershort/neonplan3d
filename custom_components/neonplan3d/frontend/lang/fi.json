@@ -1089,6 +1089,8 @@
  "help_idea": "Ehdota ideaa",
  "help_discord": "Yhteisön foorumi",
  "furn_name": "Nimi (valinnainen)",
+ "furn_uncut": "Pidä kokonaisena leikkausnäkymässä",
+ "furn_uncut_hint": "Kalustetta ei leikata seinien mukana leikkausnäkymässä – korkea kaappi tai portaat näkyvät kokonaan.",
  "furn_mirror": "Peilaa",
  "furn_mirror_hint": "Vaihda vasen ja oikea – L-sohva toisin päin, kaappi ovineen toisella puolella, keittiörivi peilattuna.",
  "cables_title": "Kaapelit (Energia Pro)",

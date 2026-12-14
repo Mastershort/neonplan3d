@@ -1089,6 +1089,8 @@
  "help_idea": "Navrhnout nápad",
  "help_discord": "Komunitní fórum",
  "furn_name": "Název (volitelné)",
+ "furn_uncut": "V řezu ponechat celé",
+ "furn_uncut_hint": "Kus se v pohledu řezu neořízne se stěnami – vysoká skříň nebo schodiště zůstane celé.",
  "furn_mirror": "Zrcadlit",
  "furn_mirror_hint": "Prohodí levou a pravou stranu – rohová pohovka obráceně, skříň s dvířky na druhé straně, kuchyňská linka zrcadlově.",
  "cables_title": "Kabely (Energie Pro)",

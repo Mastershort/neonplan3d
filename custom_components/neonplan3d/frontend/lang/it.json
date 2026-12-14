@@ -1089,6 +1089,8 @@
  "help_idea": "Proponi un'idea",
  "help_discord": "Forum della community",
  "furn_name": "Nome (facoltativo)",
+ "furn_uncut": "Mantieni intero nella vista in sezione",
+ "furn_uncut_hint": "Il mobile non viene tagliato con le pareti nella vista in sezione: un armadio alto o una scala resta intero.",
  "furn_mirror": "Specchia",
  "furn_mirror_hint": "Scambiare sinistra e destra: il divano a L al contrario, l'armadio con l'anta dall'altro lato, la cucina specchiata.",
  "cables_title": "Cavi (Energia Pro)",
