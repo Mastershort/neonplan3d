@@ -7380,8 +7380,9 @@ function contactShadows(floor: Floor): Mesh | null {
     const a = -(f.rotation ?? 0) * DEG;
     const c = Math.cos(a);
     const sn = Math.sin(a);
-    // a piece set below the floor (a retaining wall in the garden) takes its shadow down with it (#1461)
-    const y = Math.min(0, f.mount_y ?? 0) + 0.008;
+    // a piece below the floor (a retaining wall in the garden) takes its shadow down with it – set there by hand or
+    // standing by itself on ground lower than the floor (#1461)
+    const y = Math.min(0, mountBase(floor, f)) + 0.008;
     const corner = (x: number, z: number): [number, number, number] => [f.x + x * c + z * sn, y, f.z - x * sn + z * c];
     const p = [corner(-hw, -hd), corner(hw, -hd), corner(hw, hd), corner(-hw, hd)];
     const u0 = round ? 0 : 0.5;
