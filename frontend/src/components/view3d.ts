@@ -725,8 +725,8 @@ export class Fp3dView3d extends LitElement {
   /** The card can leave the Halloween ghost out (card option "ghost: false"). */
   declare ghostOn: boolean;
   /** The walk: the room one stands in (null between rooms), or false when not walking. */
-  private declare _walk: { room: string | null; hint: boolean } | false;
-  private walker: { dispose(): void; setStick(v: { x: number; y: number } | null): void } | null = null;
+  private declare _walk: { room: string | null; hint: boolean; up: string | null; down: string | null } | false;
+  private walker: { dispose(): void; setStick(v: { x: number; y: number } | null): void; climb(dir: 1 | -1): boolean; holdsEscape(): boolean } | null = null;
   /** Fun pack "pets": the animals living in the house (their own bundle), and what they were last given. */
   private pets: { update(b: Building, pets: readonly Pet[]): void; dispose(): void } | null = null;
   private petsFor: Building | null = null;
@@ -4519,12 +4519,15 @@ export class Fp3dView3d extends LitElement {
     const floor = byRoom ?? withRooms.find((f) => f.id === this.floorId) ?? [...withRooms].sort((x, y) => Math.abs(x.elevation) - Math.abs(y.elevation))[0];
     if (!floor) return;
     const mod = await (await load3d()).loadWalk();
-    this._walk = { room: null, hint: true };
+    const beyond = (f: Floor, dir: 1 | -1) => mod.nextFloor(b, f, dir)?.name ?? null;
+    this._walk = { room: null, hint: true, up: beyond(floor, 1), down: beyond(floor, -1) };
     this.walkChanged(true);
     await this.updateComplete;
     const surface = this.renderRoot.querySelector<HTMLElement>(".fp3d-walk-surface");
     if (!surface) return;
-    // the floor alone, its walls whole (the view's floor and wall mode come back afterwards)
+    // the floor with the house below it in place (one looks down a stairwell onto the stairs), its walls whole (the
+    // view's floor, stack and wall mode come back afterwards)
+    v.setFloorStack("stacked");
     v.setFloor(floor.id, false);
     v.setWallMode("auto");
     const map = new mod.FloorMap(b, floor);
@@ -4541,9 +4544,16 @@ export class Fp3dView3d extends LitElement {
         if (this._walk) this._walk = { ...this._walk, room: r?.name ?? null };
         this.syncDevices(true);
       },
+      // half way up or down the stairs the view shows the other floor
+      onFloor: (f) => {
+        v.setFloor(f.id, false);
+        v.setWallMode("auto");
+        if (this._walk) this._walk = { ...this._walk, up: beyond(f, 1), down: beyond(f, -1) };
+      },
     });
     this.walkKeys = (e: KeyboardEvent) => {
-      if (e.key === "Escape") this.stopWalk();
+      // the first Escape lets the caught mouse go, the next one ends the walk
+      if (e.key === "Escape" && !this.walker?.holdsEscape()) this.stopWalk();
     };
     window.addEventListener("keydown", this.walkKeys);
     // the hint fades after a while
@@ -4569,6 +4579,7 @@ export class Fp3dView3d extends LitElement {
     const v = this.viewer;
     if (v) {
       v.setWallMode(this.wallMode);
+      v.setFloorStack(this.floorStack);
       v.setFloor(this.floorId, true);
     }
     this.syncDevices(true);
@@ -4603,6 +4614,12 @@ export class Fp3dView3d extends LitElement {
         <button class="fp3d-walk-exit" @click=${() => this.stopWalk()}>✕ ${t("walk_end")}</button>
       </div>
       ${w.hint ? html`<div class="fp3d-walk-hint">${t("walk_hint")}</div>` : nothing}
+      ${w.up || w.down
+        ? html`<div class="fp3d-walk-stairs">
+            ${w.up ? html`<button title=${t("walk_up")} @click=${() => this.walker?.climb(1)}>▲ ${w.up}</button>` : nothing}
+            ${w.down ? html`<button title=${t("walk_down")} @click=${() => this.walker?.climb(-1)}>▼ ${w.down}</button>` : nothing}
+          </div>`
+        : nothing}
       <div
         class="fp3d-walk-stick"
         @pointerdown=${(e: PointerEvent) => {
@@ -7492,7 +7509,24 @@ export class Fp3dView3d extends LitElement {
         inset: 0;
         z-index: 4;
         touch-action: none;
-        cursor: grab;
+        cursor: crosshair;
+      }
+      /* the mouse is caught: no pointer, a small sight in the middle */
+      .fp3d-walk-surface.locked {
+        cursor: none;
+      }
+      .fp3d-walk-surface.locked::after {
+        content: "";
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 6px;
+        height: 6px;
+        margin: -3px 0 0 -3px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.85);
+        box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.45);
+        pointer-events: none;
       }
       .fp3d-walk-top {
         position: absolute;
@@ -7521,6 +7555,27 @@ export class Fp3dView3d extends LitElement {
         border: 0;
         cursor: pointer;
         pointer-events: auto;
+      }
+      .fp3d-walk-stairs {
+        position: absolute;
+        z-index: 5;
+        left: 18px;
+        bottom: calc(18px + var(--fp3d-bottom-inset, 0px));
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .fp3d-walk-stairs button {
+        padding: 10px 14px;
+        border: 0;
+        border-radius: 14px;
+        background: var(--fp3d-chrome);
+        color: var(--fp3d-text);
+        box-shadow: var(--fp3d-shadow);
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+        text-align: left;
       }
       .fp3d-walk-hint {
         position: absolute;
