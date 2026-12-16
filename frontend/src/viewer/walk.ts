@@ -169,7 +169,8 @@ interface Solid {
   left: number;
   right: number;
   /** Passable stretches along the wall (doors, passages, French windows). */
-  gaps: [number, number][];
+  /** Door gaps along the wall, with the door's id (a closed door fills its gap again). */
+  gaps: [number, number, string][];
 }
 
 /** A piece of furniture standing on the floor, as a turned box (pets walk around it). */
@@ -187,6 +188,8 @@ export interface DoorNode {
   centre: Vec2;
   /** The opening's id. */
   id: string;
+  /** A door with a leaf (not a bare passage): it can be shut. */
+  leaf?: boolean;
 }
 
 export class FloorMap {
@@ -207,7 +210,7 @@ export class FloorMap {
     this.rooms = floor.rooms.filter((r) => r.points.length >= 3);
     const result = generateWalls(this.rooms, { exterior: s.wall_exterior, interior: s.wall_interior }, floor.walls ?? []);
     this.walls = result.walls;
-    const gapsBy = new Map<Wall, [number, number][]>();
+    const gapsBy = new Map<Wall, [number, number, string][]>();
     for (const o of floor.openings) {
       const passable = o.type !== "window" || o.sill < 0.1;
       if (!passable) continue;
@@ -235,9 +238,9 @@ export class FloorMap {
       const beyond = (areas: readonly { points: Vec2[] }[]) => areas.some((a) => a.points.length >= 3 && pointInPolygon(pts[1], a.points));
       if (w.exterior && floor.elevation > 0.3 && !beyond(floor.outdoor ?? []) && !beyond(this.rooms)) continue;
       const list = gapsBy.get(w) ?? [];
-      list.push([at.s - o.width / 2 + 0.05, at.s + o.width / 2 - 0.05]);
+      list.push([at.s - o.width / 2 + 0.05, at.s + o.width / 2 - 0.05, o.id]);
       gapsBy.set(w, list);
-      this.doors.push({ centre: c, p: pts, id: o.id });
+      this.doors.push({ centre: c, p: pts, id: o.id, leaf: o.style !== "passage" });
     }
     for (const w of this.walls) {
       if (w.height !== undefined && w.height < 0.9) continue;
@@ -247,6 +250,35 @@ export class FloorMap {
       if (len < 1e-6) continue;
       this.solids.push({ a: w.a, u: [dx / len, dz / len], len, left: w.left, right: w.right, gaps: gapsBy.get(w) ?? [] });
     }
+  }
+
+  /** Doors shut in the walk (by id): their gap is wall again. */
+  closed: ReadonlySet<string> = new Set();
+
+  /**
+   * The door one looks at, as in a game's "use": a door with a leaf within reach in front (its middle within about
+   * 40° of the view), the nearest first.
+   */
+  doorAhead(p: Vec2, yaw: number, reach = 1.9): DoorNode | null {
+    let best: DoorNode | null = null;
+    let bestD = Infinity;
+    for (const d of this.doors) {
+      if (!d.leaf) continue;
+      const dx = d.centre[0] - p[0];
+      const dz = d.centre[1] - p[1];
+      const dist = Math.hypot(dx, dz);
+      if (dist > reach) continue;
+      // standing in the doorway, it counts whichever way one looks
+      if (dist > 0.35) {
+        const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dz, dx) - yaw), Math.cos(Math.atan2(dz, dx) - yaw)));
+        if (off > 0.7) continue;
+      }
+      if (dist < bestD) {
+        bestD = dist;
+        best = d;
+      }
+    }
+    return best;
   }
 
   /** True when a body standing at p touches a wall or a piece of furniture to walk around. */
@@ -264,6 +296,37 @@ export class FloorMap {
     return null;
   }
 
+  /**
+   * Walking at a door a little beside it, one would stick on its frame: as in a game the door draws one in – a step
+   * sideways toward its middle, when one heads through it and stands within half a metre of its line. Null when no
+   * door is near or the step is blocked too.
+   */
+  doorNudge(p: Vec2, dx: number, dz: number): Vec2 | null {
+    const step = Math.hypot(dx, dz);
+    if (step < 1e-6) return null;
+    for (const d of this.doors) {
+      const cx = d.centre[0] - p[0];
+      const cz = d.centre[1] - p[1];
+      if (Math.hypot(cx, cz) > 1.0) continue;
+      // through the door: from one door point to the other; along the wall: across that
+      const nx = d.p[1][0] - d.p[0][0];
+      const nz = d.p[1][1] - d.p[0][1];
+      const nl = Math.hypot(nx, nz) || 1;
+      const tx = -nz / nl;
+      const tz = nx / nl;
+      // heading through it (toward its line), not along the wall
+      const toward = (cx * nx + cz * nz) / nl;
+      const heading = (dx * nx + dz * nz) / nl;
+      if (Math.abs(heading) < step * 0.5 || Math.sign(heading) !== Math.sign(toward || heading)) continue;
+      const off = cx * tx + cz * tz;
+      if (Math.abs(off) < 0.005 || Math.abs(off) > 0.5) continue;
+      const k = Math.sign(off) * Math.min(Math.abs(off), step);
+      const q: Vec2 = [p[0] + tx * k, p[1] + tz * k];
+      if (!this.blocked(q)) return q;
+    }
+    return null;
+  }
+
   /** True when a body standing at p touches a wall. */
   wallAt(p: Vec2, r = RADIUS): boolean {
     for (const s of this.solids) {
@@ -274,7 +337,7 @@ export class FloorMap {
       // left face normal (-uz, ux): positive across = left side
       const across = -px * s.u[1] + pz * s.u[0];
       if (across > s.left + r || across < -s.right - r) continue;
-      if (s.gaps.some(([g0, g1]) => along > g0 + r * 0.6 && along < g1 - r * 0.6)) continue;
+      if (s.gaps.some(([g0, g1, id]) => along > g0 + r * 0.6 && along < g1 - r * 0.6 && !this.closed.has(id))) continue;
       return true;
     }
     return false;
@@ -544,6 +607,10 @@ export class WalkCamera {
   private onUse: ((entity: string, x: number, y: number, what: Exclude<ClickAction, "none">) => void) | null;
   /** The keys rest (the ⚙ panel listens for a key to set). */
   paused = false;
+  /** Doors shut while walking (shared by the maps of all floors). */
+  private closedDoors = new Set<string>();
+  /** A door was opened or shut ("use" key, or a click with nothing else in the sight). */
+  private onDoor: ((id: string, open: boolean) => void) | null;
 
   constructor(
     v: ViewerInternals,
@@ -555,9 +622,15 @@ export class WalkCamera {
       start?: WalkState;
       controls?: WalkControls;
       onUse?: (entity: string, x: number, y: number, what: Exclude<ClickAction, "none">) => void;
+      onDoor?: (id: string, open: boolean) => void;
+      /** Doors shut when the walk starts (they stop one until opened). */
+      closedDoors?: Iterable<string>;
     },
   ) {
     this.v = v;
+    this.onDoor = opts.onDoor ?? null;
+    for (const id of opts.closedDoors ?? []) this.closedDoors.add(id);
+    map.closed = this.closedDoors;
     this.controls = opts.controls ?? DEFAULT_CONTROLS;
     this.onUse = opts.onUse ?? null;
     this.map = map;
@@ -598,6 +671,7 @@ export class WalkCamera {
     let m = this.maps.get(floor.id);
     if (!m) {
       m = new FloorMap(this.map.building, floor);
+      m.closed = this.closedDoors;
       this.maps.set(floor.id, m);
     }
     return m;
@@ -657,6 +731,33 @@ export class WalkCamera {
     this.pressTimer = setTimeout(() => cl.remove("press", "beam"), 380);
   }
 
+  /**
+   * Opens or shuts the door in front, as "use" does in a game. A door does not shut on one standing in it. Returns
+   * the door's id, or null when no door is in reach.
+   */
+  useDoor(): string | null {
+    const s = this.state;
+    const d = this.map.doorAhead([s.x, s.z], s.yaw);
+    if (!d) return null;
+    const open = this.closedDoors.has(d.id);
+    if (open) this.closedDoors.delete(d.id);
+    else {
+      this.closedDoors.add(d.id);
+      if (this.map.blocked([s.x, s.z])) {
+        this.closedDoors.delete(d.id);
+        return null;
+      }
+    }
+    this.onDoor?.(d.id, open);
+    this.kick();
+    return d.id;
+  }
+
+  /** Whether a door is shut in the walk. */
+  doorShut(id: string): boolean {
+    return this.closedDoors.has(id);
+  }
+
   setControls(c: WalkControls): void {
     this.controls = c;
     this.clearKeys();
@@ -693,6 +794,7 @@ export class WalkCamera {
   }
 
   setMap(map: FloorMap, start?: WalkState): void {
+    map.closed = this.closedDoors;
     this.map = map;
     this.maps.set(map.floor.id, map);
     this.path = [];
@@ -954,9 +1056,17 @@ export class WalkCamera {
       s.z = p[1];
       return;
     }
-    // slide along the wall
-    if (!this.map.blocked([s.x + dx, s.z])) s.x += dx;
-    else if (!this.map.blocked([s.x, s.z + dz])) s.z += dz;
+    // stuck on a door's frame: the door draws one in
+    const q = this.map.doorNudge([s.x, s.z], dx, dz);
+    if (q) {
+      s.x = q[0];
+      s.z = q[1];
+      return;
+    }
+    // slide along the wall (a slide of next to nothing is no way on)
+    const step = Math.hypot(dx, dz);
+    if (Math.abs(dx) > step * 0.05 && !this.map.blocked([s.x + dx, s.z])) s.x += dx;
+    else if (Math.abs(dz) > step * 0.05 && !this.map.blocked([s.x, s.z + dz])) s.z += dz;
   }
 
   private reportRoom(): void {
@@ -1044,8 +1154,12 @@ export class WalkCamera {
         const what = e.button === 0 ? this.controls.click : e.button === 2 ? this.controls.rightClick : "none";
         if (what === "none") return;
         const hit = this.aimed();
-        this.press(hit !== null);
-        if (!hit) return;
+        // nothing to work in the sight: a door in front opens or shuts (as "use" does)
+        if (!hit) {
+          this.press(e.button === 0 && this.useDoor() !== null);
+          return;
+        }
+        this.press(true);
         this.v.flashes.set(hit.entity, performance.now() + 600);
         this.v.invalidate();
         if (this.onUse) this.onUse(hit.entity, hit.x, hit.y, what);
@@ -1122,6 +1236,11 @@ export class WalkCamera {
         // up or down the stairs to the next floor
         if (action === "up" || action === "down") {
           if (!e.repeat) this.climb(action === "up" ? 1 : -1);
+          return;
+        }
+        // open or shut the door in front
+        if (action === "use") {
+          if (!e.repeat && !this.climbing && this.useDoor()) this.press(true);
           return;
         }
         this.held.set(e.code, action);

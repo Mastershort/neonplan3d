@@ -319,6 +319,9 @@ const WALK_HAND = svg`<svg viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/s
   </g>
 </svg>`;
 
+/** A door or window as the 3D view shows it (what openingState gives). */
+type DoorShown = ReturnType<typeof openingState>;
+
 export class Fp3dView3d extends LitElement {
   static properties = {
     hass: { attribute: false },
@@ -1524,7 +1527,8 @@ export class Fp3dView3d extends LitElement {
     v.setParked(parkedVehicles(hass, b));
     const types = new Map(b.floors.flatMap((f) => f.openings.map((o) => [o.id, o.type] as const)));
     const openingStates = new Map([...this.openingLinks!].map(([id, e]) => [id, openingState(hass, e, types.get(id))]));
-    v.setOpeningStates(openingStates, jump);
+    this.sensedOpenings = new Map(openingStates);
+    v.setOpeningStates(this.withWalkDoors(openingStates), jump);
     const own = this.alertSrc ? findAlerts(hass, b, this.alertSrc, this.openingLinks!) : [];
     const fromModules = this.alerts && anyModule() ? moduleAlerts(this.sceneHost(hass, b)).map((a) => ({ kind: a.kind, entity: a.entity, roomId: a.roomId, floorId: a.floorId, text: a.text, color: a.color, quiet: !a.roomId })) : [];
     this.setAlerts([...own, ...fromModules]);
@@ -4559,6 +4563,21 @@ export class Fp3dView3d extends LitElement {
     void this.startWalk();
   }
 
+  /** The doors' states from their sensors (before the walk's own opening and shutting). */
+  private sensedOpenings = new Map<string, DoorShown>();
+  /** Doors opened (1) or shut (0) by hand in the walk; they show so until the walk ends. */
+  private walkDoors = new Map<string, number>();
+
+  private withWalkDoors(states: Map<string, DoorShown>): Map<string, DoorShown> {
+    if (!this.walkDoors.size) return states;
+    const out = new Map(states);
+    for (const [id, open] of this.walkDoors) {
+      const cur = out.get(id) ?? { open: 0, open2: 0, tilt: 0, tilt2: 0, cover: null, sensed: false };
+      out.set(id, { ...cur, open, open2: cur.open2 !== undefined || open === 0 ? open : cur.open2, tilt: 0, tilt2: 0 });
+    }
+    return out;
+  }
+
   private async startWalk(): Promise<void> {
     countView("walk");
     const b = this.building;
@@ -4589,9 +4608,19 @@ export class Fp3dView3d extends LitElement {
       start = { x: c[0], z: c[1], yaw: map.openYaw(c, null, pointInPolygon(c, room.points) ? room.points : null), pitch: -0.05 };
     }
     this._walkControls = loadControls();
+    this.walkDoors.clear();
+    // doors shown shut now stand shut in the walk: they stop one until opened (F or a click)
+    // (only doors with a leaf: a bare passage or a window is never shut)
+    const leaves = new Set(b.floors.flatMap((f) => f.openings.filter((o) => (o.type === "door" || o.sill < 0.1) && o.style !== "passage").map((o) => o.id)));
+    const shut = [...this.sensedOpenings].filter(([id, s]) => leaves.has(id) && s.open < 0.05 && (s.open2 ?? 0) < 0.05).map(([id]) => id);
     this.walker = new mod.WalkCamera(v as never, map, surface, {
       start,
       controls: this._walkControls,
+      closedDoors: shut,
+      onDoor: (id, open) => {
+        this.walkDoors.set(id, open ? 1 : 0);
+        v.setOpeningStates(this.withWalkDoors(this.sensedOpenings));
+      },
       // a click on a device in the sight: switched like a tap, or its details (the mouse is freed for the dialog)
       onUse: (entity, x, y, what) => {
         if (what === "toggle") {
@@ -4756,6 +4785,11 @@ export class Fp3dView3d extends LitElement {
     if (!this.walker && !this._walk) return;
     this.walker?.dispose();
     this.walker = null;
+    // the doors show their sensors again
+    if (this.walkDoors.size) {
+      this.walkDoors.clear();
+      this.viewer?.setOpeningStates(this.sensedOpenings);
+    }
     if (this.walkKeys) window.removeEventListener("keydown", this.walkKeys, true);
     this._walkPanel = null;
     this._walkBind = null;

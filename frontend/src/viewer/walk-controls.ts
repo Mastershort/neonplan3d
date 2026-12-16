@@ -6,7 +6,7 @@
  * German keyboard too, and Shift or Ctrl are the same key whatever the layout.
  */
 
-export const WALK_ACTIONS = ["forward", "back", "left", "right", "turn_left", "turn_right", "sneak", "duck", "jump", "up", "down"] as const;
+export const WALK_ACTIONS = ["forward", "back", "left", "right", "turn_left", "turn_right", "sneak", "duck", "jump", "up", "down", "use"] as const;
 export type WalkAction = (typeof WALK_ACTIONS)[number];
 
 /** What a click on the lamp or device in the sight does: switch it, open its details (settings), or nothing. */
@@ -43,6 +43,8 @@ export const DEFAULT_CONTROLS: WalkControls = {
     jump: ["Space"],
     up: ["PageUp"],
     down: ["PageDown"],
+    // open or shut the door in front (as "use" in a game; E turns)
+    use: ["KeyF"],
   },
   click: "toggle",
   rightClick: "details",

@@ -160,3 +160,36 @@ test("one stands on the highest surface within a step: up a staircase step by st
   // outside everything there is nothing
   assert.equal(g.at(20, 20, 5), null);
 });
+
+test("walking at a door a little beside it, the door draws one in instead of the frame stopping one", () => {
+  // two rooms side by side, a door in the middle of the wall between them (x = 4, z 2 … 3)
+  const two = { ...newFloor("d", "EG", 0), rooms: [rect("a", 0, 0, 4, 5), rect("b", 4, 0, 8, 5)] };
+  const door = { id: "dd", room_id: "a", edge: 1, offset: 2.5, width: 0.8, type: "door" as const, sill: 0, height: 2.1, hinge: "left" as const, leaves: 1 as const, swing: "in" as const, cover: null, contact: null, contact2: null, tilt: null };
+  const map = new FloorMap({ ...emptyBuilding(), floors: [{ ...two, openings: [door] }] }, { ...two, openings: [door] });
+  assert.equal(map.doors.length, 1);
+  // 25 cm beside the door's middle, walking straight at the wall: blocked, but nudged toward the middle
+  let p: Vec2 = [3.5, 2.25];
+  for (let i = 0; i < 60; i++) {
+    const next: Vec2 = [p[0] + 0.05, p[1]];
+    if (!map.blocked(next)) p = next;
+    else p = map.doorNudge(p, 0.05, 0) ?? p;
+  }
+  assert.ok(p[0] > 4.5, `through the door, at ${p}`);
+  // far beside the door (1.5 m), the wall still stops one
+  assert.equal(map.doorNudge([3.7, 0.9], 0.05, 0), null);
+});
+
+test("a door shut in the walk stops one; looked at, it is the door in front (as a game's use key)", () => {
+  const two = { ...newFloor("d", "EG", 0), rooms: [rect("a", 0, 0, 4, 5), rect("b", 4, 0, 8, 5)] };
+  const door = { id: "dd", room_id: "a", edge: 1, offset: 2.5, width: 0.8, type: "door" as const, sill: 0, height: 2.1, hinge: "left" as const, leaves: 1 as const, swing: "in" as const, cover: null, contact: null, contact2: null, tilt: null };
+  const f = { ...two, openings: [door] };
+  const map = new FloorMap({ ...emptyBuilding(), floors: [f] }, f);
+  assert.equal(map.blocked([4, 2.5]), false, "open: through the gap");
+  assert.equal(map.doorAhead([3, 2.5], 0)?.id, "dd", "looking at it");
+  assert.equal(map.doorAhead([3, 2.5], Math.PI), null, "looking away");
+  map.closed = new Set(["dd"]);
+  assert.equal(map.blocked([4, 2.5]), true, "shut: wall again");
+  // a bare passage has no leaf to shut
+  const passage = { ...f, openings: [{ ...door, style: "passage" as const }] };
+  assert.equal(new FloorMap({ ...emptyBuilding(), floors: [passage] }, passage).doorAhead([3, 2.5], 0), null);
+});
