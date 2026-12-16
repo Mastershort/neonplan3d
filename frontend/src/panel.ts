@@ -39,6 +39,7 @@ import { hasFeature, labOn, registerUrl, released, shopUrl, UNRELEASED } from ".
 import { markTrialNote, seenTrialNotes, trialDate, trialNote, trialOffered, type Trial } from "./trial.ts";
 import { mountLocateLab } from "./locate-lab.ts";
 import { directorOnHere } from "./director.ts";
+import { requestSpaceMouse, spaceMouse, spaceMouseSupported } from "./viewer/spacemouse.ts";
 import { loadVoice, micProbeDone, screenName, voiceOnHere } from "./load-voice.ts";
 import type { ClockPos } from "./card-config.ts";
 import { getLicense, MAIN_PLAN, unseenOffers, unseenUpdates } from "./api.ts";
@@ -103,6 +104,7 @@ export class Floorplan3dPanel extends LitElement {
     _roomBar: { state: true },
     _quality: { state: true },
     _stats: { state: true },
+    _space: { state: true },
     _markers: { state: true },
     _pinSize: { state: true },
     _heat: { state: true },
@@ -187,6 +189,8 @@ export class Floorplan3dPanel extends LitElement {
   private declare _quality: Quality;
   /** Performance display (per device; also switched on by ?fp3d_stats in the URL). */
   private declare _stats: boolean;
+  /** A SpaceMouse is connected (WebHID). */
+  private declare _space: boolean;
   private declare _markers: MarkerMode;
   /** How large the device symbols are (this device). */
   private declare _pinSize: "small" | "normal" | "large";
@@ -829,6 +833,11 @@ export class Floorplan3dPanel extends LitElement {
   connectedCallback(): void {
     super.connectedCallback();
     window.addEventListener("keydown", this.onKey);
+    // a SpaceMouse allowed before is handed over by the browser on its own; the button shows it once it is open
+    if (spaceMouseSupported()) {
+      spaceMouse.start();
+      setTimeout(() => (this._space = spaceMouse.connected), 1500);
+    }
     if (this.mirrorKey && !this.mirrorCh) {
       this.mirrorCh = mirrorChannel(this.mirrorKey);
       if (this.mirrorCh) {
@@ -898,6 +907,18 @@ export class Floorplan3dPanel extends LitElement {
     this.tt.stop();
     this.locateLab?.();
     this.locateLab = null;
+  }
+
+  /** Ask the browser for a SpaceMouse (WebHID needs a click, https or localhost, and Chrome or Edge). */
+  private connectSpaceMouse(): void {
+    if (!spaceMouseSupported()) {
+      alert(this.t("spacemouse_unsupported"));
+      return;
+    }
+    requestSpaceMouse().then(
+      () => (this._space = spaceMouse.connected),
+      (err) => console.warn("NeonPlan 3D: SpaceMouse", err),
+    );
   }
 
   protected render() {
@@ -1149,6 +1170,14 @@ export class Floorplan3dPanel extends LitElement {
                   }}
                 >
                   🔒
+                </button>
+                <button
+                  aria-pressed=${this._space === true}
+                  title=${`${this.t("spacemouse")}: ${this.t(this._space ? "spacemouse_on" : "spacemouse_hint")}`}
+                  aria-label=${this.t("spacemouse")}
+                  @click=${() => this.connectSpaceMouse()}
+                >
+                  ✥
                 </button>
                 <button
                   aria-pressed=${this._stats}

@@ -2,6 +2,7 @@
 // The owner calls update() each frame; it returns true while something still moves.
 
 import { PerspectiveCamera, Vector3 } from "three";
+import { spaceMouse } from "./spacemouse.ts";
 
 export interface OrbitView {
   target: Vector3;
@@ -49,6 +50,12 @@ export function stale(e: { timeStamp: number }, now: number): boolean {
   const age = now - e.timeStamp;
   return age > STALE_MS && age < 60_000;
 }
+
+/** SpaceMouse speeds at full deflection: turning (rad/s), tilting (rad/s), panning (view heights/s), zooming (e-folds/s). */
+const SPACE_TURN = 1.8;
+const SPACE_TILT = 1.0;
+const SPACE_PAN = 0.9;
+const SPACE_ZOOM = 1.4;
 
 const MIN_PHI = 0.12;
 const MAX_PHI = 1.35;
@@ -106,6 +113,9 @@ export class OrbitControls {
   /** Fingers down on an element over the picture (see watchGuests), and when one of them last zoomed. */
   private guests = new Map<number, { x: number; y: number; x0: number; y0: number; type: string; button: number }>();
   private guestPinchAt = -1e9;
+  /** Stops listening to the SpaceMouse (dispose). */
+  private readonly unlistenSpace: () => void;
+  private spaceLast = 0;
 
   constructor(el: HTMLElement, camera: PerspectiveCamera, events: ControlEvents) {
     this.el = el;
@@ -122,6 +132,10 @@ export class OrbitControls {
     on("wheel", (e) => this.onWheel(e), { passive: false });
     on("contextmenu", (e) => e.preventDefault());
     this.watchGuests();
+    // a SpaceMouse report wakes the render loop; update() then moves the view while the cap is off centre
+    this.unlistenSpace = spaceMouse.listen(() => {
+      if (this.el.isConnected) this.events.change();
+    });
   }
 
   /**
@@ -212,6 +226,7 @@ export class OrbitControls {
   }
 
   dispose(): void {
+    this.unlistenSpace();
     clearTimeout(this.holdTimer);
     for (const [type, fn] of this.listeners) this.el.removeEventListener(type, fn);
     for (const [target, type, fn] of this.guestListeners) target.removeEventListener(type, fn, true);
@@ -235,6 +250,8 @@ export class OrbitControls {
       this.view.phi = from.phi + (to.phi - from.phi) * k;
       if (t >= 1) this.flight = null;
       active = true;
+    } else if (this.pointers.size === 0 && this.applySpaceMouse(now)) {
+      active = true;
     } else if (this.pointers.size === 0 && (Math.abs(this.velocity.theta) > 1e-4 || Math.abs(this.velocity.phi) > 1e-4)) {
       this.view.theta += this.velocity.theta;
       this.view.phi = clamp(this.view.phi + this.velocity.phi, MIN_PHI, MAX_PHI);
@@ -250,6 +267,26 @@ export class OrbitControls {
     );
     this.camera.lookAt(target);
     return active;
+  }
+
+  /** Move the view by the SpaceMouse's deflection for the time since the last frame. True while the cap is moved. */
+  private applySpaceMouse(now: number): boolean {
+    if (!spaceMouse.moving) {
+      this.spaceLast = 0;
+      return false;
+    }
+    const dt = this.spaceLast ? Math.min(0.1, (now - this.spaceLast) / 1000) : 1 / 60;
+    this.spaceLast = now;
+    const a = spaceMouse.axes;
+    this.velocity = { theta: 0, phi: 0 };
+    if (!this.angleLock) {
+      this.view.theta += a.rz * SPACE_TURN * dt;
+      this.view.phi = clamp(this.view.phi - a.rx * SPACE_TILT * dt, MIN_PHI, MAX_PHI);
+    }
+    const h = this.el.clientHeight || 1;
+    if (a.tx || a.ty) this.pan(-a.tx * SPACE_PAN * h * dt, a.ty * SPACE_PAN * h * dt);
+    if (a.tz) this.zoom(Math.exp(a.tz * SPACE_ZOOM * dt));
+    return true;
   }
 
   /** `saved`: a start view saved for the house, a floor or a room – its angle applies even under the 3D lock (#645). */
@@ -431,6 +468,8 @@ export class OrbitControls {
   private onWheel(e: WheelEvent): void {
     e.preventDefault();
     if (stale(e, performance.now())) return;
+    // the 3Dconnexion driver turns the cap into wheel events as well: while the SpaceMouse reports, it moves the view itself
+    if (spaceMouse.recent) return;
     this.flight = null;
     this.zoom(Math.exp(e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015)));
     this.events.change();
