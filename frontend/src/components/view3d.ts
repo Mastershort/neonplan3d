@@ -7528,6 +7528,14 @@ export class Fp3dView3d extends LitElement {
         box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.45);
         pointer-events: none;
       }
+      /* the sight is on something one can switch: a click works it */
+      .fp3d-walk-surface.locked.aim::after {
+        width: 12px;
+        height: 12px;
+        margin: -6px 0 0 -6px;
+        background: rgba(255, 214, 90, 0.95);
+        box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.5), 0 0 10px rgba(255, 214, 90, 0.8);
+      }
       .fp3d-walk-top {
         position: absolute;
         z-index: 5;

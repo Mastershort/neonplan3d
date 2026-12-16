@@ -471,6 +471,11 @@ interface ViewerInternals {
   renderer: { domElement: HTMLCanvasElement };
   invalidate(): void;
   updateWalls(): void;
+  /** What lies under a point of the stage: a device (its entity) or a room. */
+  pick(x: number, y: number, devices?: boolean): { entity: string } | { floorId: string; roomId: string | null } | null;
+  /** Devices flash briefly when tapped (entity → until, performance.now). */
+  flashes: Map<string, number>;
+  options: { onDeviceTap?: (entity: string, x: number, y: number) => void };
 }
 
 interface MeshLike {
@@ -513,6 +518,8 @@ export class WalkCamera {
   /** The mouse is caught (pointer lock): moving it turns the view, like in a game. */
   private locked = false;
   private unlockedAt = 0;
+  /** When the sight last looked for a device under it (performance.now), and whether one is there. */
+  private aimAt = 0;
   private roomId: string | null = null;
   private listeners: [EventTarget, string, EventListener, boolean][] = [];
   /** Turning toward the walking direction while a path is followed. */
@@ -594,6 +601,15 @@ export class WalkCamera {
       if (y !== null && (best === null || y > best)) best = y;
     }
     return best;
+  }
+
+  /** The device in the middle of the view (the sight), with the stage point it was found at. */
+  private aimed(): { entity: string; x: number; y: number } | null {
+    const r = this.v.renderer.domElement.getBoundingClientRect();
+    const x = r.width / 2;
+    const y = r.height / 2;
+    const hit = this.v.pick(x, y, true);
+    return hit && "entity" in hit ? { entity: hit.entity, x, y } : null;
   }
 
   /** True while the mouse is caught, or was let go just now (the Escape that freed it does not end the walk too). */
@@ -927,6 +943,7 @@ export class WalkCamera {
       }
       this.locked = now;
       this.surface.classList.toggle("locked", now);
+      if (!now) this.surface.classList.remove("aim");
     });
     on(document, "mousemove", (e: MouseEvent) => {
       if (!this.locked) return;
@@ -934,12 +951,27 @@ export class WalkCamera {
       this.state.pitch = Math.max(-1.45, Math.min(1.45, this.state.pitch - e.movementY * MOUSE_TURN));
       this.turnTo = null;
       this.v.invalidate();
+      // the sight lights up over something one can switch (looked for now and then: a ray through the house costs)
+      const now = performance.now();
+      if (now - this.aimAt > 120) {
+        this.aimAt = now;
+        requestAnimationFrame(() => this.surface.classList.toggle("aim", this.locked && this.aimed() !== null));
+      }
     });
     on(this.surface, "pointerdown", (e: PointerEvent) => {
       if (e.pointerType === "mouse") {
-        if (!this.locked && e.button === 0) {
+        if (e.button !== 0) return;
+        if (!this.locked) {
           const asked = this.surface.requestPointerLock?.() as unknown as Promise<void> | undefined;
           asked?.catch?.(() => {});
+          return;
+        }
+        // caught: a click works the lamp or device in the sight, like a tap on it (the mouse stays caught until Escape)
+        const hit = this.aimed();
+        if (hit) {
+          this.v.flashes.set(hit.entity, performance.now() + 600);
+          this.v.invalidate();
+          this.v.options.onDeviceTap?.(hit.entity, hit.x, hit.y);
         }
         return;
       }
