@@ -2,6 +2,7 @@
 // floor walks there (around walls, through doors), dragging looks around, keys and a stick move.
 // The geometry part (walls, doors, paths) is plain maths; WalkCamera drives NeonPlan's 3D view.
 import { generateWalls, locateOpening, openingHost, type Wall } from "../geometry/walls.ts";
+import { DEFAULT_CONTROLS, actionOf, type ClickAction, type WalkControls } from "./walk-controls.ts";
 import { centroid, furnitureFootprint, pointInPolygon, STAIR_TYPES, type Building, type Floor, type Room, type Vec2 } from "../model.ts";
 
 export const EYE = 1.62;
@@ -529,8 +530,34 @@ export class WalkCamera {
   map: FloorMap;
   private readonly surface: HTMLElement;
 
-  constructor(v: ViewerInternals, map: FloorMap, surface: HTMLElement, opts: { onRoom: (room: Room | null) => void; onFloor?: (floor: Floor) => void; start?: WalkState }) {
+  /** The keys down now (by place on the keyboard) and the action each does. */
+  private held = new Map<string, string>();
+  private clearKeys(): void {
+    this.keys.clear();
+    this.held.clear();
+  }
+  /** Keys, clicks and mouse as set in the walk's ⚙ panel. */
+  private controls: WalkControls;
+  /** A click on a device in the sight (left or right button, as the controls say); without it a click switches. */
+  private onUse: ((entity: string, x: number, y: number, what: Exclude<ClickAction, "none">) => void) | null;
+  /** The keys rest (the ⚙ panel listens for a key to set). */
+  paused = false;
+
+  constructor(
+    v: ViewerInternals,
+    map: FloorMap,
+    surface: HTMLElement,
+    opts: {
+      onRoom: (room: Room | null) => void;
+      onFloor?: (floor: Floor) => void;
+      start?: WalkState;
+      controls?: WalkControls;
+      onUse?: (entity: string, x: number, y: number, what: Exclude<ClickAction, "none">) => void;
+    },
+  ) {
     this.v = v;
+    this.controls = opts.controls ?? DEFAULT_CONTROLS;
+    this.onUse = opts.onUse ?? null;
     this.map = map;
     this.surface = surface;
     this.onRoom = opts.onRoom;
@@ -610,6 +637,17 @@ export class WalkCamera {
     const y = r.height / 2;
     const hit = this.v.pick(x, y, true);
     return hit && "entity" in hit ? { entity: hit.entity, x, y } : null;
+  }
+
+  /** New keys, clicks or mouse speed (from the ⚙ panel), at once. */
+  setControls(c: WalkControls): void {
+    this.controls = c;
+    this.clearKeys();
+  }
+
+  /** Lets the caught mouse go (to work a dialog). */
+  release(): void {
+    if (this.locked) document.exitPointerLock?.();
   }
 
   /** True while the mouse is caught, or was let go just now (the Escape that freed it does not end the walk too). */
@@ -755,12 +793,12 @@ export class WalkCamera {
     let fwd = 0;
     let side = 0;
     let turn = 0;
-    if (this.keys.has("w") || this.keys.has("arrowup")) fwd += 1;
-    if (this.keys.has("s") || this.keys.has("arrowdown")) fwd -= 1;
-    if (this.keys.has("a")) side -= 1;
-    if (this.keys.has("d")) side += 1;
-    if (this.keys.has("arrowleft") || this.keys.has("q")) turn -= 1;
-    if (this.keys.has("arrowright") || this.keys.has("e")) turn += 1;
+    if (this.keys.has("forward")) fwd += 1;
+    if (this.keys.has("back")) fwd -= 1;
+    if (this.keys.has("left")) side -= 1;
+    if (this.keys.has("right")) side += 1;
+    if (this.keys.has("turn_left")) turn -= 1;
+    if (this.keys.has("turn_right")) turn += 1;
     if (this.stick) {
       fwd += -this.stick.y;
       turn += this.stick.x * 0.9;
@@ -777,7 +815,7 @@ export class WalkCamera {
         fwd /= len;
         side /= len;
       }
-      const speed = (this.ducking() ? 0.7 : this.keys.has("shift") ? 3.2 : 1.5) * dt;
+      const speed = (this.ducking() ? 0.7 : this.keys.has("run") ? 3.2 : 1.5) * dt;
       const dx = (Math.cos(s.yaw) * fwd - Math.sin(s.yaw) * side) * speed;
       const dz = (Math.sin(s.yaw) * fwd + Math.cos(s.yaw) * side) * speed;
       this.move(dx, dz);
@@ -858,7 +896,7 @@ export class WalkCamera {
   }
 
   private ducking(): boolean {
-    return this.keys.has("control") || this.keys.has("c");
+    return this.keys.has("duck");
   }
 
   /** Up the stairs far enough, one stands on the floor above (its walls and rooms count); down, on the one below. */
@@ -939,16 +977,20 @@ export class WalkCamera {
       const now = caught();
       if (this.locked && !now) {
         this.unlockedAt = performance.now();
-        this.keys.clear();
+        this.clearKeys();
       }
       this.locked = now;
       this.surface.classList.toggle("locked", now);
       if (!now) this.surface.classList.remove("aim");
     });
+    on(this.surface, "contextmenu", (e: Event) => {
+      if (this.locked) e.preventDefault();
+    });
     on(document, "mousemove", (e: MouseEvent) => {
       if (!this.locked) return;
-      this.state.yaw += e.movementX * MOUSE_TURN;
-      this.state.pitch = Math.max(-1.45, Math.min(1.45, this.state.pitch - e.movementY * MOUSE_TURN));
+      const k = MOUSE_TURN * this.controls.sensitivity;
+      this.state.yaw += e.movementX * k;
+      this.state.pitch = Math.max(-1.45, Math.min(1.45, this.state.pitch - e.movementY * k * (this.controls.invertY ? -1 : 1)));
       this.turnTo = null;
       this.v.invalidate();
       // the sight lights up over something one can switch (looked for now and then: a ray through the house costs)
@@ -960,19 +1002,22 @@ export class WalkCamera {
     });
     on(this.surface, "pointerdown", (e: PointerEvent) => {
       if (e.pointerType === "mouse") {
-        if (e.button !== 0) return;
         if (!this.locked) {
+          if (e.button !== 0) return;
           const asked = this.surface.requestPointerLock?.() as unknown as Promise<void> | undefined;
           asked?.catch?.(() => {});
           return;
         }
-        // caught: a click works the lamp or device in the sight, like a tap on it (the mouse stays caught until Escape)
+        // caught: a click works the lamp or device in the sight – the left button as set, the right one as set
+        // (switch it, or open its details); the mouse stays caught until Escape
+        const what = e.button === 0 ? this.controls.click : e.button === 2 ? this.controls.rightClick : "none";
+        if (what === "none") return;
         const hit = this.aimed();
-        if (hit) {
-          this.v.flashes.set(hit.entity, performance.now() + 600);
-          this.v.invalidate();
-          this.v.options.onDeviceTap?.(hit.entity, hit.x, hit.y);
-        }
+        if (!hit) return;
+        this.v.flashes.set(hit.entity, performance.now() + 600);
+        this.v.invalidate();
+        if (this.onUse) this.onUse(hit.entity, hit.x, hit.y, what);
+        else if (what === "toggle") this.v.options.onDeviceTap?.(hit.entity, hit.x, hit.y);
         return;
       }
       if (drag) return;
@@ -1022,37 +1067,33 @@ export class WalkCamera {
     );
     // the walk's keys come first: the page's own shortcuts on W, A, S, D … stay quiet while walking
     // (caught on the way down, before anything else hears them)
-    const walkKey = (e: KeyboardEvent) => ["w", "a", "s", "d", "q", "e", "arrowup", "arrowdown", "arrowleft", "arrowright", "shift", "control", "c"].includes(e.key.toLowerCase());
-    const stairKey = (e: KeyboardEvent) => (e.key === "PageUp" ? 1 : e.key === "PageDown" ? -1 : 0);
+    // keys by their place on the keyboard (as the ⚙ panel sets them); the action each one does is held
     const typing = (e: KeyboardEvent) => !!(e.composedPath()[0] as HTMLElement)?.closest?.("input, textarea, select");
     on(
       window,
       "keydown",
       (e: KeyboardEvent) => {
-        // Ctrl ducks (as in Counter-Strike), so Ctrl with a walk key still walks; Ctrl with anything else is the page's
-        if (typing(e) || e.metaKey || e.altKey || (e.ctrlKey && !walkKey(e))) return;
-        // Space: jump
-        if (e.key === " ") {
-          e.preventDefault();
-          e.stopImmediatePropagation();
+        if (this.paused || typing(e) || e.metaKey) return;
+        const action = actionOf(this.controls, e.code);
+        // Ctrl ducks (as in Counter-Strike), so Ctrl with a walk key still walks; Ctrl or Alt with anything else is
+        // the page's
+        if (!action || (e.altKey && !e.code.startsWith("Alt"))) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (action === "jump") {
           if (!e.repeat && !this.climbing) {
             this.jumpWish = true;
             this.kick();
           }
           return;
         }
-        // Page up / down: up or down the stairs to the next floor
-        const dir = stairKey(e);
-        if (dir) {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          if (!e.repeat) this.climb(dir);
+        // up or down the stairs to the next floor
+        if (action === "up" || action === "down") {
+          if (!e.repeat) this.climb(action === "up" ? 1 : -1);
           return;
         }
-        if (!walkKey(e)) return;
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        this.keys.add(e.key.toLowerCase());
+        this.held.set(e.code, action);
+        this.keys.add(action);
         this.kick();
       },
       { capture: true },
@@ -1061,8 +1102,11 @@ export class WalkCamera {
       window,
       "keyup",
       (e: KeyboardEvent) => {
-        if (!walkKey(e)) return;
-        this.keys.delete(e.key.toLowerCase());
+        const action = this.held.get(e.code);
+        if (!action) return;
+        this.held.delete(e.code);
+        // another key for the same action may still be down
+        if (![...this.held.values()].includes(action)) this.keys.delete(action);
         e.stopImmediatePropagation();
       },
       { capture: true },

@@ -172,6 +172,7 @@ import type { HistorySpec, ReplayInfo } from "../timetravel/types.ts";
 import { sunPath, type SunPath } from "../sun-path.ts";
 import { hourCycle } from "../units.ts";
 import "./flyin.ts";
+import { CLICK_ACTIONS, DEFAULT_CONTROLS, KEYS_PER_ACTION, WALK_ACTIONS, bindKey, keyLabel, loadControls, reserved, saveControls, unbindKey, type ClickAction, type WalkAction, type WalkControls } from "../viewer/walk-controls.ts";
 
 /** Which HTML markers are shown: none, only what has no 3D object or shows a value, or all. */
 /** "room": no symbols in the house and floor views, in a room only that room's (D477, D595). */
@@ -360,6 +361,9 @@ export class Fp3dView3d extends LitElement {
     _wallBig: { state: true },
     _find: { state: true },
     _walk: { state: true },
+    _walkPanel: { state: true },
+    _walkControls: { state: true },
+    _walkBind: { state: true },
     walkable: { attribute: false },
     pivotMark: { attribute: false },
     petsOn: { attribute: false },
@@ -726,7 +730,20 @@ export class Fp3dView3d extends LitElement {
   declare ghostOn: boolean;
   /** The walk: the room one stands in (null between rooms), or false when not walking. */
   private declare _walk: { room: string | null; hint: boolean; up: string | null; down: string | null } | false;
-  private walker: { dispose(): void; setStick(v: { x: number; y: number } | null): void; climb(dir: 1 | -1): boolean; holdsEscape(): boolean } | null = null;
+  private walker: {
+    dispose(): void;
+    setStick(v: { x: number; y: number } | null): void;
+    climb(dir: 1 | -1): boolean;
+    holdsEscape(): boolean;
+    setControls(c: WalkControls): void;
+    release(): void;
+    paused: boolean;
+  } | null = null;
+  /** The walk's ⚙ panel (keys, click, mouse) or its help, open over the walk. */
+  private declare _walkPanel: "settings" | "help" | null;
+  /** The walk's controls (kept per browser), and the key slot waiting for a key in the ⚙ panel. */
+  private declare _walkControls: WalkControls;
+  private declare _walkBind: { action: WalkAction; slot: number } | null;
   /** Fun pack "pets": the animals living in the house (their own bundle), and what they were last given. */
   private pets: { update(b: Building, pets: readonly Pet[]): void; dispose(): void } | null = null;
   private petsFor: Building | null = null;
@@ -879,6 +896,9 @@ export class Fp3dView3d extends LitElement {
     this.petsOn = true;
     this.ghostOn = true;
     this._walk = false;
+    this._walkPanel = null;
+    this._walkBind = null;
+    this._walkControls = loadControls();
     this.buttons = null;
     this.deviceActions = null;
     this._thumbs = [];
@@ -4537,8 +4557,16 @@ export class Fp3dView3d extends LitElement {
       const c = map.freeNear(centroid(room.points));
       start = { x: c[0], z: c[1], yaw: map.openYaw(c, null, pointInPolygon(c, room.points) ? room.points : null), pitch: -0.05 };
     }
+    this._walkControls = loadControls();
     this.walker = new mod.WalkCamera(v as never, map, surface, {
       start,
+      controls: this._walkControls,
+      // a click on a device in the sight: switched like a tap, or its details (the mouse is freed for the dialog)
+      onUse: (entity, x, y, what) => {
+        if (what === "toggle") return this.onDeviceTap(entity, x, y);
+        this.walker?.release();
+        this.onDeviceHold(entity, x, y);
+      },
       onRoom: (r) => {
         this.walkRoomPts = r?.points ?? null;
         if (this._walk) this._walk = { ...this._walk, room: r?.name ?? null };
@@ -4552,14 +4580,129 @@ export class Fp3dView3d extends LitElement {
       },
     });
     this.walkKeys = (e: KeyboardEvent) => {
-      // the first Escape lets the caught mouse go, the next one ends the walk
-      if (e.key === "Escape" && !this.walker?.holdsEscape()) this.stopWalk();
+      // the ⚙ panel waits for a key: it goes on the slot (Escape cancels, Backspace or Delete clears the slot)
+      const bind = this._walkBind;
+      if (bind) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (e.repeat) return;
+        if (e.code === "Escape") this._walkBind = null;
+        else if (e.code === "Backspace" || e.code === "Delete") this.setWalkControls(unbindKey(this._walkControls, bind.action, bind.slot));
+        else if (!reserved(e.code)) this.setWalkControls(bindKey(this._walkControls, bind.action, bind.slot, e.code));
+        else return;
+        this._walkBind = null;
+        return;
+      }
+      if (e.key !== "Escape") return;
+      // Escape closes the ⚙ panel or the help first; then the first Escape lets the caught mouse go, the next one ends
+      // the walk
+      if (this._walkPanel) {
+        e.preventDefault();
+        this.openWalkPanel(null);
+        return;
+      }
+      if (!this.walker?.holdsEscape()) this.stopWalk();
     };
-    window.addEventListener("keydown", this.walkKeys);
+    window.addEventListener("keydown", this.walkKeys, true);
     // the hint fades after a while
     setTimeout(() => {
       if (this._walk) this._walk = { ...this._walk, hint: false };
     }, 9000);
+  }
+
+  /** Opens the walk's ⚙ panel or its help (null closes it); while open the walk's keys rest and the mouse is free. */
+  private openWalkPanel(which: "settings" | "help" | null): void {
+    this._walkPanel = which;
+    this._walkBind = null;
+    if (this.walker) {
+      this.walker.paused = which !== null;
+      if (which) this.walker.release();
+    }
+  }
+
+  private setWalkControls(c: WalkControls): void {
+    this._walkControls = c;
+    saveControls(c);
+    this.walker?.setControls(c);
+  }
+
+  /** The ⚙ panel: a row of key slots per action, what the left and right click do, the mouse's speed. */
+  private renderWalkSettings() {
+    const t = (k: I18nKey) => translate(this.hass, k);
+    const de = (this.hass?.language ?? navigator.language).startsWith("de");
+    const c = this._walkControls;
+    const bind = this._walkBind;
+    const slot = (a: WalkAction, i: number) => {
+      const code = c.keys[a][i];
+      const waiting = bind?.action === a && bind.slot === i;
+      return html`<button
+        class="fp3d-walk-key ${waiting ? "fp3d-walk-key-wait" : ""} ${code ? "" : "fp3d-walk-key-empty"}"
+        title=${code ? keyLabel(code, de) : t("walk_add_key")}
+        @click=${() => (this._walkBind = waiting ? null : { action: a, slot: i })}
+      >
+        ${waiting ? "…" : code ? keyLabel(code, de) : "+"}
+      </button>`;
+    };
+    const clickSel = (label: I18nKey, value: ClickAction, set: (v: ClickAction) => void) =>
+      html`<label class="fp3d-walk-row"
+        ><span>${t(label)}</span>
+        <select @change=${(e: Event) => set((e.target as HTMLSelectElement).value as ClickAction)}>
+          ${CLICK_ACTIONS.map((v) => html`<option value=${v} ?selected=${v === value}>${t(`walk_click_${v}` as I18nKey)}</option>`)}
+        </select></label
+      >`;
+    return html`<div class="fp3d-walk-panel" @pointerdown=${(e: Event) => e.stopPropagation()}>
+      <div class="fp3d-walk-panel-head">⚙ ${t("walk_settings")}</div>
+      <div class="fp3d-walk-sub">${t("walk_keys")}</div>
+      ${bind ? html`<div class="fp3d-walk-note fp3d-walk-wait">${t("walk_press_key")}</div>` : html`<div class="fp3d-walk-note">${t("walk_key_hint")}</div>`}
+      <div class="fp3d-walk-keys">
+        ${WALK_ACTIONS.map(
+          (a) => html`<span>${t(`walk_act_${a}` as I18nKey)}</span>
+            <span class="fp3d-walk-slots">${Array.from({ length: KEYS_PER_ACTION }, (_, i) => (i <= c.keys[a].length ? slot(a, i) : nothing))}</span>`,
+        )}
+      </div>
+      <div class="fp3d-walk-sub">${t("walk_mouse")}</div>
+      ${clickSel("walk_click", c.click, (v) => this.setWalkControls({ ...c, click: v }))}
+      ${clickSel("walk_right_click", c.rightClick, (v) => this.setWalkControls({ ...c, rightClick: v }))}
+      <label class="fp3d-walk-row"
+        ><span>${t("walk_sensitivity")} (${c.sensitivity.toFixed(1)})</span>
+        <input type="range" min="0.2" max="3" step="0.1" .value=${String(c.sensitivity)} @input=${(e: Event) => this.setWalkControls({ ...c, sensitivity: Number((e.target as HTMLInputElement).value) })}
+      /></label>
+      <label class="fp3d-walk-row"
+        ><span>${t("walk_invert")}</span>
+        <input type="checkbox" .checked=${c.invertY} @change=${(e: Event) => this.setWalkControls({ ...c, invertY: (e.target as HTMLInputElement).checked })}
+      /></label>
+      <div class="fp3d-walk-panel-foot">
+        <button @click=${() => this.setWalkControls({ ...DEFAULT_CONTROLS, keys: { ...DEFAULT_CONTROLS.keys } })}>${t("walk_reset")}</button>
+        <button class="fp3d-primary" @click=${() => this.openWalkPanel(null)}>${t("walk_close")}</button>
+      </div>
+    </div>`;
+  }
+
+  /** The help: the keys as they are set now, the mouse, the stairs, Escape, the tablet. */
+  private renderWalkHelp() {
+    const t = (k: I18nKey) => translate(this.hass, k);
+    const de = (this.hass?.language ?? navigator.language).startsWith("de");
+    const c = this._walkControls;
+    const what = (v: ClickAction) => t(`walk_click_${v}` as I18nKey);
+    return html`<div class="fp3d-walk-panel" @pointerdown=${(e: Event) => e.stopPropagation()}>
+      <div class="fp3d-walk-panel-head">? ${t("walk_help")}</div>
+      <div class="fp3d-walk-note">${translate(this.hass, "walk_help_mouse", { left: what(c.click), right: what(c.rightClick) })}</div>
+      <div class="fp3d-walk-sub">${t("walk_keys")}</div>
+      <div class="fp3d-walk-keys">
+        ${WALK_ACTIONS.map(
+          (a) => html`<span>${t(`walk_act_${a}` as I18nKey)}</span>
+            <span class="fp3d-walk-slots">${c.keys[a].length ? c.keys[a].map((k) => html`<kbd>${keyLabel(k, de)}</kbd>`) : "–"}</span>`,
+        )}
+      </div>
+      <div class="fp3d-walk-note">${t("walk_help_stairs")}</div>
+      <div class="fp3d-walk-note">${t("walk_help_esc")}</div>
+      ${c.keys.duck.some((k) => k.startsWith("Control")) ? html`<div class="fp3d-walk-note">${t("walk_help_ctrl")}</div>` : nothing}
+      <div class="fp3d-walk-note">${t("walk_help_touch")}</div>
+      <div class="fp3d-walk-panel-foot">
+        <button @click=${() => this.openWalkPanel("settings")}>⚙ ${t("walk_settings")}</button>
+        <button class="fp3d-primary" @click=${() => this.openWalkPanel(null)}>${t("walk_close")}</button>
+      </div>
+    </div>`;
   }
 
   /** The host hides its room panel while one walks (the room stays chosen, so the view does not fly away). */
@@ -4571,7 +4714,9 @@ export class Fp3dView3d extends LitElement {
     if (!this.walker && !this._walk) return;
     this.walker?.dispose();
     this.walker = null;
-    if (this.walkKeys) window.removeEventListener("keydown", this.walkKeys);
+    if (this.walkKeys) window.removeEventListener("keydown", this.walkKeys, true);
+    this._walkPanel = null;
+    this._walkBind = null;
     this.walkKeys = null;
     this._walk = false;
     this.walkRoomPts = null;
@@ -4611,9 +4756,12 @@ export class Fp3dView3d extends LitElement {
     return html`<div class="fp3d-walk-surface"></div>
       <div class="fp3d-walk-top">
         <span class="fp3d-walk-room">🚶 ${w.room ?? t("walk_title")}</span>
+        <button class="fp3d-walk-exit" title=${t("walk_help")} aria-label=${t("walk_help")} @click=${() => this.openWalkPanel(this._walkPanel === "help" ? null : "help")}>?</button>
+        <button class="fp3d-walk-exit" title=${t("walk_settings")} aria-label=${t("walk_settings")} @click=${() => this.openWalkPanel(this._walkPanel === "settings" ? null : "settings")}>⚙</button>
         <button class="fp3d-walk-exit" @click=${() => this.stopWalk()}>✕ ${t("walk_end")}</button>
       </div>
-      ${w.hint ? html`<div class="fp3d-walk-hint">${t("walk_hint")}</div>` : nothing}
+      ${w.hint && !this._walkPanel ? html`<div class="fp3d-walk-hint">${t("walk_hint")}</div>` : nothing}
+      ${this._walkPanel === "settings" ? this.renderWalkSettings() : this._walkPanel === "help" ? this.renderWalkHelp() : nothing}
       ${w.up || w.down
         ? html`<div class="fp3d-walk-stairs">
             ${w.up ? html`<button title=${t("walk_up")} @click=${() => this.walker?.climb(1)}>▲ ${w.up}</button>` : nothing}
@@ -7563,6 +7711,107 @@ export class Fp3dView3d extends LitElement {
         border: 0;
         cursor: pointer;
         pointer-events: auto;
+      }
+      .fp3d-walk-panel {
+        position: absolute;
+        z-index: 6;
+        top: 60px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: min(440px, calc(100% - 32px));
+        max-height: calc(100% - 140px);
+        overflow-y: auto;
+        padding: 14px 16px;
+        border-radius: 16px;
+        background: var(--fp3d-chrome);
+        color: var(--fp3d-text);
+        box-shadow: var(--fp3d-shadow);
+        font-size: 13px;
+        cursor: default;
+      }
+      .fp3d-walk-panel-head {
+        font-weight: 700;
+        font-size: 15px;
+        margin-bottom: 6px;
+      }
+      .fp3d-walk-sub {
+        margin: 12px 0 6px;
+        font-weight: 700;
+        opacity: 0.8;
+      }
+      .fp3d-walk-note {
+        margin: 6px 0;
+        opacity: 0.85;
+        line-height: 1.4;
+      }
+      .fp3d-walk-wait {
+        color: #ffd65a;
+        opacity: 1;
+        font-weight: 700;
+      }
+      .fp3d-walk-keys {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 4px 12px;
+        align-items: center;
+      }
+      .fp3d-walk-slots {
+        display: flex;
+        gap: 6px;
+        justify-content: flex-end;
+      }
+      .fp3d-walk-key,
+      .fp3d-walk-slots kbd {
+        min-width: 44px;
+        padding: 4px 8px;
+        border: 1px solid rgba(127, 127, 127, 0.45);
+        border-radius: 8px;
+        background: rgba(127, 127, 127, 0.12);
+        color: inherit;
+        font: inherit;
+        font-weight: 700;
+        text-align: center;
+      }
+      .fp3d-walk-key {
+        cursor: pointer;
+      }
+      .fp3d-walk-key-empty {
+        opacity: 0.5;
+      }
+      .fp3d-walk-key-wait {
+        border-color: #ffd65a;
+        box-shadow: 0 0 0 2px rgba(255, 214, 90, 0.5);
+      }
+      .fp3d-walk-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin: 6px 0;
+      }
+      .fp3d-walk-row select,
+      .fp3d-walk-row input[type="range"] {
+        max-width: 55%;
+      }
+      .fp3d-walk-panel-foot {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 14px;
+      }
+      .fp3d-walk-panel-foot button {
+        padding: 8px 12px;
+        border: 0;
+        border-radius: 10px;
+        background: rgba(127, 127, 127, 0.18);
+        color: inherit;
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .fp3d-walk-panel-foot .fp3d-primary {
+        background: var(--fp3d-accent, #39c0ff);
+        color: #fff;
       }
       .fp3d-walk-stairs {
         position: absolute;
