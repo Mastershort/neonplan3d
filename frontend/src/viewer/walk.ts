@@ -640,6 +640,18 @@ export class WalkCamera {
   }
 
   /** New keys, clicks or mouse speed (from the ⚙ panel), at once. */
+  /** The thumb presses the remote's key; with something in the sight its light sends. */
+  private pressTimer: ReturnType<typeof setTimeout> | undefined;
+  private press(sends: boolean): void {
+    const cl = this.surface.classList;
+    cl.remove("press", "beam");
+    void this.surface.offsetWidth; // start the animation again on a quick second click
+    cl.add("press");
+    if (sends) cl.add("beam");
+    clearTimeout(this.pressTimer);
+    this.pressTimer = setTimeout(() => cl.remove("press", "beam"), 380);
+  }
+
   setControls(c: WalkControls): void {
     this.controls = c;
     this.clearKeys();
@@ -789,6 +801,8 @@ export class WalkCamera {
     }
     let moving = false;
     const s = this.state;
+    const x0 = s.x;
+    const z0 = s.z;
     // keys and stick: forward/back and sideways relative to the view
     let fwd = 0;
     let side = 0;
@@ -815,7 +829,8 @@ export class WalkCamera {
         fwd /= len;
         side /= len;
       }
-      const speed = (this.ducking() ? 0.7 : this.keys.has("run") ? 3.2 : 1.5) * dt;
+      // as in Counter-Strike: running is the normal pace, Shift sneaks, ducking creeps
+      const speed = (this.ducking() ? 0.7 : this.keys.has("sneak") ? 1.2 : 3.0) * dt;
       const dx = (Math.cos(s.yaw) * fwd - Math.sin(s.yaw) * side) * speed;
       const dz = (Math.sin(s.yaw) * fwd + Math.cos(s.yaw) * side) * speed;
       this.move(dx, dz);
@@ -858,6 +873,10 @@ export class WalkCamera {
     }
     this.changeFloor();
     this.reportRoom();
+    // the hand with the remote sways while one walks (faster when running)
+    const stepped = Math.hypot(s.x - x0, s.z - z0) > 1e-4;
+    this.surface.classList.toggle("walking", stepped);
+    this.surface.classList.toggle("running", stepped && !this.keys.has("sneak") && !this.ducking());
     this.v.invalidate();
     if (moving || this.keys.size || this.stick) this.raf = requestAnimationFrame((t) => this.tick(t));
   }
@@ -1013,6 +1032,7 @@ export class WalkCamera {
         const what = e.button === 0 ? this.controls.click : e.button === 2 ? this.controls.rightClick : "none";
         if (what === "none") return;
         const hit = this.aimed();
+        this.press(hit !== null);
         if (!hit) return;
         this.v.flashes.set(hit.entity, performance.now() + 600);
         this.v.invalidate();

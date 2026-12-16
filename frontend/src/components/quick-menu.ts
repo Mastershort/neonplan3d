@@ -38,6 +38,14 @@ export function coverPositionable(st: HassEntity): boolean {
   return (((st.attributes.supported_features as number) ?? 0) & COVER_SET_POSITION) !== 0 && typeof st.attributes.current_position === "number";
 }
 
+/**
+ * A smart lock is worked only after two questions: first a safety notice, then the question itself. An unlocked front
+ * door lets anyone in; a locked one can shut someone out or in.
+ */
+export function confirmLock(hass: HomeAssistant, name: string, what: "lock" | "unlock", ask: (q: string) => boolean = (q) => confirm(q)): boolean {
+  return ask(translate(hass, what === "unlock" ? "lock_unlock_warning" : "lock_lock_warning", { name })) && ask(translate(hass, what === "unlock" ? "door_unlock_confirm" : "door_lock_confirm", { name }));
+}
+
 export class Fp3dQuickMenu extends LitElement {
   static properties = {
     hass: { attribute: false },
@@ -333,7 +341,7 @@ export class Fp3dQuickMenu extends LitElement {
     const locked = st.state === "locked" || st.state === "locking" || st.state === "jammed";
     const name = entityName(this.hass, this.entity);
     const act = () => {
-      if (!confirm(this.t(locked ? "door_unlock_confirm" : "door_lock_confirm", { name }))) return;
+      if (!confirmLock(this.hass, name, locked ? "unlock" : "lock")) return;
       this.call("lock", locked ? "unlock" : "lock");
       this.close();
     };
@@ -350,7 +358,10 @@ export class Fp3dQuickMenu extends LitElement {
       <button
         class="qm-power ${on ? "qm-on" : ""}"
         aria-pressed=${on}
-        @click=${() => this.ask() && (domain === "lock" ? this.call("lock", on ? "lock" : "unlock") : this.call("homeassistant", "toggle"))}
+        @click=${() =>
+          domain === "lock"
+            ? confirmLock(this.hass, entityName(this.hass, this.entity), on ? "lock" : "unlock") && this.call("lock", on ? "lock" : "unlock")
+            : this.ask() && this.call("homeassistant", "toggle")}
       >
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v8M6.3 6.8a8 8 0 1 0 11.4 0" /></svg>
         <b>${stateText(this.hass, st)}</b>

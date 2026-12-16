@@ -289,6 +289,36 @@ function roomScale(b: Building | null | undefined): number {
 /** A swipe on a lamp or blind moves nothing within these pixels of where it began; let go there, it is a tap. */
 const SWIPE_SLACK = 18;
 
+/** The walk's hand holding a remote (bottom right, as the weapon in a shooter). */
+const WALK_HAND = svg`<svg viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="hand-skin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0c39c" /><stop offset="1" stop-color="#c58a63" /></linearGradient>
+    <linearGradient id="hand-sleeve" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a5566" /><stop offset="1" stop-color="#1c232e" /></linearGradient>
+    <linearGradient id="hand-remote" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#15181d" /><stop offset="0.45" stop-color="#343a44" /><stop offset="1" stop-color="#121418" /></linearGradient>
+  </defs>
+  <!-- the arms come up from the bottom corners and meet at the remote -->
+  <path d="M40 300 Q90 250 150 214 L182 238 Q150 270 140 300 Z" fill="url(#hand-sleeve)" stroke="#11161d" stroke-width="2" />
+  <path d="M360 300 Q310 250 250 214 L218 238 Q250 270 260 300 Z" fill="url(#hand-sleeve)" stroke="#11161d" stroke-width="2" />
+  <path d="M70 290 Q110 252 156 226 M330 290 Q290 252 244 226" fill="none" stroke="#5d6a7d" stroke-width="3" stroke-linecap="round" opacity="0.6" />
+  <!-- the remote, pointing ahead: its end with the sending light toward the room -->
+  <rect x="174" y="58" width="52" height="150" rx="20" fill="url(#hand-remote)" stroke="#07080a" stroke-width="3" />
+  <path d="M180 74 Q200 56 220 74 L220 86 L180 86 Z" fill="#0b0d10" />
+  <circle class="hand-led" cx="200" cy="76" r="5" />
+  <circle class="hand-key" cx="200" cy="114" r="12" fill="#3c4250" stroke="#07080a" stroke-width="2" />
+  <circle cx="200" cy="114" r="5" fill="#59ffd0" opacity="0.85" />
+  <rect x="188" y="134" width="10" height="7" rx="2" fill="#4a5160" /><rect x="202" y="134" width="10" height="7" rx="2" fill="#4a5160" />
+  <!-- left hand around the remote from the left, right hand from the right, fingers overlapping in front -->
+  <path d="M150 214 Q140 180 166 160 Q184 150 200 162 L204 236 Q176 246 160 236 Z" fill="url(#hand-skin)" stroke="#94603f" stroke-width="2.5" />
+  <path d="M250 214 Q262 180 236 158 Q216 146 198 160 L196 238 Q224 248 240 236 Z" fill="url(#hand-skin)" stroke="#94603f" stroke-width="2.5" />
+  <path d="M206 176 Q226 172 242 180 M204 194 Q226 190 246 198 M204 212 Q224 208 244 216" fill="none" stroke="#a56c4a" stroke-width="2.5" stroke-linecap="round" opacity="0.75" />
+  <path d="M158 190 Q170 184 184 188 M156 208 Q170 202 186 206" fill="none" stroke="#a56c4a" stroke-width="2.5" stroke-linecap="round" opacity="0.6" />
+  <!-- the right thumb lies along the remote and presses its big key -->
+  <g class="hand-thumb">
+    <path d="M232 168 Q222 140 206 124 Q196 114 204 106 Q214 100 222 112 L244 150 Q250 166 240 172 Z" fill="url(#hand-skin)" stroke="#94603f" stroke-width="2.5" />
+    <path d="M202 110 Q208 104 216 108" fill="none" stroke="#f6d2b2" stroke-width="2.5" stroke-linecap="round" />
+  </g>
+</svg>`;
+
 export class Fp3dView3d extends LitElement {
   static properties = {
     hass: { attribute: false },
@@ -4563,7 +4593,12 @@ export class Fp3dView3d extends LitElement {
       controls: this._walkControls,
       // a click on a device in the sight: switched like a tap, or its details (the mouse is freed for the dialog)
       onUse: (entity, x, y, what) => {
-        if (what === "toggle") return this.onDeviceTap(entity, x, y);
+        if (what === "toggle") {
+          this.onDeviceTap(entity, x, y);
+          // a menu opened (a lock, a blind): the mouse is freed for it
+          if (this._menu) this.walker?.release();
+          return;
+        }
         this.walker?.release();
         this.onDeviceHold(entity, x, y);
       },
@@ -4671,6 +4706,10 @@ export class Fp3dView3d extends LitElement {
         ><span>${t("walk_invert")}</span>
         <input type="checkbox" .checked=${c.invertY} @change=${(e: Event) => this.setWalkControls({ ...c, invertY: (e.target as HTMLInputElement).checked })}
       /></label>
+      <label class="fp3d-walk-row"
+        ><span>${t("walk_hand")}</span>
+        <input type="checkbox" .checked=${c.hand} @change=${(e: Event) => this.setWalkControls({ ...c, hand: (e.target as HTMLInputElement).checked })}
+      /></label>
       <div class="fp3d-walk-panel-foot">
         <button @click=${() => this.setWalkControls({ ...DEFAULT_CONTROLS, keys: { ...DEFAULT_CONTROLS.keys } })}>${t("walk_reset")}</button>
         <button class="fp3d-primary" @click=${() => this.openWalkPanel(null)}>${t("walk_close")}</button>
@@ -4695,6 +4734,8 @@ export class Fp3dView3d extends LitElement {
         )}
       </div>
       <div class="fp3d-walk-note">${t("walk_help_stairs")}</div>
+      <div class="fp3d-walk-note">${t("walk_help_pace")}</div>
+      <div class="fp3d-walk-note">${t("walk_help_hand")}</div>
       <div class="fp3d-walk-note">${t("walk_help_esc")}</div>
       ${c.keys.duck.some((k) => k.startsWith("Control")) ? html`<div class="fp3d-walk-note">${t("walk_help_ctrl")}</div>` : nothing}
       <div class="fp3d-walk-note">${t("walk_help_touch")}</div>
@@ -4754,6 +4795,7 @@ export class Fp3dView3d extends LitElement {
       this.walker?.setStick({ x: dx / r, y: dy / r });
     };
     return html`<div class="fp3d-walk-surface"></div>
+      ${this._walkControls?.hand ? html`<div class="fp3d-walk-hand" aria-hidden="true">${WALK_HAND}</div>` : nothing}
       <div class="fp3d-walk-top">
         <span class="fp3d-walk-room">🚶 ${w.room ?? t("walk_title")}</span>
         <button class="fp3d-walk-exit" title=${t("walk_help")} aria-label=${t("walk_help")} @click=${() => this.openWalkPanel(this._walkPanel === "help" ? null : "help")}>?</button>
@@ -6637,6 +6679,11 @@ export class Fp3dView3d extends LitElement {
       return;
     }
     const kind = kindOf(entityId);
+    // a smart lock: its lock menu, which asks twice with a safety notice
+    if (kind === "lock") {
+      this._menu = { entity: entityId, x, y, doorLock: true };
+      return;
+    }
     // blinds have no single on/off: a tap opens their quick menu (up, positions, stop, down); a camera shows its picture
     if (kind === "cover" || kind === "camera") {
       this._menu = { entity: entityId, x, y };
@@ -7663,26 +7710,111 @@ export class Fp3dView3d extends LitElement {
       .fp3d-walk-surface.locked {
         cursor: none;
       }
+      /* a small green cross with a gap in the middle, as in Counter-Strike */
       .fp3d-walk-surface.locked::after {
+        --cross: #4cff4c;
         content: "";
         position: absolute;
         left: 50%;
         top: 50%;
-        width: 6px;
-        height: 6px;
-        margin: -3px 0 0 -3px;
-        border-radius: 50%;
-        background: rgba(255, 255, 255, 0.85);
-        box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.45);
+        width: 20px;
+        height: 20px;
+        margin: -10px 0 0 -10px;
+        background:
+          linear-gradient(var(--cross), var(--cross)) 0 9px / 7px 2px no-repeat,
+          linear-gradient(var(--cross), var(--cross)) 13px 9px / 7px 2px no-repeat,
+          linear-gradient(var(--cross), var(--cross)) 9px 0 / 2px 7px no-repeat,
+          linear-gradient(var(--cross), var(--cross)) 9px 13px / 2px 7px no-repeat;
+        filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.9));
         pointer-events: none;
+      }
+      /* the hand with the remote, bottom right as the weapon in a shooter: it sways while one walks, the thumb presses
+         on a click, and the remote's light sends when a device is in the sight */
+      .fp3d-walk-hand {
+        position: absolute;
+        z-index: 4;
+        left: 50%;
+        bottom: -10px;
+        width: min(52vh, 34%);
+        margin-left: calc(min(52vh, 34%) / -2);
+        pointer-events: none;
+        transform-origin: 50% 100%;
+        filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45));
+        transition: transform 0.25s ease;
+      }
+      .fp3d-walk-hand svg {
+        display: block;
+        width: 100%;
+        height: auto;
+        animation: fp3d-hand-idle 4s ease-in-out infinite;
+      }
+      .fp3d-walk-surface.walking ~ .fp3d-walk-hand svg {
+        animation: fp3d-hand-bob 0.62s ease-in-out infinite;
+      }
+      .fp3d-walk-surface.locked.aim ~ .fp3d-walk-hand {
+        transform: translateY(-6px);
+      }
+      .fp3d-walk-surface.press ~ .fp3d-walk-hand {
+        transform: translateY(5px);
+      }
+      /* running: the hands sink away and sway wider, as the weapon in Counter-Strike; they come up again on stopping */
+      .fp3d-walk-surface.running ~ .fp3d-walk-hand {
+        transform: translate(6%, 34%) rotate(5deg);
+        transition: transform 0.35s ease-out;
+      }
+      .fp3d-walk-surface.running ~ .fp3d-walk-hand svg {
+        animation: fp3d-hand-run 0.42s ease-in-out infinite;
+      }
+      .fp3d-walk-hand .hand-led {
+        fill: #5a1d1d;
+      }
+      .fp3d-walk-surface.locked.aim ~ .fp3d-walk-hand .hand-led {
+        fill: #ffd65a;
+      }
+      .fp3d-walk-surface.beam ~ .fp3d-walk-hand .hand-led {
+        fill: #ff4a3d;
+        filter: drop-shadow(0 0 6px #ff4a3d);
+      }
+      /* the thumb rests beside the big key and presses it on a click */
+      .fp3d-walk-hand .hand-thumb {
+        transition: transform 0.1s ease;
+        transform: translate(12px, 10px);
+      }
+      .fp3d-walk-surface.press ~ .fp3d-walk-hand .hand-thumb {
+        transform: translate(-1px, -1px);
+      }
+      .fp3d-walk-surface.press ~ .fp3d-walk-hand .hand-key {
+        fill: #1c2027;
+      }
+      @keyframes fp3d-hand-idle {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(3px); }
+      }
+      @keyframes fp3d-hand-run {
+        0%, 100% { transform: translate(0, 0) rotate(0); }
+        25% { transform: translate(-14px, 12px) rotate(-3deg); }
+        50% { transform: translate(0, 4px) rotate(0); }
+        75% { transform: translate(14px, 12px) rotate(3deg); }
+      }
+      @keyframes fp3d-hand-bob {
+        0%, 100% { transform: translate(0, 0); }
+        25% { transform: translate(-7px, 7px); }
+        50% { transform: translate(0, 2px); }
+        75% { transform: translate(7px, 7px); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .fp3d-walk-hand svg { animation: none !important; }
       }
       /* the sight is on something one can switch: a click works it */
       .fp3d-walk-surface.locked.aim::after {
-        width: 12px;
-        height: 12px;
-        margin: -6px 0 0 -6px;
-        background: rgba(255, 214, 90, 0.95);
-        box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.5), 0 0 10px rgba(255, 214, 90, 0.8);
+        --cross: #b6ff3a;
+        background:
+          linear-gradient(var(--cross), var(--cross)) 2px 9px / 5px 2px no-repeat,
+          linear-gradient(var(--cross), var(--cross)) 13px 9px / 5px 2px no-repeat,
+          linear-gradient(var(--cross), var(--cross)) 9px 2px / 2px 5px no-repeat,
+          linear-gradient(var(--cross), var(--cross)) 9px 13px / 2px 5px no-repeat,
+          linear-gradient(var(--cross), var(--cross)) 9px 9px / 2px 2px no-repeat;
+        filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 4px rgba(120, 255, 60, 0.9));
       }
       .fp3d-walk-top {
         position: absolute;

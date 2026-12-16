@@ -6,7 +6,7 @@
  * German keyboard too, and Shift or Ctrl are the same key whatever the layout.
  */
 
-export const WALK_ACTIONS = ["forward", "back", "left", "right", "turn_left", "turn_right", "run", "duck", "jump", "up", "down"] as const;
+export const WALK_ACTIONS = ["forward", "back", "left", "right", "turn_left", "turn_right", "sneak", "duck", "jump", "up", "down"] as const;
 export type WalkAction = (typeof WALK_ACTIONS)[number];
 
 /** What a click on the lamp or device in the sight does: switch it, open its details (settings), or nothing. */
@@ -21,6 +21,8 @@ export interface WalkControls {
   sensitivity: number;
   /** Mouse up looks down (as some flight games). */
   invertY: boolean;
+  /** A hand holding a remote at the bottom right, as the weapon in a shooter: it shows that clicks work devices. */
+  hand: boolean;
 }
 
 /** At most this many keys per action. */
@@ -34,7 +36,8 @@ export const DEFAULT_CONTROLS: WalkControls = {
     right: ["KeyD"],
     turn_left: ["KeyQ", "ArrowLeft"],
     turn_right: ["KeyE", "ArrowRight"],
-    run: ["ShiftLeft", "ShiftRight"],
+    // as in Counter-Strike: one runs anyway, Shift held walks slowly and quietly
+    sneak: ["ShiftLeft", "ShiftRight"],
     // as in Counter-Strike; C as well, since Ctrl+W closes the browser's tab
     duck: ["ControlLeft", "KeyC"],
     jump: ["Space"],
@@ -45,6 +48,7 @@ export const DEFAULT_CONTROLS: WalkControls = {
   rightClick: "details",
   sensitivity: 1,
   invertY: false,
+  hand: true,
 };
 
 export const CONTROLS_KEY = "neonplan3d.walk_controls";
@@ -58,7 +62,8 @@ export function parseControls(raw: unknown): WalkControls {
   const r = raw as Partial<Record<keyof WalkControls, unknown>>;
   if (r.keys && typeof r.keys === "object") {
     for (const a of WALK_ACTIONS) {
-      const v = (r.keys as Record<string, unknown>)[a];
+      // before running became the normal pace, Shift ran: its keys now sneak
+      const v = (r.keys as Record<string, unknown>)[a] ?? (a === "sneak" ? (r.keys as Record<string, unknown>).run : undefined);
       if (Array.isArray(v)) out.keys[a] = v.filter(isCode).slice(0, KEYS_PER_ACTION);
     }
   }
@@ -66,6 +71,7 @@ export function parseControls(raw: unknown): WalkControls {
   if (CLICK_ACTIONS.includes(r.rightClick as ClickAction)) out.rightClick = r.rightClick as ClickAction;
   if (typeof r.sensitivity === "number" && Number.isFinite(r.sensitivity)) out.sensitivity = Math.min(3, Math.max(0.2, r.sensitivity));
   if (typeof r.invertY === "boolean") out.invertY = r.invertY;
+  if (typeof r.hand === "boolean") out.hand = r.hand;
   return out;
 }
 

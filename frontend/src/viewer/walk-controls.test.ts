@@ -5,7 +5,7 @@ import { DEFAULT_CONTROLS, actionOf, bindKey, keyLabel, loadControls, parseContr
 test("the walk's default keys are those of a first-person game", () => {
   assert.equal(actionOf(DEFAULT_CONTROLS, "KeyW"), "forward");
   assert.equal(actionOf(DEFAULT_CONTROLS, "KeyA"), "left");
-  assert.equal(actionOf(DEFAULT_CONTROLS, "ShiftLeft"), "run");
+  assert.equal(actionOf(DEFAULT_CONTROLS, "ShiftLeft"), "sneak");
   assert.equal(actionOf(DEFAULT_CONTROLS, "ControlLeft"), "duck");
   assert.equal(actionOf(DEFAULT_CONTROLS, "KeyC"), "duck");
   assert.equal(actionOf(DEFAULT_CONTROLS, "Space"), "jump");
