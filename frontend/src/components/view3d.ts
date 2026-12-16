@@ -767,6 +767,7 @@ export class Fp3dView3d extends LitElement {
     holdsEscape(): boolean;
     setControls(c: WalkControls): void;
     release(): void;
+    catch(): void;
     paused: boolean;
   } | null = null;
   /** The walk's ⚙ panel (keys, click, mouse) or its help, open over the walk. */
@@ -6521,6 +6522,12 @@ export class Fp3dView3d extends LitElement {
     else openMoreInfo(this, entity);
   }
 
+  /** Closes the quick menu; on a walk the mouse is caught again, so one walks on from where one stood (not for the details). */
+  private closeMenu(details: boolean): void {
+    this._menu = null;
+    if (this.walker && !details && !this._walkPanel) this.walker.catch();
+  }
+
   private renderMenu() {
     const m = this._menu;
     if (!m || !this.hass || this.ro) return nothing;
@@ -6529,7 +6536,7 @@ export class Fp3dView3d extends LitElement {
     const h = stage?.clientHeight ?? 600;
     const left = Math.max(8, Math.min(w - 240, m.x - 116));
     const top = Math.max(8, Math.min(h - 360, m.y - 170));
-    return html`<div class="fp3d-menu-backdrop" @click=${() => !this._menuFresh && (this._menu = null)}></div>
+    return html`<div class="fp3d-menu-backdrop" @click=${() => !this._menuFresh && this.closeMenu(false)}></div>
       <fp3d-quick-menu
         style="left:${left}px;top:${top}px;${this._menuFresh ? "pointer-events:none" : ""}"
         ?low=${this._low}
@@ -6541,7 +6548,7 @@ export class Fp3dView3d extends LitElement {
         .presets=${hasFeature("sound") ? (this.building?.settings.media_presets ?? []) : []}
         ?confirmSwitch=${this.confirmSet.has(m.entity)}
         ?pro=${hasFeature("camera_cockpit")}
-        @close=${() => (this._menu = null)}
+        @close=${(e: CustomEvent<{ details?: boolean } | null>) => this.closeMenu(!!e.detail?.details)}
         @camera-look=${(e: CustomEvent<{ entity: string }>) => this.lookThrough(e.detail.entity)}
       ></fp3d-quick-menu>`;
   }
@@ -6673,9 +6680,10 @@ export class Fp3dView3d extends LitElement {
       if (sensor) openMoreInfo(this, sensor);
       return;
     }
-    // a detection pin opens its sensor
+    // a detection pin opens its sensor (on a walk its small window: one walks on afterwards)
     if (entityId.startsWith("detect:")) {
-      openMoreInfo(this, entityId.slice(7));
+      if (this.walker) this._menu = { entity: entityId.slice(7), x, y };
+      else openMoreInfo(this, entityId.slice(7));
       return;
     }
     const kind = kindOf(entityId);
@@ -6692,7 +6700,8 @@ export class Fp3dView3d extends LitElement {
     if (kind && TOGGLE_KINDS.has(kind)) {
       if (this.confirmSet.has(entityId) && !confirm(translate(this.hass, "confirm_switch", { name: entityName(this.hass, entityId) }))) return;
       void toggleEntity(this.hass, entityId);
-    } else openMoreInfo(this, entityId);
+    } else if (this.walker) this._menu = { entity: entityId, x, y };
+    else openMoreInfo(this, entityId);
   }
 
   /**

@@ -474,6 +474,8 @@ interface ViewerInternals {
   updateWalls(): void;
   /** What lies under a point of the stage: a device (its entity) or a room. */
   pick(x: number, y: number, devices?: boolean): { entity: string } | { floorId: string; roomId: string | null } | null;
+  /** The device pin placed nearest the spot under a point (for things without a device of their own). */
+  pinNear?(x: number, y: number): { entity: string } | null;
   /** Devices flash briefly when tapped (entity → until, performance.now). */
   flashes: Map<string, number>;
   options: { onDeviceTap?: (entity: string, x: number, y: number) => void };
@@ -636,7 +638,10 @@ export class WalkCamera {
     const x = r.width / 2;
     const y = r.height / 2;
     const hit = this.v.pick(x, y, true);
-    return hit && "entity" in hit ? { entity: hit.entity, x, y } : null;
+    if (hit && "entity" in hit) return { entity: hit.entity, x, y };
+    // nothing of its own there (a boiler drawn with the room's furniture): the device whose pin stands at it
+    const pin = this.v.pinNear?.(x, y);
+    return pin ? { entity: pin.entity, x, y } : null;
   }
 
   /** New keys, clicks or mouse speed (from the ⚙ panel), at once. */
@@ -660,6 +665,13 @@ export class WalkCamera {
   /** Lets the caught mouse go (to work a dialog). */
   release(): void {
     if (this.locked) document.exitPointerLock?.();
+  }
+
+  /** Catches the mouse again (after a small device window closed: one walks on where one stood). */
+  catch(): void {
+    if (this.locked) return;
+    const asked = this.surface.requestPointerLock?.() as unknown as Promise<void> | undefined;
+    asked?.catch?.(() => {});
   }
 
   /** True while the mouse is caught, or was let go just now (the Escape that freed it does not end the walk too). */

@@ -19,6 +19,8 @@ const COLORS: [number, number, number][] = [
   [255, 70, 70],
   [120, 255, 150],
 ];
+/** Domains whose power button means something: homeassistant.toggle switches them. */
+const TOGGLE_DOMAINS = new Set(["light", "switch", "input_boolean", "fan", "lock", "media_player", "automation", "siren", "humidifier", "remote"]);
 const KELVINS = [2200, 2700, 3200, 4000, 5000, 6500];
 const COLOR_MODES = ["hs", "rgb", "rgbw", "rgbww", "xy"];
 const COVER_SET_POSITION = 4;
@@ -130,7 +132,8 @@ export class Fp3dQuickMenu extends LitElement {
 
   private details(): void {
     openMoreInfo(this, this.entity);
-    this.close();
+    // the full details take over: the walk does not catch the mouse again
+    this.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true, detail: { details: true } }));
   }
 
   /** Buttons spread on a ring around the centre. */
@@ -351,6 +354,31 @@ export class Fp3dQuickMenu extends LitElement {
       </div>`;
   }
 
+  /** A thermostat: its room temperature, and its target one step down or up (asking first, it is a critical device). */
+  private renderClimate(st: HassEntity) {
+    const target = typeof st.attributes.temperature === "number" ? (st.attributes.temperature as number) : null;
+    const current = typeof st.attributes.current_temperature === "number" ? (st.attributes.current_temperature as number) : null;
+    const step = typeof st.attributes.target_temp_step === "number" ? (st.attributes.target_temp_step as number) : 0.5;
+    const unit = (this.hass.config?.unit_system?.temperature as string | undefined) ?? "°C";
+    const set = (d: number) => {
+      if (target === null || !this.ask()) return;
+      this.call("climate", "set_temperature", { temperature: Math.round((target + d) / step) * step });
+    };
+    return html`<p class="qm-car-line">${stateText(this.hass, st)}${current !== null ? html` · ${current} ${unit}` : nothing}</p>
+      ${target !== null
+        ? html`<div class="qm-step">
+            <button class="qm-step-btn" aria-label="−" @click=${() => set(-step)}>−</button>
+            <b class="qm-target">${this.t("qm_target")} ${target} ${unit}</b>
+            <button class="qm-step-btn" aria-label="+" @click=${() => set(step)}>+</button>
+          </div>`
+        : nothing}`;
+  }
+
+  /** Something without a switch of its own (a sensor, a meter, a car's data): its value, and the way to the details. */
+  private renderInfo(st: HassEntity) {
+    return html`<p class="qm-value">${stateText(this.hass, st)}</p>`;
+  }
+
   private renderToggle(st: HassEntity) {
     const on = st.state === "on" || st.state === "unlocked" || st.state === "playing";
     const domain = st.entity_id.split(".")[0];
@@ -387,7 +415,11 @@ export class Fp3dQuickMenu extends LitElement {
             ? this.renderCamera(st)
             : kind === "media" && hasFeature("sound")
               ? this.renderMedia(st)
-              : this.renderToggle(st);
+              : kind === "climate"
+                ? this.renderClimate(st)
+                : TOGGLE_DOMAINS.has(st.entity_id.split(".")[0])
+                  ? this.renderToggle(st)
+                  : this.renderInfo(st);
     return html`<div class="qm" role="dialog" aria-label=${entityName(this.hass, this.entity)}>
       <div class="qm-title">${entityName(this.hass, this.entity)}</div>
       ${body}
@@ -655,6 +687,38 @@ export class Fp3dQuickMenu extends LitElement {
       }
       .qm-note {
         color: var(--fp3d-muted);
+      }
+      .qm-value {
+        margin: 8px 0 10px;
+        font-size: 22px;
+        font-weight: 600;
+        text-align: center;
+        color: var(--fp3d-accent, #37e0ff);
+      }
+      .qm-step {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin: 8px 0 10px;
+      }
+      .qm-step-btn {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        border: 1px solid var(--fp3d-line);
+        background: rgba(8, 16, 34, 0.55);
+        color: inherit;
+        font: inherit;
+        font-size: 22px;
+        cursor: pointer;
+      }
+      .qm-step-btn:hover {
+        border-color: var(--fp3d-accent, #37e0ff);
+      }
+      .qm-target {
+        font-size: 15px;
+        white-space: nowrap;
       }
     `,
   ];
