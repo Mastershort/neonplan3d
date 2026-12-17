@@ -43,7 +43,7 @@ import { deviceSensors, energySummary, flowSegments, gridPoint, hubPoint, invert
 import { CLIMATE_ATTRS, isPulseDrive, robotRoomSensor, slatTilt, TOGGLE_KINDS } from "../devices.ts";
 import { homeBuilding, OSM_COPYRIGHT, planMiddle, mapToPlan, SURROUND_RADII, turnMap, hiddenBuildings, mapCorners, ownOutline, surroundFloorId, atGroundLevel, ownUnderPlan } from "../surroundings.ts";
 import { loadOsm } from "../load-osm.ts";
-import { activeSections, sectionFloor, sectionOverhang, dormerParent, effectiveDormer, proposeDormer, sectionGeometry, floorOutline, polygonBox, headroomLines, ridgeHeight, sectionAbove, sectionCutsBelow, roofSectionsFromRooms, sectionFrame, sectionTurn, turnPoint, turnSectionAbout, wallTopUnder, mansardUpperPitch, MANSARD_UPPER_MIN, MANSARD_UPPER_MAX } from "../roof-sections.ts";
+import { activeSections, sectionFloor, sectionOverhang, dormerParent, effectiveDormer, proposeDormer, sectionGeometry, floorOutline, polygonBox, headroomLines, ridgeHeight, sectionAbove, sectionCutsBelow, roofToSections, sectionFrame, sectionTurn, turnPoint, turnSectionAbout, wallTopUnder, mansardUpperPitch, MANSARD_UPPER_MIN, MANSARD_UPPER_MAX } from "../roof-sections.ts";
 import { bestFace, clampField, faceAt, faceCompass, fieldFace, fieldModules, GROUND, moveField, pointOnFace, proposeField, proposeGroundField, proposeWindow, proposeWallField, roofFaces, rowCounts, turnGroundField, fieldCenter, wallFaces, windowAsField, windowCorners, onFace, onField, rayOnFace, type RoofFace } from "../solar.ts";
 import type { SurfaceGrab, SurfaceRay } from "../viewer/viewer3d.ts";
 import { storedImageIds } from "../transfer.ts";
@@ -3650,10 +3650,7 @@ export class Fp3dEditor extends LitElement {
     if (!this.isAdmin) return;
     const has = (this._doc.settings.roof.sections ?? []).length > 0;
     if (regenerate && has && !confirm(this.t("roof_regen_confirm"))) return;
-    this.change((doc) => {
-      doc.settings.roof.type = "custom";
-      if (regenerate || !has) doc.settings.roof.sections = roofSectionsFromRooms(doc, () => uid("roof"));
-    });
+    this.change((doc) => roofToSections(doc, () => uid("roof"), regenerate));
     this._roofId = null;
   }
 
@@ -3683,6 +3680,8 @@ export class Fp3dEditor extends LitElement {
       ...(canopy ? { open: true } : {}),
     };
     this.change((doc) => {
+      // the roof that stands there stays: an automatic one becomes its sections first (#1484)
+      if (doc.settings.roof.type !== "none") roofToSections(doc, () => uid("roof"));
       doc.settings.roof.type = "custom";
       doc.settings.roof.sections = [...(doc.settings.roof.sections ?? []), sec];
     });
