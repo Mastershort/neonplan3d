@@ -6,6 +6,11 @@ All notable changes to NeonPlan 3D. The full notes in German and English are on 
 
 ## Unreleased
 
+### New
+- **Editor: a plan picture can be pasted or dropped.** Under *Template (floor plan picture)* a picture still comes in by *Choose image*; now a screenshot can also be pasted with Ctrl+V and a picture file dropped anywhere on the editor. An existing template is only replaced after a question.
+- **Editor: a second measured stretch finds a stretched picture.** After *Scale with ruler*, a second stretch across the first one checks the picture: if across and down differ (a scan, a squeezed PDF page), NeonPlan says by how much and *Correct the picture* redraws it with its true proportions, so both stretches fit.
+- **Editor: a plan photographed at an angle is pulled straight.** *Straighten a photo taken at an angle*: tap the four corners of the sheet, the frame shows what is kept, and the sheet becomes a flat, right-angled picture to trace.
+
 ### Changed
 - **Free trial: a furniture workshop kit running as a preview cannot change the plan.** The kits already kept to this themselves; NeonPlan now makes sure of it in its module loader as well, whatever a module's code does.
 
