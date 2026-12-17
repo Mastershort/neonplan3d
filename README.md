@@ -281,6 +281,16 @@ npm run screenshot  # renders preview/index.html (invented demo data) with a loc
 - **Python tests** run in CI with `pytest-homeassistant-custom-component`.
 - **Furniture pack format:** [docs/packs.md](https://github.com/Mastershort/neonplan3d/blob/main/docs/packs.md) (German).
 
+## ⭐ Star history
+
+<a href="https://www.star-history.com/?repos=mastershort%2Fneonplan3d&type=date&legend=top-left">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=mastershort/neonplan3d&type=date&theme=dark&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=mastershort/neonplan3d&type=date&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=mastershort/neonplan3d&type=date&legend=top-left" />
+ </picture>
+</a>
+
 ## 📄 Licence
 
 MIT – see [LICENSE](https://github.com/Mastershort/neonplan3d/blob/main/LICENSE). "NeonPlan 3D" is the name of the original project by Mastershort; furniture packs and Pro add-ons sold in the shop are not part of this repository.
