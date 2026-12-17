@@ -746,10 +746,16 @@ export function moduleHelp(language: string): string[] {
 
 /**
  * The host as one module sees it: the same object for a full module; for a preview (its pack came with "preview":
- * true) one that answers `preview` with true and hands everything else on to the host.
+ * true) one that answers `preview` with true, cannot change the plan and hands everything else on to the host.
+ * A kit works on a copy of its own in a preview; this makes sure of it here as well, whatever the module's code does.
  */
 export function hostFor(m: { preview: boolean }, host: ModuleHost): ModuleHost {
-  return m.preview ? (Object.create(host, { preview: { value: true, enumerable: true } }) as ModuleHost) : host;
+  if (!m.preview) return host;
+  return Object.create(host, {
+    preview: { value: true, enumerable: true },
+    // there to be called (a module asks whether it may edit), but nothing reaches the plan
+    updateBuilding: { value: () => {}, enumerable: true },
+  }) as ModuleHost;
 }
 
 /** Ask the voice modules in turn; the first answer wins. */

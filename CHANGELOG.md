@@ -6,6 +6,9 @@ All notable changes to NeonPlan 3D. The full notes in German and English are on 
 
 ## Unreleased
 
+### Changed
+- **Free trial: a furniture workshop kit running as a preview cannot change the plan.** The kits already kept to this themselves; NeonPlan now makes sure of it in its module loader as well, whatever a module's code does.
+
 ### Fixed
 - **3D view: a soft shadow floated above a wall in a lowered garden.** A piece standing by itself on ground lower than the floor (a retaining wall on a lawn set 1.9 m down) left its soft shadow at floor level, while a piece lowered by hand took it along since 4.2.0. Both now have it at their foot (#1461, reported by daene85).
 - **Haushalt Pro: a washer flipped between running and finished.** An appliance behind a smart plug counted as finished the moment its power fell to standby, so a washer that soaks or a dryer that cools in the middle of its programme showed "finished" and then ran on. A programme now counts as ended when the appliance has stayed still for three minutes (reported by Klaus on Discord).
