@@ -438,7 +438,9 @@ export function pushOutdoor(buf: GeoBuffer, lines: LineBuffer, floor: Floor, wat
         const foot = outdoorStanding(a.type) && !((a.offset ?? 0) > 0)
           ? Math.min(lowest, ...poly.map(([x, z]) => outdoorGround(floor, x, z) - 0.02))
           : lowest;
-        pushPrism(buf, poly, foot, a.slope ? topAt : g + look.top, look.side, look.color, { aoFrom: lowest, holes });
+        // lifted above the ground (a deck on posts) it can be seen from below – from a basement window, walking under
+        // it – so it gets an underside; lying on the ground it needs none (#1490)
+        pushPrism(buf, poly, foot, a.slope ? topAt : g + look.top, look.side, look.color, { aoFrom: lowest, holes, bottom: (a.offset ?? 0) > 0 });
         const top = g + look.top;
         if (floors && !outdoorStanding(a.type) && !a.slope && top > -0.02 && top < 0.2 && onRoom(floor, poly)) {
           const all = [...poly, ...holes.flat()];
