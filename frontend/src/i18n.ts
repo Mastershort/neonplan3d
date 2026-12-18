@@ -2968,7 +2968,7 @@ declare const __FP3D_LANG_HASH__: string;
  */
 // "zh" is Simplified Chinese (zh-Hans), "zh-hant" Traditional Chinese (zh-Hant, Taiwan, Hong Kong, Macau),
 // "pt" Portuguese for Portugal and Brazil
-export const EXTRA_LANGUAGES = ["fr", "es", "nl", "it", "hu", "da", "sv", "nb", "nn", "fi", "cs", "pl", "ro", "sl", "sk", "zh", "zh-hant", "pt", "tr"] as const;
+export const EXTRA_LANGUAGES = ["fr", "es", "nl", "it", "hu", "da", "sv", "nb", "nn", "fi", "cs", "pl", "ro", "sl", "sk", "zh", "zh-hant", "pt", "tr", "he"] as const;
 const extra = new Map<string, Record<string, string>>();
 const pending = new Map<string, Promise<void>>();
 
@@ -2976,7 +2976,9 @@ const pending = new Map<string, Promise<void>>();
 export function languageCode(lang: string | undefined): string | null {
   const raw = (lang ?? navigator.language).toLowerCase();
   // plain "no" (Norwegian) reads as Bokmål; Chinese in Traditional script (zh-Hant, zh-TW, zh-HK, zh-MO) has its own file
-  const code = raw.startsWith("no") ? "nb" : /^zh[-_](hant|tw|hk|mo)/.test(raw) ? "zh-hant" : raw.slice(0, 2);
+  const base = raw.slice(0, 2);
+  // Some clients still send the former Hebrew language code "iw".
+  const code = base === "iw" ? "he" : base === "no" ? "nb" : /^zh[-_](hant|tw|hk|mo)/.test(raw) ? "zh-hant" : base;
   return (EXTRA_LANGUAGES as readonly string[]).includes(code) ? code : null;
 }
 
