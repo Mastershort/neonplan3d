@@ -19,6 +19,8 @@ const COLORS: [number, number, number][] = [
   [255, 70, 70],
   [120, 255, 150],
 ];
+/** Domains whose power button means something: homeassistant.toggle switches them. */
+const TOGGLE_DOMAINS = new Set(["light", "switch", "input_boolean", "fan", "lock", "media_player", "automation", "siren", "humidifier", "remote"]);
 const KELVINS = [2200, 2700, 3200, 4000, 5000, 6500];
 const COLOR_MODES = ["hs", "rgb", "rgbw", "rgbww", "xy"];
 const COVER_SET_POSITION = 4;
@@ -36,6 +38,14 @@ export function lightAbilities(st: HassEntity): { dim: boolean; color: boolean; 
 /** Whether a cover can be moved to a position. */
 export function coverPositionable(st: HassEntity): boolean {
   return (((st.attributes.supported_features as number) ?? 0) & COVER_SET_POSITION) !== 0 && typeof st.attributes.current_position === "number";
+}
+
+/**
+ * A smart lock is worked only after two questions: first a safety notice, then the question itself. An unlocked front
+ * door lets anyone in; a locked one can shut someone out or in.
+ */
+export function confirmLock(hass: HomeAssistant, name: string, what: "lock" | "unlock", ask: (q: string) => boolean = (q) => confirm(q)): boolean {
+  return ask(translate(hass, what === "unlock" ? "lock_unlock_warning" : "lock_lock_warning", { name })) && ask(translate(hass, what === "unlock" ? "door_unlock_confirm" : "door_lock_confirm", { name }));
 }
 
 export class Fp3dQuickMenu extends LitElement {
@@ -122,7 +132,8 @@ export class Fp3dQuickMenu extends LitElement {
 
   private details(): void {
     openMoreInfo(this, this.entity);
-    this.close();
+    // the full details take over: the walk does not catch the mouse again
+    this.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true, detail: { details: true } }));
   }
 
   /** Buttons spread on a ring around the centre. */
@@ -333,7 +344,7 @@ export class Fp3dQuickMenu extends LitElement {
     const locked = st.state === "locked" || st.state === "locking" || st.state === "jammed";
     const name = entityName(this.hass, this.entity);
     const act = () => {
-      if (!confirm(this.t(locked ? "door_unlock_confirm" : "door_lock_confirm", { name }))) return;
+      if (!confirmLock(this.hass, name, locked ? "unlock" : "lock")) return;
       this.call("lock", locked ? "unlock" : "lock");
       this.close();
     };
@@ -343,6 +354,31 @@ export class Fp3dQuickMenu extends LitElement {
       </div>`;
   }
 
+  /** A thermostat: its room temperature, and its target one step down or up (asking first, it is a critical device). */
+  private renderClimate(st: HassEntity) {
+    const target = typeof st.attributes.temperature === "number" ? (st.attributes.temperature as number) : null;
+    const current = typeof st.attributes.current_temperature === "number" ? (st.attributes.current_temperature as number) : null;
+    const step = typeof st.attributes.target_temp_step === "number" ? (st.attributes.target_temp_step as number) : 0.5;
+    const unit = (this.hass.config?.unit_system?.temperature as string | undefined) ?? "°C";
+    const set = (d: number) => {
+      if (target === null || !this.ask()) return;
+      this.call("climate", "set_temperature", { temperature: Math.round((target + d) / step) * step });
+    };
+    return html`<p class="qm-car-line">${stateText(this.hass, st)}${current !== null ? html` · ${current} ${unit}` : nothing}</p>
+      ${target !== null
+        ? html`<div class="qm-step">
+            <button class="qm-step-btn" aria-label="−" @click=${() => set(-step)}>−</button>
+            <b class="qm-target">${this.t("qm_target")} ${target} ${unit}</b>
+            <button class="qm-step-btn" aria-label="+" @click=${() => set(step)}>+</button>
+          </div>`
+        : nothing}`;
+  }
+
+  /** Something without a switch of its own (a sensor, a meter, a car's data): its value, and the way to the details. */
+  private renderInfo(st: HassEntity) {
+    return html`<p class="qm-value">${stateText(this.hass, st)}</p>`;
+  }
+
   private renderToggle(st: HassEntity) {
     const on = st.state === "on" || st.state === "unlocked" || st.state === "playing";
     const domain = st.entity_id.split(".")[0];
@@ -350,7 +386,10 @@ export class Fp3dQuickMenu extends LitElement {
       <button
         class="qm-power ${on ? "qm-on" : ""}"
         aria-pressed=${on}
-        @click=${() => this.ask() && (domain === "lock" ? this.call("lock", on ? "lock" : "unlock") : this.call("homeassistant", "toggle"))}
+        @click=${() =>
+          domain === "lock"
+            ? confirmLock(this.hass, entityName(this.hass, this.entity), on ? "lock" : "unlock") && this.call("lock", on ? "lock" : "unlock")
+            : this.ask() && this.call("homeassistant", "toggle")}
       >
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v8M6.3 6.8a8 8 0 1 0 11.4 0" /></svg>
         <b>${stateText(this.hass, st)}</b>
@@ -376,7 +415,11 @@ export class Fp3dQuickMenu extends LitElement {
             ? this.renderCamera(st)
             : kind === "media" && hasFeature("sound")
               ? this.renderMedia(st)
-              : this.renderToggle(st);
+              : kind === "climate"
+                ? this.renderClimate(st)
+                : TOGGLE_DOMAINS.has(st.entity_id.split(".")[0])
+                  ? this.renderToggle(st)
+                  : this.renderInfo(st);
     return html`<div class="qm" role="dialog" aria-label=${entityName(this.hass, this.entity)}>
       <div class="qm-title">${entityName(this.hass, this.entity)}</div>
       ${body}
@@ -644,6 +687,38 @@ export class Fp3dQuickMenu extends LitElement {
       }
       .qm-note {
         color: var(--fp3d-muted);
+      }
+      .qm-value {
+        margin: 8px 0 10px;
+        font-size: 22px;
+        font-weight: 600;
+        text-align: center;
+        color: var(--fp3d-accent, #37e0ff);
+      }
+      .qm-step {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin: 8px 0 10px;
+      }
+      .qm-step-btn {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        border: 1px solid var(--fp3d-line);
+        background: rgba(8, 16, 34, 0.55);
+        color: inherit;
+        font: inherit;
+        font-size: 22px;
+        cursor: pointer;
+      }
+      .qm-step-btn:hover {
+        border-color: var(--fp3d-accent, #37e0ff);
+      }
+      .qm-target {
+        font-size: 15px;
+        white-space: nowrap;
       }
     `,
   ];

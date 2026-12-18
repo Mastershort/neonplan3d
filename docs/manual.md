@@ -714,6 +714,36 @@ The magnifier at the bottom left opens **"Where is …?"**. Type a device or roo
 
 **Walk:** the **🚶 Walk** button at the top right starts a **walk through the house**: you stand at eye height in the chosen room (else the biggest of the floor shown) and walk through it. **Drag** to look around, **tap the floor** to walk there – through doors into other rooms too –, **W A S D** or the **arrow keys** walk, on a tablet the **stick** at the bottom right. Walls stop you, doors let you through. The house lives on around you: lights, TVs, sun patches, glass cards. At the top you see the room you are in; **✕ End** or **Esc** takes you back. With a room open, the **🚶** button in its room panel (beside ✕) starts the walk right in that room; the panel steps aside meanwhile. In the card, `walk: false` hides the button. While walking, only the glass cards of the room you stand in show.
 
+#### Controls on the walk (like a 3D game)
+
+With mouse and keyboard you steer the walk like a first-person game:
+
+- **Catch the mouse:** a click into the picture catches the mouse. Then you look around with it; the **sight** is in the middle. **Esc** frees the mouse, **Esc** again ends the walk.
+- **Working devices:** when the sight rests on a lamp or device it turns **yellow**. A **left click switches** it on or off (blinds open their menu), a **right click opens the device's settings** – the mouse is freed for the dialog. What the two clicks do is set under **⚙**.
+- **Stairs:** just walk up and down them; **Page up** / **Page down** or the buttons at the bottom left take you straight to the floor above or below. Walls stop you; **duck** under low ceilings.
+
+| Action | Default keys |
+|---|---|
+| Forward / back | **W** / **S** (or **↑** / **↓**) |
+| Step left / right | **A** / **D** |
+| Turn left / right | **Q** / **E** (or **←** / **→**) |
+| Run (hold) | **Shift** |
+| Duck (hold) | **Ctrl** or **C** |
+| Jump | **Space** |
+| Up / down the stairs | **Page up** / **Page down** |
+| Free the mouse / end the walk | **Esc** / **Esc** again |
+
+**Tip:** **Ctrl+W** closes the browser tab – nothing can stop that. To duck while walking forward, use **C**.
+
+**Settings (⚙ at the top beside ✕ End):**
+
+- **Keys:** every action has two slots. Click a slot, then press the new key; **Esc** cancels, **Backspace** clears the slot. A key always does one thing only: give it a new action and the old one loses it. Keys count by their place on the keyboard, so W A S D fit on any layout.
+- **Left / right click on a device in the sight:** each *Switch on / off*, *Open the device's settings* or *Nothing*. Default: left switches, right opens the settings.
+- **Mouse sensitivity** (0.2 to 3) and **invert the mouse** (up looks down).
+- **Back to the defaults** resets everything.
+
+The settings hold for this browser (a keyboard belongs to the device, not to the house). **?** at the top shows this help with the keys as they are set now. **On a tablet:** drag to look around, tap to walk there, the stick at the bottom right walks, a tap on a device switches it.
+
 ![Walk: the living room and the kitchen at eye height](images/walk.jpg)
 
 
