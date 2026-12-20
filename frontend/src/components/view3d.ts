@@ -789,6 +789,8 @@ export class Fp3dView3d extends LitElement {
   private directorBack: { floorId: string | null; roomId: string | null; view: ReturnType<FloorplanViewer["getView"]> } | null = null;
   /** Haushalt Pro: looks again when an open fridge door reaches its limit. */
   private fridgeTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Modules: looks again once a minute while a window stands open (see watchOpen). */
+  private openTimer: ReturnType<typeof setInterval> | undefined;
   /** Tablet level: measured values alone are shown at most every SENSOR_SYNC_MS (the pending sync, the last one). */
   private sensorTimer: ReturnType<typeof setTimeout> | undefined;
   /** Winter: a look once a minute (night falls, the snow melts, midnight on New Year's Eve). */
@@ -1029,6 +1031,7 @@ export class Fp3dView3d extends LitElement {
     clearTimeout(this.finishedTimer);
     this.finishedTimer = undefined;
     clearTimeout(this.fridgeTimer);
+    this.watchOpen(false);
     clearTimeout(this.sensorTimer);
     this.sensorTimer = undefined;
     clearTimeout(this.directorTimer);
@@ -1321,6 +1324,19 @@ export class Fp3dView3d extends LitElement {
     if (changed.has("building")) this.findIndex = null;
   }
 
+  /**
+   * A module warns about a window only after it stood open for some minutes. Nothing changes in Home Assistant at
+   * that moment, so while a window is open the warnings are looked at once a minute – otherwise the warning came
+   * with the next state change of any device, minutes late or not before the window was shut again.
+   */
+  private watchOpen(on: boolean): void {
+    if (on && !this.openTimer) this.openTimer = setInterval(() => this.syncDevices(false, true), 60_000);
+    else if (!on && this.openTimer) {
+      clearInterval(this.openTimer);
+      this.openTimer = undefined;
+    }
+  }
+
   /** Winter: what comes with the time of day and the year is looked at once a minute while the pack is there. */
   private watchWinter(on: boolean): void {
     if (on && !this.winterTimer) this.winterTimer = setInterval(() => this.syncDevices(false, true), 60_000);
@@ -1485,6 +1501,8 @@ export class Fp3dView3d extends LitElement {
     const own = this.alertSrc ? findAlerts(hass, b, this.alertSrc, this.openingLinks!) : [];
     const fromModules = this.alerts && anyModule() ? moduleAlerts(this.sceneHost(hass, b)).map((a) => ({ kind: a.kind, entity: a.entity, roomId: a.roomId, floorId: a.floorId, text: a.text, color: a.color, quiet: !a.roomId })) : [];
     this.setAlerts([...own, ...fromModules]);
+    const somethingOpen = () => [...openingStates.values(), ...roofWindows.values()].some((o) => o.open > 0 || o.tilt > 0);
+    this.watchOpen(this.alerts && anyModule() && !this.replay && somethingOpen());
     // Haushalt Pro: an open fridge door warns once it stood open too long – look again at that moment
     clearTimeout(this.fridgeTimer);
     const fridgeWait = hasFeature("household") && !this.replay ? nextFridgeCheck(b.floors.flatMap((f) => f.furniture), hass) : null;
