@@ -143,3 +143,22 @@ test("a hedge on falling ground reaches down to the lawn under it, so no undersi
   for (let i = 0; i < lifted.p.length; i += 3) if (lifted.p[i] >= 0.9 && lifted.p[i] <= 9.1 && lifted.p[i + 2] >= 3.9 && lifted.p[i + 2] <= 4.6) up.push(lifted.p[i + 1]);
   assert.ok(Math.max(...up) - Math.min(...up) < 1.35, `a lifted hedge is ${Math.max(...up) - Math.min(...up)} m high`);
 });
+
+test("a terrace lifted above the ground has an underside, one on the ground has none (#1490)", () => {
+  const deck: OutdoorArea = { id: "d", type: "terrace", points: [[0, 0], [6, 0], [6, 4], [0, 4]] };
+  const floor: Floor = { ...newFloor("ug", "Basement", 0), outdoor: [deck] };
+  // triangles whose three corners lie at one height and that face down (normal y < 0)
+  const facingDown = (f: Floor) => {
+    const buf = new GeoBuffer();
+    pushOutdoor(buf, new LineBuffer(), f);
+    let n = 0;
+    for (let i = 0; i + 8 < buf.p.length; i += 9) {
+      const [ax, ay, az, bx, by, bz, cx, cy, cz] = Array.from(buf.p.slice(i, i + 9));
+      if (Math.abs(ay - by) > 1e-6 || Math.abs(ay - cy) > 1e-6) continue;
+      if ((bz - az) * (cx - ax) - (bx - ax) * (cz - az) < 0) n++;
+    }
+    return n;
+  };
+  assert.equal(facingDown(floor), 0);
+  assert.ok(facingDown({ ...floor, outdoor: [{ ...deck, offset: 2.6 }] }) >= 2);
+});

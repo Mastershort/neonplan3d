@@ -128,7 +128,7 @@ def merge_client(clients: list[dict[str, Any]], raw: Mapping[str, Any]) -> list[
     MAX_CLIENTS), views summed, frame rates averaged over their samples."""
     new = clean_client(raw)
     key = (new["device"], new["browser"], new["os"])
-    out = [dict(c, views=dict(c.get("views", {}))) for c in clients]
+    out: list[dict[str, Any]] = [{**c, "views": dict(c.get("views", {}))} for c in clients]
     match = next((c for c in out if (c["device"], c["browser"], c["os"]) == key), None)
     if match is None:
         if len(out) < MAX_CLIENTS:

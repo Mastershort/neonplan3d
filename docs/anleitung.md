@@ -228,6 +228,11 @@ Die **Dachform** (kein Dach, Flachdach, Satteldach, First, Neigung, Überstand) 
 
 Unter **Vorlage (Grundriss-Bild)** lädst du ein Foto oder einen Scan deines Grundrisses unter die Zeichnung. **Breite im Plan (m)** bringt das Bild auf den richtigen Maßstab, **Deckkraft** macht es dezenter. So zeichnest du die Räume einfach nach.
 
+- **Einfügen oder hineinziehen (seit 4.3.1):** Neben **Bild wählen …** lässt sich ein Screenshot mit **Strg+V** einfügen und eine Bilddatei irgendwo auf den Editor ziehen. Eine vorhandene Vorlage wird erst nach einer Rückfrage ersetzt.
+- **Maßstab mit Lineal:** Tippe auf Anfang und Ende einer Strecke, deren Länge du kennst (eine bemaßte Wand), und gib die echte Länge ein; das Bild wird passend skaliert. **Zweite Strecke messen (Kontrolle)** quer zur ersten zeigt, ob das Bild in einer Richtung verzerrt ist (ein Scan, eine gestauchte PDF-Seite). Weichen quer und längs voneinander ab, sagt NeonPlan um wie viel, und **Bild entzerren** zeichnet es in seinen echten Proportionen neu, sodass beide Strecken passen.
+- **Gerade ausrichten** dreht das Bild: Tippe auf Anfang und Ende einer Wand, die gerade laufen soll.
+- **Schräges Foto geraderücken:** Tippe im Bild auf die vier Ecken des Plans, die Reihenfolge ist egal. Der Rahmen zeigt, was bleibt; **Geraderücken** macht daraus ein flaches, rechtwinkliges Bild zum Nachzeichnen, der Rest des Fotos fällt weg.
+
 ### 4.7 Türen, Fenster und Garagentore
 
 ![Tür ausgewählt](images/editor-opening.jpg)
@@ -1695,7 +1700,7 @@ Im Kartendialog unter **Nur diese Räume** tippst du Räume auf der kleinen Drau
 NeonPlan 3D ist für Wandtablets wie das Amazon Fire gebaut:
 
 - **Kein Rechnen im Leerlauf.** Ändert sich nichts, zeichnet die Ansicht kein einziges Bild. Die FPS-Anzeige zeigt dann „Ruhe (0 B/s)“.
-- **Qualitätsstufe Tablet:** Auf Fire-Tablets wählt „Auto“ sie von selbst, ebenso auf jedem Gerät, das die Ansicht beim Drehen mit weniger als 20 Bildern pro Sekunde zeigt – das merkt sich der Browser dann. Muster, Schatten, Halos und Partikel fallen weg. Bewegte Deko (Energiefluss, Solarfelder, Klangringe, Poolwasser, Saugroboter, Farbeffekte, Haustiere) läuft mit etwa 5 Bildern pro Sekunde und bleibt 30 Sekunden nach der letzten Berührung stehen; Antippen oder etwas, das neu losläuft, weckt sie wieder. Reine Messwerte (Watt, Temperatur) erscheinen höchstens alle 2 Sekunden, Schalter, Türen und Alarme sofort.
+- **Qualitätsstufe Tablet:** Auf Fire-Tablets wählt „Auto“ sie von selbst, ebenso auf jedem Gerät, das die Ansicht beim Drehen mit weniger als 20 Bildern pro Sekunde zeigt – das merkt sich der Browser dann. Muster, Schatten, Halos und Partikel fallen weg. Bewegte Deko (Energiefluss, Solarfelder, Klangringe, Poolwasser, Saugroboter, Farbeffekte) läuft mit etwa 5 Bildern pro Sekunde und bleibt 30 Sekunden nach der letzten Berührung stehen; Antippen oder etwas, das neu losläuft, weckt sie wieder. Haustiere laufen weiter: mit etwa 15 Bildern pro Sekunde, solange du die Ansicht benutzt, in Ruhe mit etwa 4. Reine Messwerte (Watt, Temperatur) erscheinen höchstens alle 2 Sekunden, Schalter, Türen und Alarme sofort.
 - **Kiosk-Optionen der Karte:** Nach einigen Minuten ohne Berührung kehrt die Karte zur Startansicht zurück. Nachts dimmt sie nach Sonnenstand oder Uhrzeit. Als Bildschirmschoner dreht sich das Haus langsam.
 - **Warnungen** springen auf Wunsch von selbst in den betroffenen Raum.
 - Hochkant erscheint das Raumfenster unten.

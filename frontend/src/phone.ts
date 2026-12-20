@@ -128,3 +128,11 @@ export function navCover(entity: string, name: string, state: string | undefined
   const pos = typeof position === "number" && Number.isFinite(position) ? Math.round(position) : null;
   return { entity, name, position: pos, shut: state === "closed" || pos === 0 };
 }
+
+/**
+ * Whether the room panel lies over the view as a sheet at the bottom (phones, portrait tablets) and not beside it.
+ * The same sizes as the container rule of the card and the panel.
+ */
+export function panelIsSheet(width: number, height: number): boolean {
+  return width <= 700 || (height > width && width <= 1000);
+}

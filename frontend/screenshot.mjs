@@ -47,6 +47,30 @@ const PACK_SCRIPT = `
   e.setDoc(structuredClone(e._doc));
 `;
 
+// a photo of a plan sheet lying at an angle (a white sheet with a grid and two rooms on a grey table) as the ground
+// floor's template, with its four corners tapped
+const BACKDROP_SCRIPT = `
+  const c = document.createElement('canvas'); c.width = 900; c.height = 700;
+  const g = c.getContext('2d'); g.fillStyle = '#6b6f78'; g.fillRect(0, 0, 900, 700);
+  const q = [[170, 90], [780, 150], [840, 620], [80, 560]];
+  const at = (s, t) => { const top = [q[0][0] + (q[1][0] - q[0][0]) * s, q[0][1] + (q[1][1] - q[0][1]) * s]; const bot = [q[3][0] + (q[2][0] - q[3][0]) * s, q[3][1] + (q[2][1] - q[3][1]) * s]; return [top[0] + (bot[0] - top[0]) * t, top[1] + (bot[1] - top[1]) * t]; };
+  g.fillStyle = '#fff'; g.beginPath(); q.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); g.fill();
+  g.strokeStyle = '#9aa'; g.lineWidth = 1;
+  for (let i = 1; i < 10; i++) { g.beginPath(); g.moveTo(...at(i / 10, 0)); g.lineTo(...at(i / 10, 1)); g.stroke(); g.beginPath(); g.moveTo(...at(0, i / 10)); g.lineTo(...at(1, i / 10)); g.stroke(); }
+  g.strokeStyle = '#111'; g.lineWidth = 5;
+  for (const r of [[0.1, 0.1, 0.5, 0.6], [0.5, 0.1, 0.9, 0.6], [0.1, 0.6, 0.9, 0.9]]) { g.beginPath(); g.moveTo(...at(r[0], r[1])); g.lineTo(...at(r[2], r[1])); g.lineTo(...at(r[2], r[3])); g.lineTo(...at(r[0], r[3])); g.closePath(); g.stroke(); }
+  c.toBlob(async (blob) => {
+    await e.takeBackground(blob);
+    e._bgOpen = true;
+    const bg = e.floor.background;
+    e.updateFloor({ background: { ...bg, opacity: 0.9 } });
+    const k = e.floor.background.width / 900;
+    e._bgQuad = [q[2], q[0], q[3], q[1]].map((p) => [bg.x + p[0] * k, bg.z + p[1] * k]);
+    e._roomId = null;
+    setTimeout(() => { const side = e.renderRoot.querySelector('aside'); const d = [...side.querySelectorAll('details')].find((x) => x.querySelector('.fp3d-upload')); if (d) { d.open = true; d.scrollIntoView(); } }, 300);
+  });
+`;
+
 // switches the lab on (cleared again before every shot) and opens the editor's last section, the opt-in reports
 const DIAG_SCRIPT = "localStorage.setItem('neonplan3d.lab', '1'); e.requestUpdate(); setTimeout(() => { const d = [...e.renderRoot.querySelectorAll('details')].at(-1); d.open = true; d.scrollIntoView(); }, 300); setTimeout(() => e.changeDiagnostics('on'), 700);";
 
@@ -182,6 +206,11 @@ const shots = [
   { name: "editor-diagnostics", query: "", width: 1280, height: 1000, editor: true, editorScript: DIAG_SCRIPT, afterWait: 800 },
   { name: "editor-diagnostics-data", query: "", width: 1280, height: 1000, editor: true, editorScript: DIAG_SCRIPT + " setTimeout(() => (e._diagView = true), 1100);", afterWait: 1200 },
   { name: "editor-library", query: "", width: 1280, height: 900, editor: true, editorScript: "e._roomId = 'wohnen'; e._furnQuery = 'sofa';" },
+  // a plan photographed at an angle as the floor's template: the four corners tapped, then pulled straight; and a
+  // picture found stretched by a second measured stretch
+  { name: "editor-backdrop-quad-frame", query: "", width: 1280, height: 900, editor: true, editorScript: BACKDROP_SCRIPT, afterWait: 1500 },
+  { name: "editor-backdrop-quad", query: "", width: 1280, height: 900, editor: true, editorScript: BACKDROP_SCRIPT + " setTimeout(() => e.applyBgQuad(), 900);", afterWait: 2200 },
+  { name: "editor-backdrop-stretch", query: "", width: 1280, height: 900, editor: true, editorScript: BACKDROP_SCRIPT + " setTimeout(() => { e._bgQuad = null; e._bgCheck = { kind: 'off', a: 1, b: 1.12, off: 0.12 }; }, 900);", afterWait: 1500 },
   // "only show while …": a piece shown in 3D only while an entity is in a state (drawn faint in the plan while it is away)
   // ⚙ Settings → Fun packs: the free extras and their settings (moved from the extensions page)
   { name: "editor-fun-packs", query: "", width: 1280, height: 900, editor: true, editorScript: "e._settingsDialog = 'fun';", afterWait: 1200 },

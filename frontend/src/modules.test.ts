@@ -132,6 +132,17 @@ test("a module whose pack came as a preview reads host.preview; every other modu
   await moduleVoice("hallo", host);
   assert.equal(seen.kitSettings, true);
   assert.equal(seen.kitVoice, true);
+  // a preview module cannot change the plan, whatever its code does: its updateBuilding never reaches the host's
+  let writes = 0;
+  const writing = { ...host, updateBuilding: () => void writes++ };
+  registerModule({ api: MODULE_API, id: "kit", settings: (h) => (h.updateBuilding?.(() => {}), []) }, 1, true);
+  registerModule({ api: MODULE_API, id: "full", settings: (h) => (h.updateBuilding?.(() => {}), []) });
+  moduleSettings("kit", writing);
+  assert.equal(writes, 0);
+  moduleSettings("full", writing);
+  assert.equal(writes, 1);
+  registerModule({ api: MODULE_API, id: "full", pages: page("full"), settings: (h) => ((seen.full = h), []), voice: () => null });
+  moduleSettings("full", host);
   // a full module gets the very same host object (no wrapper), and the preview host still answers everything else
   assert.equal(seen.full, host);
   assert.equal(host.preview, undefined);

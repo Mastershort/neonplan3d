@@ -379,6 +379,53 @@ test("a pack L-stair opens the floor above only where it stands, not in the empt
   assert.ok(!inside([-0.5, -0.5], turned) && inside([0.5, 0.5], turned));
 });
 
+test("a resized stair's turned tread opens the floor above where the model draws it, inside its footprint (#1487)", () => {
+  // a winder tread across the item at 45°: in the item's own 1 × 1 m it stays well inside the box
+  const tread = { shape: "box" as const, x: 0, z: 0, w: 1, d: 0.2, y: 0, h: 0.05, rot: 45, color: "wood" };
+  const item = { id: "w", name: { en: "W" }, size: [1, 1, 3], hole: true, parts: [tread] } as unknown as PackItem;
+  // stretched to 3 m wide: turned in the stretched size it would reach far past the front and back
+  const stair = { id: "s", type: "pack:w", x: 0, z: 0, w: 3, d: 1, h: 3, rotation: 0 } as unknown as Furniture;
+  const [ring] = packStairHole(stair, item);
+  for (const [x, z] of ring) {
+    assert.ok(Math.abs(x) <= 1.5 + 0.02, `x ${x} stays in the footprint`);
+    assert.ok(Math.abs(z) <= 0.5 + 0.02, `z ${z} stays in the footprint`);
+  }
+  // it still spans the stretched width, like the model's tread
+  assert.ok(Math.max(...ring.map((p) => p[0])) > 1);
+  // turned in its own size it keeps its depth (turned in the stretched size it would be cut off at 0.5 m)
+  assert.ok(Math.max(...ring.map((p) => Math.abs(p[1]))) < 0.45);
+  // at its own size the turn is unchanged
+  const own = packStairHole({ ...stair, w: 1 }, item)[0];
+  near(Math.max(...own.map((p) => p[1])), (0.5 + 0.01) * Math.SQRT1_2 + (0.1 + 0.01) * Math.SQRT1_2, 1e-9);
+});
+
+test("a winder's turned treads open the floor above as one outline inside the stair, without points and gaps (#1487)", () => {
+  // three treads fanned around the back left corner of a 2 × 2 m stair, then a straight one along the right
+  const tread = (rot: number) => ({ shape: "box" as const, x: -0.25, z: -0.25, w: 0.5, d: 0.08, y: 0, h: 0.05, rot, color: "wood" });
+  const straight = { shape: "box" as const, x: 0.25, z: 0, w: 0.5, d: 0.2, y: 0, h: 0.05, color: "wood" };
+  const item = { id: "w", name: { en: "W" }, size: [2, 2, 3], hole: true, parts: [tread(-20), tread(-45), tread(-70), straight] } as unknown as PackItem;
+  const stair = { id: "s", type: "pack:w", x: 0, z: 0, w: 2, d: 2, h: 3, rotation: 0 } as unknown as Furniture;
+  const inside = (p: Vec2, rings: Vec2[][]) => rings.some((ring) => pointInPolygon(p, ring));
+  for (const f of [stair, { ...stair, rotation: 90 }, { ...stair, mirror: true }]) {
+    const rings = packStairHole(f, item);
+    // the fan is one outline, the straight tread its own
+    assert.equal(rings.length, 2);
+    const fan = rings[0];
+    // between two treads, out at the edge of the fan: open, not a gap
+    const between: Vec2 = [-0.5 + 0.48 * Math.cos((-32.5 * Math.PI) / 180), -0.5 + 0.48 * Math.sin((-32.5 * Math.PI) / 180)];
+    const at = (p: Vec2): Vec2 => {
+      const q: Vec2 = [f.mirror ? -p[0] : p[0], p[1]];
+      const a = (f.rotation * Math.PI) / 180;
+      return [q[0] * Math.cos(a) - q[1] * Math.sin(a), q[0] * Math.sin(a) + q[1] * Math.cos(a)];
+    };
+    assert.ok(inside(at(between), [fan]), "the gap between two winder treads is open");
+    // no point of it sticks out of the stair
+    for (const [x, z] of fan) assert.ok(Math.abs(x) <= 1 + 1e-9 && Math.abs(z) <= 1 + 1e-9, `${x}, ${z} inside the stair`);
+    // the front left, where no tread is, keeps its floor
+    assert.ok(!inside(at([-0.8, 0.8]), rings));
+  }
+});
+
 test("a free wall's own colour shows on both its sides in the homely styles, in a room and outside (#1101)", () => {
   setNaturalPalette(true);
   try {

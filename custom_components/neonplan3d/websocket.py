@@ -65,6 +65,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     for command in (
         ws_get_building,
         ws_save_building,
+        ws_save_building_part,
         ws_subscribe_building,
         ws_get_image,
         ws_set_image,
@@ -171,6 +172,73 @@ async def ws_save_building(
         connection.send_error(msg["id"], "stale_plan", text)
         return
     revision = await plan.async_save_building(msg["building"])
+    connection.send_result(msg["id"], {"revision": revision})
+
+
+# a plan sent in pieces: Home Assistant takes 4 MiB in one message, a large plan is more than that (#1482)
+SAVE_PART_MAX = 1_000_000  # characters in one piece
+SAVE_PARTS_MAX = 64
+_SAVE_PARTS = f"{DOMAIN}_save_parts"
+_UPLOAD_ID = vol.All(str, vol.Match(r"^[A-Za-z0-9_-]{1,40}$"))
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "neonplan3d/building/save_part",
+        vol.Required("upload"): _UPLOAD_ID,
+        vol.Required("index"): vol.All(vol.Coerce(int), vol.Range(min=0, max=SAVE_PARTS_MAX - 1)),
+        vol.Required("total"): vol.All(vol.Coerce(int), vol.Range(min=1, max=SAVE_PARTS_MAX)),
+        vol.Required("chunk"): vol.All(str, vol.Length(max=SAVE_PART_MAX)),
+        _PLAN: _PLAN_ID,
+        vol.Optional("base_revision"): vol.Coerce(int),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_save_building_part(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Take one piece of a plan's JSON text; with the last piece the plan is checked and saved like a whole one.
+
+    The pieces come in order over one connection and are kept only until the last one arrived. A connection has one
+    upload at a time: a new one drops what an abandoned one left behind.
+    """
+    if (plan := _plan(hass, connection, msg)) is None:
+        return
+    uploads: dict[int, dict[str, Any]] = hass.data.setdefault(_SAVE_PARTS, {})
+    key = id(connection)
+    held = uploads.get(key)
+    if msg["index"] == 0:
+        if len(uploads) > 4:
+            # connections that went away in the middle of an upload: their pieces are not kept for ever
+            uploads.clear()
+        held = uploads[key] = {"upload": msg["upload"], "total": msg["total"], "chunks": []}
+    if (
+        held is None
+        or held["upload"] != msg["upload"]
+        or held["total"] != msg["total"]
+        or len(held["chunks"]) != msg["index"]
+        or msg["index"] >= msg["total"]
+    ):
+        uploads.pop(key, None)
+        connection.send_error(msg["id"], "upload_out_of_order", "The pieces of the plan did not arrive in order.")
+        return
+    held["chunks"].append(msg["chunk"])
+    if len(held["chunks"]) < held["total"]:
+        connection.send_result(msg["id"], {"received": len(held["chunks"])})
+        return
+    uploads.pop(key, None)
+    try:
+        building = BUILDING_SCHEMA(json.loads("".join(held["chunks"])))
+    except (ValueError, vol.Invalid) as err:
+        connection.send_error(msg["id"], "invalid_format", f"The plan does not pass the check: {err}")
+        return
+    base = msg.get("base_revision")
+    if base is not None and base != plan.revision:
+        text = f"The plan was saved elsewhere meanwhile (revision {plan.revision})."
+        connection.send_error(msg["id"], "stale_plan", text)
+        return
+    revision = await plan.async_save_building(building)
     connection.send_result(msg["id"], {"revision": revision})
 
 
