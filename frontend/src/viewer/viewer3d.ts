@@ -111,6 +111,8 @@ export interface ViewerOptions {
   onFurnitureSelect?: (furnitureId: string | null) => void;
   onFurnitureMove?: (furnitureId: string, x: number, z: number) => void;
   onStats?: (stats: ViewerStats) => void;
+  /** "Auto" found the device slow while the view was turned and went to the tablet level by itself. */
+  onLevel?: (low: boolean) => void;
   /** Text for the floor labels in the house view, e.g. "5 rooms". */
   floorInfo?: (floor: Floor) => string;
 }
@@ -6704,7 +6706,12 @@ export class FloorplanViewer {
     } catch {
       // nothing remembered: it is measured again next time
     }
-    setTimeout(() => !this.disposed && this.setQuality(w.quality), 0);
+    setTimeout(() => {
+      if (this.disposed) return;
+      this.setQuality(w.quality);
+      // the card around the view paces its own work by the level, so it has to hear of the change
+      this.options.onLevel?.(this.low);
+    }, 0);
   }
 
   private reportStats(now: number, busy: string[]): void {

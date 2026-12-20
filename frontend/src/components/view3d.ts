@@ -1128,6 +1128,10 @@ export class Fp3dView3d extends LitElement {
           if (this.showStats) this._stats = s;
           recordFrame(s);
         },
+        onLevel: (low) => {
+          this._low = low;
+          this.replay?.setQuality(this.quality, low);
+        },
       });
       this.viewer.setWallMode(this.wallMode);
       this.viewer.setKeepView(this.keepView);
