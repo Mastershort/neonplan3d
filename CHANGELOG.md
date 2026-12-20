@@ -4,6 +4,11 @@ All notable changes to NeonPlan 3D. The full notes in German and English are on 
 [releases page](https://github.com/Mastershort/neonplan3d/releases). Ideas and votes:
 [Discussions → Ideas](https://github.com/Mastershort/neonplan3d/discussions/categories/ideas).
 
+## Unreleased
+
+### Fixed
+- **3D view: a tree's soft shadow stays on the snow from every side.** With snow on a lawn, the shadow under a tree or other furniture showed from one side of the house and disappeared from the other: the snow and the shadows were drawn in the same step, so the view angle decided which lay on top. The shadows now always lie on the snow (#1495, thanks @bfmbrett).
+
 ## 4.3.1
 
 Plan pictures that are easier to trace: paste, check the scale in both directions, straighten a photo taken at an angle. Plus a dozen fixes from your reports: large plans save again, time travel on tablets, winder stairs, raised decks and the phone view.

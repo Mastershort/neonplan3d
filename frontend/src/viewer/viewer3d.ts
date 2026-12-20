@@ -7411,7 +7411,8 @@ function contactShadows(floor: Floor): Mesh | null {
   contactMaterial ??= new MeshBasicMaterial({ map: contactShadowTexture(), transparent: true, depthWrite: false, opacity: 0.9, side: DoubleSide });
   const mesh = new Mesh(geo, contactMaterial);
   mesh.name = "fp3d-contact-shadows";
-  // after the floor's tile pattern (render order 2)
-  mesh.renderOrder = 3;
+  // after the floor's tile pattern (render order 2) and after the patches on the ground (3): snow on a lawn and a tree's
+  // shadow had the same order, so which lay on top changed with the side the house was seen from (#1495)
+  mesh.renderOrder = 3.5;
   return mesh;
 }
