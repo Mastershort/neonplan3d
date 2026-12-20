@@ -21,6 +21,8 @@ export interface PhoneView {
   showNow(target: NowTarget): void;
   openFind?(): void;
   quietCards?(on: boolean): void;
+  menuSheets?(): { id: string; icon: string; title: string }[];
+  openMenuSheet?(id: string): void;
 }
 
 export class Fp3dPhoneShell extends LitElement {
@@ -229,6 +231,11 @@ export class Fp3dPhoneShell extends LitElement {
     else if (id === "house") this.fire("phone-room", { floorId: null, roomId: null });
     else if (id === "solo") this.fire<boolean>("phone-solo", !this.solo);
     else if (id === "find") this.view()?.openFind?.();
+    // a module's own window (announce where someone is …): it opens over the plan, so a list gives way
+    else if (id.startsWith("sheet:")) {
+      this.setMode("bar");
+      this.view()?.openMenuSheet?.(id.slice(6));
+    }
     // a place that found no room in the bar
     else if (id.startsWith("slot:")) this.tapSlot(id.slice(5), this.lastFloors);
     else this.fire<string>("phone-more", id);
@@ -301,6 +308,8 @@ export class Fp3dPhoneShell extends LitElement {
       { id: "check", icon: "🚪", label: this.t("now_check"), hint: this.t("now_check_hint") },
       { id: "house", icon: "🏠", label: this.t("nav_house") },
       { id: "solo", icon: "🔎", label: this.t("nav_solo"), hint: this.t("nav_solo_hint"), pressed: this.solo },
+      // the star menu is not shown here, so what modules put into it is reached from this list
+      ...(this.view()?.menuSheets?.() ?? []).map((sh): NavMoreItem => ({ id: `sheet:${sh.id}`, icon: sh.icon, label: sh.title })),
       ...this.extras,
     ];
     const favorites = out.has("favorites") ? [] : (b.settings.favorites ?? []).filter((id) => !!hass.states[id]).map((id) => ({ entity: id, name: entityName(hass, id) }));

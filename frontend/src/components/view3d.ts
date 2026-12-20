@@ -5695,6 +5695,18 @@ export class Fp3dView3d extends LitElement {
     return to;
   }
 
+  /** The windows modules put into the star menu (announce where someone is …): the phone view lists them under "More". */
+  menuSheets(): { id: string; icon: string; title: string }[] {
+    const hass = this.hass;
+    const b = this.building;
+    if (!hass || !b || this.ro || !anyModule()) return [];
+    return moduleMenuSheets(this.sceneHost(hass, b)).map((sh) => ({ id: sh.id, icon: sh.icon, title: sh.title }));
+  }
+
+  openMenuSheet(id: string): void {
+    this._sheet = { id, floorId: null, roomId: null };
+  }
+
   openRoomSheet(roomId: string, id: string): void {
     const floor = this.building?.floors.find((f) => f.rooms.some((r) => r.id === roomId));
     this._sheet = { id, floorId: floor?.id ?? null, roomId };
