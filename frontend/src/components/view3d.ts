@@ -4267,7 +4267,8 @@ export class Fp3dView3d extends LitElement {
         return true;
       }
       if (kind === "cover" && coverPositionable(st)) {
-        const pos = st.attributes.current_position as number;
+        // a cover between two steps reports fractions; the bubble shows whole per cent
+        const pos = Math.round(st.attributes.current_position as number);
         this._swipe = { entity: entityId, kind: "cover", start: pos, value: pos, x, y };
         this.swipeFar = 0;
         return true;
