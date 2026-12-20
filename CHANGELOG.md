@@ -4,7 +4,9 @@ All notable changes to NeonPlan 3D. The full notes in German and English are on 
 [releases page](https://github.com/Mastershort/neonplan3d/releases). Ideas and votes:
 [Discussions → Ideas](https://github.com/Mastershort/neonplan3d/discussions/categories/ideas).
 
-## Unreleased
+## 4.3.1
+
+Plan pictures that are easier to trace: paste, check the scale in both directions, straighten a photo taken at an angle. Plus a dozen fixes from your reports: large plans save again, time travel on tablets, winder stairs, raised decks and the phone view.
 
 ### New
 - **Editor: a plan picture can be pasted or dropped.** Under *Template (floor plan picture)* a picture still comes in by *Choose image*; now a screenshot can also be pasted with Ctrl+V and a picture file dropped anywhere on the editor. An existing template is only replaced after a question.

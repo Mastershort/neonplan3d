@@ -228,6 +228,11 @@ The **roof shape** (none, flat, gable, ridge, pitch, overhang) sits with the roo
 
 Under **Template (floor plan image)** you load a photo or scan of your floor plan under the drawing. **Width in plan (m)** brings it to scale, **Opacity** makes it subtler. Then simply trace the rooms.
 
+- **Paste or drop (since 4.3.1):** besides **Choose image …**, a screenshot can be pasted with **Ctrl+V**, and a picture file can be dropped anywhere on the editor. An existing template is only replaced after a question.
+- **Scale with a ruler:** tap the start and the end of a stretch whose length you know (a dimensioned wall) and enter its real length; the picture is scaled to fit. **Measure a second stretch (check)** across the first one shows whether the picture is stretched in one direction (a scan, a squeezed PDF page). If across and down differ, NeonPlan says by how much, and **Correct the picture** redraws it in its true proportions, so both stretches fit.
+- **Straighten** turns the picture: tap the start and the end of a wall that should run straight.
+- **Straighten a photo taken at an angle:** tap the four corners of the sheet in the picture, in any order. The frame shows what is kept; **Straighten** makes it a flat, right-angled picture to trace, the rest of the photo is dropped.
+
 ### 4.7 Doors, windows and garage doors
 
 ![A selected door](images/editor-opening.jpg)

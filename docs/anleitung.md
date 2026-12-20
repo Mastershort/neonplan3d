@@ -228,6 +228,11 @@ Die **Dachform** (kein Dach, Flachdach, Satteldach, First, Neigung, Überstand) 
 
 Unter **Vorlage (Grundriss-Bild)** lädst du ein Foto oder einen Scan deines Grundrisses unter die Zeichnung. **Breite im Plan (m)** bringt das Bild auf den richtigen Maßstab, **Deckkraft** macht es dezenter. So zeichnest du die Räume einfach nach.
 
+- **Einfügen oder hineinziehen (seit 4.3.1):** Neben **Bild wählen …** lässt sich ein Screenshot mit **Strg+V** einfügen und eine Bilddatei irgendwo auf den Editor ziehen. Eine vorhandene Vorlage wird erst nach einer Rückfrage ersetzt.
+- **Maßstab mit Lineal:** Tippe auf Anfang und Ende einer Strecke, deren Länge du kennst (eine bemaßte Wand), und gib die echte Länge ein; das Bild wird passend skaliert. **Zweite Strecke messen (Kontrolle)** quer zur ersten zeigt, ob das Bild in einer Richtung verzerrt ist (ein Scan, eine gestauchte PDF-Seite). Weichen quer und längs voneinander ab, sagt NeonPlan um wie viel, und **Bild entzerren** zeichnet es in seinen echten Proportionen neu, sodass beide Strecken passen.
+- **Gerade ausrichten** dreht das Bild: Tippe auf Anfang und Ende einer Wand, die gerade laufen soll.
+- **Schräges Foto geraderücken:** Tippe im Bild auf die vier Ecken des Plans, die Reihenfolge ist egal. Der Rahmen zeigt, was bleibt; **Geraderücken** macht daraus ein flaches, rechtwinkliges Bild zum Nachzeichnen, der Rest des Fotos fällt weg.
+
 ### 4.7 Türen, Fenster und Garagentore
 
 ![Tür ausgewählt](images/editor-opening.jpg)
