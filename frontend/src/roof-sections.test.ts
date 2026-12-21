@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { emptyBuilding, newFloor, ROOF_SHAPES, type Room, type RoofSection, type Vec2 } from "./model.ts";
-import { onSection, sectionTurn, turnPoint, turnSectionAbout, coversIn, crossAsWing, cutHole, cutUnder, dormerHole, dormerHoles, dormerParent, sectionsCut, turnedDormer, floorOutline, lineOutside, sectionCovers, sectionEnds, sectionUV, wingJunction, wingSection, offsetPolygon, polygonBox, proposeDormer, ridgeHeight, roofRider, roofSectionsFromRooms, roofUnderAt, sectionFrame, sectionGeometry, sectionHeightAt, sectionOverhang, sectionPolygon, sectionProfile, wallTopUnder } from "./roof-sections.ts";
+import { onSection, sectionTurn, turnPoint, turnSectionAbout, coversIn, crossAsWing, cutHole, cutUnder, dormerHole, dormerHoles, dormerParent, sectionsCut, turnedDormer, floorOutline, lineOutside, sectionCovers, sectionEnds, sectionUV, wingJunction, wingSection, offsetPolygon, polygonBox, proposeDormer, ridgeHeight, roofRider, roofSectionsFromRooms, roofToSections, roofUnderAt, sectionFrame, sectionGeometry, sectionHeightAt, sectionOverhang, sectionPolygon, sectionProfile, wallTopUnder } from "./roof-sections.ts";
 import { buildRoof } from "./viewer/roof.ts";
 import { roofFaces } from "./solar.ts";
 
@@ -739,4 +739,30 @@ test("walls under a flat or parapet roof reach up to its slab; under a sloped ro
   near(under("parapet")!, 2.82);
   // a gable's slab hangs below its slope: the wall at the eave ends the slab's thickness lower, as before
   assert.ok(under("gable")! < 2.82 - 0.1);
+});
+
+test("an automatic roof turned into sections keeps the house's roof and its solar fields (#1484)", () => {
+  const house = () => {
+    const b = emptyBuilding();
+    b.floors = [{ ...newFloor("eg", "EG", 0), rooms: [rect("barn", 0, 0, 16, 10), rect("wing", 0, 10, 8, 20)] }];
+    b.settings.roof = { ...b.settings.roof, type: "gable", sections: [], solar: [{ id: "f1", face: "main:a" } as never, { id: "f2", face: "ground" } as never] };
+    return b;
+  };
+  const b = house();
+  let n = 0;
+  roofToSections(b, () => `r${++n}`);
+  assert.equal(b.settings.roof.type, "custom");
+  assert.ok((b.settings.roof.sections ?? []).length >= 1);
+  assert.deepEqual(b.settings.roof.solar!.map((f) => f.face), [`${b.settings.roof.sections![0].id}:a`, "ground"]);
+  // a flat roof becomes flat sections
+  const flat = house();
+  flat.settings.roof.type = "flat";
+  roofToSections(flat, () => `r${++n}`);
+  assert.ok(flat.settings.roof.sections!.every((x) => x.shape === "flat"));
+  // sections the plan already has are kept as they are, unless they are asked for anew
+  const kept = b.settings.roof.sections!.map((x) => x.id);
+  roofToSections(b, () => `r${++n}`);
+  assert.deepEqual(b.settings.roof.sections!.map((x) => x.id), kept);
+  roofToSections(b, () => `r${++n}`, true);
+  assert.notDeepEqual(b.settings.roof.sections!.map((x) => x.id), kept);
 });

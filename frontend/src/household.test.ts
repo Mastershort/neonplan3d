@@ -174,17 +174,38 @@ test("an appliance that stopped while the page was open shows finished until its
   const m = new FinishedMemory();
   const t0 = 1_000_000;
   const shut = () => false;
+  const min = 60_000;
   assert.equal(m.update("w", false, shut, t0), false);
   assert.equal(m.update("w", true, shut, t0 + 1000), false);
-  assert.equal(m.update("w", false, shut, t0 + 2000), true);
-  assert.equal(m.update("w", false, shut, t0 + 60_000), true);
+  // it stopped a moment ago: not finished yet, and the view is told when to look again
+  assert.equal(m.update("w", false, shut, t0 + 2000), false);
+  assert.equal(m.waiting(t0 + 2000), 3 * min);
+  assert.equal(m.update("w", false, shut, t0 + 2000 + 3 * min), true);
+  assert.equal(m.waiting(t0 + 2000 + 3 * min), null);
+  assert.equal(m.update("w", false, shut, t0 + 10 * min), true);
   // the door opened after it ended
-  assert.equal(m.update("w", false, (t) => t < t0 + 100_000, t0 + 120_000), false);
-  assert.equal(m.update("w", false, shut, t0 + 130_000), false);
+  assert.equal(m.update("w", false, (t) => t < t0 + 11 * min, t0 + 12 * min), false);
+  assert.equal(m.update("w", false, shut, t0 + 13 * min), false);
   // twelve hours later it forgets
   m.update("x", true, shut, t0);
   m.update("x", false, shut, t0 + 1000);
   assert.equal(m.update("x", false, shut, t0 + 13 * 3600_000), false);
+});
+
+test("a washer resting in the middle of its programme is not finished (it flipped between running and finished)", () => {
+  const m = new FinishedMemory();
+  const shut = () => false;
+  const min = 60_000;
+  m.update("w", true, shut, 0);
+  // soaking for two minutes at standby power, then on again
+  assert.equal(m.update("w", false, shut, 10 * min), false);
+  assert.equal(m.update("w", false, shut, 12 * min), false);
+  assert.equal(m.update("w", true, shut, 12.5 * min), false);
+  assert.equal(m.waiting(13 * min), null);
+  // the real end
+  assert.equal(m.update("w", false, shut, 40 * min), false);
+  assert.equal(m.update("w", false, shut, 42 * min), false);
+  assert.equal(m.update("w", false, shut, 43 * min), true);
 });
 
 test("the glow hours can be set for the house; a tap on a bin lists its next pickups", () => {

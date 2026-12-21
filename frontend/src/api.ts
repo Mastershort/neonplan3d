@@ -26,7 +26,24 @@ export async function fetchBuilding(
  * the field: the save is sent again without it.
  */
 export async function saveBuilding(hass: HomeAssistant, building: Building, plan?: string, base?: number): Promise<number> {
-  const send = (withBase: boolean) => hass.callWS<{ revision: number }>({ type: "neonplan3d/building/save", building, ...planOf(plan), ...(withBase && base !== undefined && base >= 0 ? { base_revision: base } : {}) });
+  const baseOf = (withBase: boolean) => (withBase && base !== undefined && base >= 0 ? { base_revision: base } : {});
+  const send = (withBase: boolean) => hass.callWS<{ revision: number }>({ type: "neonplan3d/building/save", building, ...planOf(plan), ...baseOf(withBase) });
+  // a large plan goes in pieces (#1482); a backend that does not know them yet gets it whole, as before
+  const text = JSON.stringify(building);
+  if (text.length > SAVE_WHOLE_MAX) {
+    try {
+      const total = Math.ceil(text.length / SAVE_PART_CHARS);
+      const upload = `s${Date.now().toString(36)}${Math.floor(Math.random() * 1e9).toString(36)}`;
+      let revision = -1;
+      for (let index = 0; index < total; index++) {
+        const res = await hass.callWS<{ revision?: number }>({ type: "neonplan3d/building/save_part", upload, index, total, chunk: text.slice(index * SAVE_PART_CHARS, (index + 1) * SAVE_PART_CHARS), ...planOf(plan), ...baseOf(true) });
+        if (res.revision !== undefined) revision = res.revision;
+      }
+      return revision;
+    } catch (err) {
+      if ((err as { code?: unknown })?.code !== "unknown_command") throw err;
+    }
+  }
   try {
     return (await send(true)).revision;
   } catch (err) {
@@ -34,6 +51,14 @@ export async function saveBuilding(hass: HomeAssistant, building: Building, plan
     return (await send(false)).revision;
   }
 }
+
+/**
+ * Home Assistant takes 4 MiB in one message. A plan up to this many characters is saved in one message, as always;
+ * a larger one is cut into pieces of its text. Characters, not bytes: an umlaut is two bytes and every quote in a
+ * piece is escaped once more on the way, so both numbers leave plenty of room.
+ */
+export const SAVE_WHOLE_MAX = 1_500_000;
+export const SAVE_PART_CHARS = 600_000;
 
 /** A save was refused because the plan was saved elsewhere meanwhile. */
 export function isStalePlan(err: unknown): boolean {

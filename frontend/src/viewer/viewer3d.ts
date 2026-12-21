@@ -111,6 +111,8 @@ export interface ViewerOptions {
   onFurnitureSelect?: (furnitureId: string | null) => void;
   onFurnitureMove?: (furnitureId: string, x: number, z: number) => void;
   onStats?: (stats: ViewerStats) => void;
+  /** "Auto" found the device slow while the view was turned and went to the tablet level by itself. */
+  onLevel?: (low: boolean) => void;
   /** Text for the floor labels in the house view, e.g. "5 rooms". */
   floorInfo?: (floor: Floor) => string;
 }
@@ -6727,7 +6729,12 @@ export class FloorplanViewer {
     } catch {
       // nothing remembered: it is measured again next time
     }
-    setTimeout(() => !this.disposed && this.setQuality(w.quality), 0);
+    setTimeout(() => {
+      if (this.disposed) return;
+      this.setQuality(w.quality);
+      // the card around the view paces its own work by the level, so it has to hear of the change
+      this.options.onLevel?.(this.low);
+    }, 0);
   }
 
   private reportStats(now: number, busy: string[]): void {
@@ -7403,8 +7410,9 @@ function contactShadows(floor: Floor): Mesh | null {
     const a = -(f.rotation ?? 0) * DEG;
     const c = Math.cos(a);
     const sn = Math.sin(a);
-    // a piece set below the floor (a retaining wall in the garden) takes its shadow down with it (#1461)
-    const y = Math.min(0, f.mount_y ?? 0) + 0.008;
+    // a piece below the floor (a retaining wall in the garden) takes its shadow down with it – set there by hand or
+    // standing by itself on ground lower than the floor (#1461)
+    const y = Math.min(0, mountBase(floor, f)) + 0.008;
     const corner = (x: number, z: number): [number, number, number] => [f.x + x * c + z * sn, y, f.z - x * sn + z * c];
     const p = [corner(-hw, -hd), corner(hw, -hd), corner(hw, hd), corner(-hw, hd)];
     const u0 = round ? 0 : 0.5;

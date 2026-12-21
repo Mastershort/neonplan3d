@@ -4,6 +4,32 @@ All notable changes to NeonPlan 3D. The full notes in German and English are on 
 [releases page](https://github.com/Mastershort/neonplan3d/releases). Ideas and votes:
 [Discussions → Ideas](https://github.com/Mastershort/neonplan3d/discussions/categories/ideas).
 
+## 4.3.1
+
+Plan pictures that are easier to trace: paste, check the scale in both directions, straighten a photo taken at an angle. Plus a dozen fixes from your reports: large plans save again, time travel on tablets, winder stairs, raised decks and the phone view.
+
+### New
+- **Editor: a plan picture can be pasted or dropped.** Under *Template (floor plan picture)* a picture still comes in by *Choose image*; now a screenshot can also be pasted with Ctrl+V and a picture file dropped anywhere on the editor. An existing template is only replaced after a question.
+- **Editor: a second measured stretch finds a stretched picture.** After *Scale with ruler*, a second stretch across the first one checks the picture: if across and down differ (a scan, a squeezed PDF page), NeonPlan says by how much and *Correct the picture* redraws it with its true proportions, so both stretches fit.
+- **Editor: a plan photographed at an angle is pulled straight.** *Straighten a photo taken at an angle*: tap the four corners of the sheet, the frame shows what is kept, and the sheet becomes a flat, right-angled picture to trace.
+
+### Changed
+- **Free trial: a furniture workshop kit running as a preview cannot change the plan.** The kits already kept to this themselves; NeonPlan now makes sure of it in its module loader as well, whatever a module's code does.
+
+### Fixed
+- **Saving failed with "Connection lost" once a plan grew beyond 4 MiB.** Home Assistant takes no more than that in one message, and the plan was sent in one. A large plan is now sent in pieces and put together, checked and saved in Home Assistant as before, including the check that it was not saved elsewhere meanwhile (#1482).
+- **Editor: drawing a roof section removed the house's roof.** On an automatic roof (gable, flat) the first section drawn by hand left only that section, and solar fields lost the roof side they lay on. The roof standing there is now turned into its sections first and the fields stay on it; the same when switching to roof sections by the button (#1484).
+- **Time travel: the slider was hard to grab on a tablet.** A drag that began on one of the event dots was ignored, and a busy day is full of them: it now moves the slider once the finger moves, while a tap or a long press on a dot works as before. The touch area is taller than the track, and the playhead no longer jumps back under the finger on slow devices (#1474).
+- **3D view: a raised terrace was missing from below.** A terrace or another flat area lifted above the ground (a deck on posts) had no underside, so it could not be seen from a basement window or from under it, while its railing and steps were there. It has an underside now; areas lying on the ground are unchanged (#1490).
+- **3D view: a soft shadow floated above a wall in a lowered garden.** A piece standing by itself on ground lower than the floor (a retaining wall on a lawn set 1.9 m down) left its soft shadow at floor level, while a piece lowered by hand took it along since 4.2.0. Both now have it at their foot (#1461, reported by daene85).
+- **3D view: a winder stair cut a jagged hole into the floor above.** The opening of a stair with turned treads (a U-stair with winders from the stairs pack) was put together from the treads' rectangles, so it showed points and gaps along its edge, and on a resized stair the treads in it turned differently than on the stair itself. The turned treads now open the floor as one smooth outline inside the stair, turned the way the stair draws them (reported by skywalker0403).
+- **Haushalt Pro: a washer flipped between running and finished.** An appliance behind a smart plug counted as finished the moment its power fell to standby, so a washer that soaks or a dryer that cools in the middle of its programme showed "finished" and then ran on. A programme now counts as ended when the appliance has stayed still for three minutes (reported by Klaus on Discord).
+- **Phone view: an announcement into a room opened underneath the room's sheet.** A module's window for the open room (an announcement) lay under the room sheet, which had to be closed first. Where the room panel is a sheet at the bottom (phones, portrait tablets) it now gives way to that window (#1493, reported by frops83).
+- **Phone view: module windows and the camera wall could not be reached.** What modules put into the star menu (an announcement to where someone is, the leave check) was missing, as the phone view has no star: it is listed under *More* now. A phone card with *Cameras* switched on shows the camera wall under *More* as well (#1493).
+- **Module warnings came late or not at all.** A warning that counts minutes (a window open for 10 minutes while the heating runs) was only looked at when some device changed its state, so the room started to pulse minutes late or not before the window was shut again. While a window is open, the warnings are now looked at once a minute (#1243, reported by skywalker0403).
+- **Auto quality: a slow device kept the full pace until the next reload.** When *Auto* found a device slow and went to the tablet level in the middle of a session, the card around the view was not told and kept the full level's pace for measured values, time travel and stills until the page was loaded again. It follows at once now (#1491, reported by PohpeDJH).
+- **A blind showed its position with decimals.** A blind that reports fractions showed them (37.4285 %) on its marker, in its menu and in the swipe bubble. Whole per cent now (reported by Frank1961-2).
+
 ## 4.3.0
 
 Your own furniture: the furniture workshop takes 3D models of your own (GLB files) – a thank-you to everyone with the Supporter Pass, who wished for it most. For everyone: furniture that snaps to its neighbours, tall pieces that stay whole in the cut view, and fixes from your reports.

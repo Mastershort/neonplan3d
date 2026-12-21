@@ -858,6 +858,24 @@ export function ridgeHeight(s: RoofSection): number {
  * ridge along its longer side. A house with an upper floor over part of it gets a roof up there and one
  * over the single-storey rest.
  */
+/**
+ * Turn the plan's roof into a roof of sections, keeping what stands there: an automatic roof (gable, hip, flat …)
+ * becomes the sections it is made of, and the solar fields lying on its sides go to the first of them. Drawing a
+ * section on an automatic roof used to leave only the new section – the house lost its roof and the fields the side
+ * they lay on (#1484). Sections the plan already has are kept as they are; `fresh` proposes them anew.
+ */
+export function roofToSections(b: Building, makeId: (i: number) => string, fresh = false): void {
+  const roof = b.settings.roof;
+  const single = roof.type !== "custom" && roof.type !== undefined && roof.type !== "none";
+  if (fresh || !(roof.sections ?? []).length) {
+    const made = roofSectionsFromRooms(b, makeId);
+    roof.sections = roof.type === "flat" ? made.map((x) => ({ ...x, shape: "flat" as const })) : made;
+    const first = roof.sections[0];
+    if (single && first && roof.solar) roof.solar = roof.solar.map((f) => (f.face.startsWith("main:") ? { ...f, face: `${first.id}:${f.face.slice(5)}` } : f));
+  }
+  roof.type = "custom";
+}
+
 export function roofSectionsFromRooms(b: Building, makeId: (i: number) => string = (i) => `roof_${i + 1}`): RoofSection[] {
   const pitch = b.settings.roof?.pitch ?? 35;
   const ext = b.settings.wall_exterior;

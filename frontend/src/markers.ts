@@ -23,7 +23,7 @@ export function stateText(hass: HomeAssistant | undefined, st: HassEntity | unde
     case "fan":
       return t(hass, st.state === "on" ? "state_on" : "state_off");
     case "cover":
-      if (typeof a.current_position === "number" && st.state !== "opening" && st.state !== "closing") return `${a.current_position} %`;
+      if (typeof a.current_position === "number" && st.state !== "opening" && st.state !== "closing") return `${Math.round(a.current_position)} %`;
       return translateState(hass, st.state);
     case "climate": {
       const cur = typeof a.current_temperature === "number" ? `${formatNumber(hass, a.current_temperature, 1)} ${hass ? tempUnit(hass) : "°C"}` : null;
