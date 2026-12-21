@@ -172,6 +172,7 @@ import type { HistorySpec, ReplayInfo } from "../timetravel/types.ts";
 import { sunPath, type SunPath } from "../sun-path.ts";
 import { hourCycle } from "../units.ts";
 import "./flyin.ts";
+import { CLICK_ACTIONS, DEFAULT_CONTROLS, KEYS_PER_ACTION, WALK_ACTIONS, bindKey, keyLabel, loadControls, reserved, saveControls, unbindKey, type ClickAction, type WalkAction, type WalkControls } from "../viewer/walk-controls.ts";
 
 /** Which HTML markers are shown: none, only what has no 3D object or shows a value, or all. */
 /** "room": no symbols in the house and floor views, in a room only that room's (D477, D595). */
@@ -288,6 +289,39 @@ function roomScale(b: Building | null | undefined): number {
 /** A swipe on a lamp or blind moves nothing within these pixels of where it began; let go there, it is a tap. */
 const SWIPE_SLACK = 18;
 
+/** The walk's hand holding a remote (bottom right, as the weapon in a shooter). */
+const WALK_HAND = svg`<svg viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="hand-skin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0c39c" /><stop offset="1" stop-color="#c58a63" /></linearGradient>
+    <linearGradient id="hand-sleeve" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a5566" /><stop offset="1" stop-color="#1c232e" /></linearGradient>
+    <linearGradient id="hand-remote" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#15181d" /><stop offset="0.45" stop-color="#343a44" /><stop offset="1" stop-color="#121418" /></linearGradient>
+  </defs>
+  <!-- the arms come up from the bottom corners and meet at the remote -->
+  <path d="M40 300 Q90 250 150 214 L182 238 Q150 270 140 300 Z" fill="url(#hand-sleeve)" stroke="#11161d" stroke-width="2" />
+  <path d="M360 300 Q310 250 250 214 L218 238 Q250 270 260 300 Z" fill="url(#hand-sleeve)" stroke="#11161d" stroke-width="2" />
+  <path d="M70 290 Q110 252 156 226 M330 290 Q290 252 244 226" fill="none" stroke="#5d6a7d" stroke-width="3" stroke-linecap="round" opacity="0.6" />
+  <!-- the remote, pointing ahead: its end with the sending light toward the room -->
+  <rect x="174" y="58" width="52" height="150" rx="20" fill="url(#hand-remote)" stroke="#07080a" stroke-width="3" />
+  <path d="M180 74 Q200 56 220 74 L220 86 L180 86 Z" fill="#0b0d10" />
+  <circle class="hand-led" cx="200" cy="76" r="5" />
+  <circle class="hand-key" cx="200" cy="114" r="12" fill="#3c4250" stroke="#07080a" stroke-width="2" />
+  <circle cx="200" cy="114" r="5" fill="#59ffd0" opacity="0.85" />
+  <rect x="188" y="134" width="10" height="7" rx="2" fill="#4a5160" /><rect x="202" y="134" width="10" height="7" rx="2" fill="#4a5160" />
+  <!-- left hand around the remote from the left, right hand from the right, fingers overlapping in front -->
+  <path d="M150 214 Q140 180 166 160 Q184 150 200 162 L204 236 Q176 246 160 236 Z" fill="url(#hand-skin)" stroke="#94603f" stroke-width="2.5" />
+  <path d="M250 214 Q262 180 236 158 Q216 146 198 160 L196 238 Q224 248 240 236 Z" fill="url(#hand-skin)" stroke="#94603f" stroke-width="2.5" />
+  <path d="M206 176 Q226 172 242 180 M204 194 Q226 190 246 198 M204 212 Q224 208 244 216" fill="none" stroke="#a56c4a" stroke-width="2.5" stroke-linecap="round" opacity="0.75" />
+  <path d="M158 190 Q170 184 184 188 M156 208 Q170 202 186 206" fill="none" stroke="#a56c4a" stroke-width="2.5" stroke-linecap="round" opacity="0.6" />
+  <!-- the right thumb lies along the remote and presses its big key -->
+  <g class="hand-thumb">
+    <path d="M232 168 Q222 140 206 124 Q196 114 204 106 Q214 100 222 112 L244 150 Q250 166 240 172 Z" fill="url(#hand-skin)" stroke="#94603f" stroke-width="2.5" />
+    <path d="M202 110 Q208 104 216 108" fill="none" stroke="#f6d2b2" stroke-width="2.5" stroke-linecap="round" />
+  </g>
+</svg>`;
+
+/** A door or window as the 3D view shows it (what openingState gives). */
+type DoorShown = ReturnType<typeof openingState>;
+
 export class Fp3dView3d extends LitElement {
   static properties = {
     hass: { attribute: false },
@@ -360,6 +394,9 @@ export class Fp3dView3d extends LitElement {
     _wallBig: { state: true },
     _find: { state: true },
     _walk: { state: true },
+    _walkPanel: { state: true },
+    _walkControls: { state: true },
+    _walkBind: { state: true },
     walkable: { attribute: false },
     pivotMark: { attribute: false },
     petsOn: { attribute: false },
@@ -725,8 +762,22 @@ export class Fp3dView3d extends LitElement {
   /** The card can leave the Halloween ghost out (card option "ghost: false"). */
   declare ghostOn: boolean;
   /** The walk: the room one stands in (null between rooms), or false when not walking. */
-  private declare _walk: { room: string | null; hint: boolean } | false;
-  private walker: { dispose(): void; setStick(v: { x: number; y: number } | null): void } | null = null;
+  private declare _walk: { room: string | null; hint: boolean; up: string | null; down: string | null } | false;
+  private walker: {
+    dispose(): void;
+    setStick(v: { x: number; y: number } | null): void;
+    climb(dir: 1 | -1): boolean;
+    holdsEscape(): boolean;
+    setControls(c: WalkControls): void;
+    release(): void;
+    catch(): void;
+    paused: boolean;
+  } | null = null;
+  /** The walk's ⚙ panel (keys, click, mouse) or its help, open over the walk. */
+  private declare _walkPanel: "settings" | "help" | null;
+  /** The walk's controls (kept per browser), and the key slot waiting for a key in the ⚙ panel. */
+  private declare _walkControls: WalkControls;
+  private declare _walkBind: { action: WalkAction; slot: number } | null;
   /** Fun pack "pets": the animals living in the house (their own bundle), and what they were last given. */
   private pets: { update(b: Building, pets: readonly Pet[]): void; dispose(): void } | null = null;
   private petsFor: Building | null = null;
@@ -883,6 +934,9 @@ export class Fp3dView3d extends LitElement {
     this.petsOn = true;
     this.ghostOn = true;
     this._walk = false;
+    this._walkPanel = null;
+    this._walkBind = null;
+    this._walkControls = loadControls();
     this.buttons = null;
     this.deviceActions = null;
     this._thumbs = [];
@@ -1497,7 +1551,8 @@ export class Fp3dView3d extends LitElement {
     v.setParked(parkedVehicles(hass, b));
     const types = new Map(b.floors.flatMap((f) => f.openings.map((o) => [o.id, o.type] as const)));
     const openingStates = new Map([...this.openingLinks!].map(([id, e]) => [id, openingState(hass, e, types.get(id))]));
-    v.setOpeningStates(openingStates, jump);
+    this.sensedOpenings = new Map(openingStates);
+    v.setOpeningStates(this.withWalkDoors(openingStates), jump);
     const own = this.alertSrc ? findAlerts(hass, b, this.alertSrc, this.openingLinks!) : [];
     const fromModules = this.alerts && anyModule() ? moduleAlerts(this.sceneHost(hass, b)).map((a) => ({ kind: a.kind, entity: a.entity, roomId: a.roomId, floorId: a.floorId, text: a.text, color: a.color, quiet: !a.roomId })) : [];
     this.setAlerts([...own, ...fromModules]);
@@ -4541,6 +4596,21 @@ export class Fp3dView3d extends LitElement {
     void this.startWalk();
   }
 
+  /** The doors' states from their sensors (before the walk's own opening and shutting). */
+  private sensedOpenings = new Map<string, DoorShown>();
+  /** Doors opened (1) or shut (0) by hand in the walk; they show so until the walk ends. */
+  private walkDoors = new Map<string, number>();
+
+  private withWalkDoors(states: Map<string, DoorShown>): Map<string, DoorShown> {
+    if (!this.walkDoors.size) return states;
+    const out = new Map(states);
+    for (const [id, open] of this.walkDoors) {
+      const cur = out.get(id) ?? { open: 0, open2: 0, tilt: 0, tilt2: 0, cover: null, sensed: false };
+      out.set(id, { ...cur, open, open2: cur.open2 !== undefined || open === 0 ? open : cur.open2, tilt: 0, tilt2: 0 });
+    }
+    return out;
+  }
+
   private async startWalk(): Promise<void> {
     countView("walk");
     const b = this.building;
@@ -4552,12 +4622,15 @@ export class Fp3dView3d extends LitElement {
     const floor = byRoom ?? withRooms.find((f) => f.id === this.floorId) ?? [...withRooms].sort((x, y) => Math.abs(x.elevation) - Math.abs(y.elevation))[0];
     if (!floor) return;
     const mod = await (await load3d()).loadWalk();
-    this._walk = { room: null, hint: true };
+    const beyond = (f: Floor, dir: 1 | -1) => mod.nextFloor(b, f, dir)?.name ?? null;
+    this._walk = { room: null, hint: true, up: beyond(floor, 1), down: beyond(floor, -1) };
     this.walkChanged(true);
     await this.updateComplete;
     const surface = this.renderRoot.querySelector<HTMLElement>(".fp3d-walk-surface");
     if (!surface) return;
-    // the floor alone, its walls whole (the view's floor and wall mode come back afterwards)
+    // the floor with the house below it in place (one looks down a stairwell onto the stairs), its walls whole (the
+    // view's floor, stack and wall mode come back afterwards)
+    v.setFloorStack("stacked");
     v.setFloor(floor.id, false);
     v.setWallMode("auto");
     const map = new mod.FloorMap(b, floor);
@@ -4567,22 +4640,173 @@ export class Fp3dView3d extends LitElement {
       const c = map.freeNear(centroid(room.points));
       start = { x: c[0], z: c[1], yaw: map.openYaw(c, null, pointInPolygon(c, room.points) ? room.points : null), pitch: -0.05 };
     }
+    this._walkControls = loadControls();
+    this.walkDoors.clear();
+    // doors shown shut now stand shut in the walk: they stop one until opened (F or a click)
+    // (only doors with a leaf: a bare passage or a window is never shut)
+    const leaves = new Set(b.floors.flatMap((f) => f.openings.filter((o) => (o.type === "door" || o.sill < 0.1) && o.style !== "passage").map((o) => o.id)));
+    const shut = [...this.sensedOpenings].filter(([id, s]) => leaves.has(id) && s.open < 0.05 && (s.open2 ?? 0) < 0.05).map(([id]) => id);
     this.walker = new mod.WalkCamera(v as never, map, surface, {
       start,
+      controls: this._walkControls,
+      closedDoors: shut,
+      onDoor: (id, open) => {
+        this.walkDoors.set(id, open ? 1 : 0);
+        v.setOpeningStates(this.withWalkDoors(this.sensedOpenings));
+      },
+      // a click on a device in the sight: switched like a tap, or its details (the mouse is freed for the dialog)
+      onUse: (entity, x, y, what) => {
+        if (what === "toggle") {
+          this.onDeviceTap(entity, x, y);
+          // a menu opened (a lock, a blind): the mouse is freed for it
+          if (this._menu) this.walker?.release();
+          return;
+        }
+        this.walker?.release();
+        this.onDeviceHold(entity, x, y);
+      },
       onRoom: (r) => {
         this.walkRoomPts = r?.points ?? null;
         if (this._walk) this._walk = { ...this._walk, room: r?.name ?? null };
         this.syncDevices(true);
       },
+      // half way up or down the stairs the view shows the other floor
+      onFloor: (f) => {
+        v.setFloor(f.id, false);
+        v.setWallMode("auto");
+        if (this._walk) this._walk = { ...this._walk, up: beyond(f, 1), down: beyond(f, -1) };
+      },
     });
     this.walkKeys = (e: KeyboardEvent) => {
-      if (e.key === "Escape") this.stopWalk();
+      // the ⚙ panel waits for a key: it goes on the slot (Escape cancels, Backspace or Delete clears the slot)
+      const bind = this._walkBind;
+      if (bind) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (e.repeat) return;
+        if (e.code === "Escape") this._walkBind = null;
+        else if (e.code === "Backspace" || e.code === "Delete") this.setWalkControls(unbindKey(this._walkControls, bind.action, bind.slot));
+        else if (!reserved(e.code)) this.setWalkControls(bindKey(this._walkControls, bind.action, bind.slot, e.code));
+        else return;
+        this._walkBind = null;
+        return;
+      }
+      if (e.key !== "Escape") return;
+      // Escape closes the ⚙ panel or the help first; then the first Escape lets the caught mouse go, the next one ends
+      // the walk
+      if (this._walkPanel) {
+        e.preventDefault();
+        this.openWalkPanel(null);
+        return;
+      }
+      if (!this.walker?.holdsEscape()) this.stopWalk();
     };
-    window.addEventListener("keydown", this.walkKeys);
+    window.addEventListener("keydown", this.walkKeys, true);
     // the hint fades after a while
     setTimeout(() => {
       if (this._walk) this._walk = { ...this._walk, hint: false };
     }, 9000);
+  }
+
+  /** Opens the walk's ⚙ panel or its help (null closes it); while open the walk's keys rest and the mouse is free. */
+  private openWalkPanel(which: "settings" | "help" | null): void {
+    this._walkPanel = which;
+    this._walkBind = null;
+    if (this.walker) {
+      this.walker.paused = which !== null;
+      if (which) this.walker.release();
+    }
+  }
+
+  private setWalkControls(c: WalkControls): void {
+    this._walkControls = c;
+    saveControls(c);
+    this.walker?.setControls(c);
+  }
+
+  /** The ⚙ panel: a row of key slots per action, what the left and right click do, the mouse's speed. */
+  private renderWalkSettings() {
+    const t = (k: I18nKey) => translate(this.hass, k);
+    const de = (this.hass?.language ?? navigator.language).startsWith("de");
+    const c = this._walkControls;
+    const bind = this._walkBind;
+    const slot = (a: WalkAction, i: number) => {
+      const code = c.keys[a][i];
+      const waiting = bind?.action === a && bind.slot === i;
+      return html`<button
+        class="fp3d-walk-key ${waiting ? "fp3d-walk-key-wait" : ""} ${code ? "" : "fp3d-walk-key-empty"}"
+        title=${code ? keyLabel(code, de) : t("walk_add_key")}
+        @click=${() => (this._walkBind = waiting ? null : { action: a, slot: i })}
+      >
+        ${waiting ? "…" : code ? keyLabel(code, de) : "+"}
+      </button>`;
+    };
+    const clickSel = (label: I18nKey, value: ClickAction, set: (v: ClickAction) => void) =>
+      html`<label class="fp3d-walk-row"
+        ><span>${t(label)}</span>
+        <select @change=${(e: Event) => set((e.target as HTMLSelectElement).value as ClickAction)}>
+          ${CLICK_ACTIONS.map((v) => html`<option value=${v} ?selected=${v === value}>${t(`walk_click_${v}` as I18nKey)}</option>`)}
+        </select></label
+      >`;
+    return html`<div class="fp3d-walk-panel" @pointerdown=${(e: Event) => e.stopPropagation()}>
+      <div class="fp3d-walk-panel-head">⚙ ${t("walk_settings")}</div>
+      <div class="fp3d-walk-sub">${t("walk_keys")}</div>
+      ${bind ? html`<div class="fp3d-walk-note fp3d-walk-wait">${t("walk_press_key")}</div>` : html`<div class="fp3d-walk-note">${t("walk_key_hint")}</div>`}
+      <div class="fp3d-walk-keys">
+        ${WALK_ACTIONS.map(
+          (a) => html`<span>${t(`walk_act_${a}` as I18nKey)}</span>
+            <span class="fp3d-walk-slots">${Array.from({ length: KEYS_PER_ACTION }, (_, i) => (i <= c.keys[a].length ? slot(a, i) : nothing))}</span>`,
+        )}
+      </div>
+      <div class="fp3d-walk-sub">${t("walk_mouse")}</div>
+      ${clickSel("walk_click", c.click, (v) => this.setWalkControls({ ...c, click: v }))}
+      ${clickSel("walk_right_click", c.rightClick, (v) => this.setWalkControls({ ...c, rightClick: v }))}
+      <label class="fp3d-walk-row"
+        ><span>${t("walk_sensitivity")} (${c.sensitivity.toFixed(1)})</span>
+        <input type="range" min="0.2" max="3" step="0.1" .value=${String(c.sensitivity)} @input=${(e: Event) => this.setWalkControls({ ...c, sensitivity: Number((e.target as HTMLInputElement).value) })}
+      /></label>
+      <label class="fp3d-walk-row"
+        ><span>${t("walk_invert")}</span>
+        <input type="checkbox" .checked=${c.invertY} @change=${(e: Event) => this.setWalkControls({ ...c, invertY: (e.target as HTMLInputElement).checked })}
+      /></label>
+      <label class="fp3d-walk-row"
+        ><span>${t("walk_hand")}</span>
+        <input type="checkbox" .checked=${c.hand} @change=${(e: Event) => this.setWalkControls({ ...c, hand: (e.target as HTMLInputElement).checked })}
+      /></label>
+      <div class="fp3d-walk-panel-foot">
+        <button @click=${() => this.setWalkControls({ ...DEFAULT_CONTROLS, keys: { ...DEFAULT_CONTROLS.keys } })}>${t("walk_reset")}</button>
+        <button class="fp3d-primary" @click=${() => this.openWalkPanel(null)}>${t("walk_close")}</button>
+      </div>
+    </div>`;
+  }
+
+  /** The help: the keys as they are set now, the mouse, the stairs, Escape, the tablet. */
+  private renderWalkHelp() {
+    const t = (k: I18nKey) => translate(this.hass, k);
+    const de = (this.hass?.language ?? navigator.language).startsWith("de");
+    const c = this._walkControls;
+    const what = (v: ClickAction) => t(`walk_click_${v}` as I18nKey);
+    return html`<div class="fp3d-walk-panel" @pointerdown=${(e: Event) => e.stopPropagation()}>
+      <div class="fp3d-walk-panel-head">? ${t("walk_help")}</div>
+      <div class="fp3d-walk-note">${translate(this.hass, "walk_help_mouse", { left: what(c.click), right: what(c.rightClick) })}</div>
+      <div class="fp3d-walk-sub">${t("walk_keys")}</div>
+      <div class="fp3d-walk-keys">
+        ${WALK_ACTIONS.map(
+          (a) => html`<span>${t(`walk_act_${a}` as I18nKey)}</span>
+            <span class="fp3d-walk-slots">${c.keys[a].length ? c.keys[a].map((k) => html`<kbd>${keyLabel(k, de)}</kbd>`) : "–"}</span>`,
+        )}
+      </div>
+      <div class="fp3d-walk-note">${t("walk_help_stairs")}</div>
+      <div class="fp3d-walk-note">${t("walk_help_pace")}</div>
+      <div class="fp3d-walk-note">${t("walk_help_hand")}</div>
+      <div class="fp3d-walk-note">${t("walk_help_esc")}</div>
+      ${c.keys.duck.some((k) => k.startsWith("Control")) ? html`<div class="fp3d-walk-note">${t("walk_help_ctrl")}</div>` : nothing}
+      <div class="fp3d-walk-note">${t("walk_help_touch")}</div>
+      <div class="fp3d-walk-panel-foot">
+        <button @click=${() => this.openWalkPanel("settings")}>⚙ ${t("walk_settings")}</button>
+        <button class="fp3d-primary" @click=${() => this.openWalkPanel(null)}>${t("walk_close")}</button>
+      </div>
+    </div>`;
   }
 
   /** The host hides its room panel while one walks (the room stays chosen, so the view does not fly away). */
@@ -4594,7 +4818,14 @@ export class Fp3dView3d extends LitElement {
     if (!this.walker && !this._walk) return;
     this.walker?.dispose();
     this.walker = null;
-    if (this.walkKeys) window.removeEventListener("keydown", this.walkKeys);
+    // the doors show their sensors again
+    if (this.walkDoors.size) {
+      this.walkDoors.clear();
+      this.viewer?.setOpeningStates(this.sensedOpenings);
+    }
+    if (this.walkKeys) window.removeEventListener("keydown", this.walkKeys, true);
+    this._walkPanel = null;
+    this._walkBind = null;
     this.walkKeys = null;
     this._walk = false;
     this.walkRoomPts = null;
@@ -4602,6 +4833,7 @@ export class Fp3dView3d extends LitElement {
     const v = this.viewer;
     if (v) {
       v.setWallMode(this.wallMode);
+      v.setFloorStack(this.floorStack);
       v.setFloor(this.floorId, true);
     }
     this.syncDevices(true);
@@ -4631,11 +4863,21 @@ export class Fp3dView3d extends LitElement {
       this.walker?.setStick({ x: dx / r, y: dy / r });
     };
     return html`<div class="fp3d-walk-surface"></div>
+      ${this._walkControls?.hand ? html`<div class="fp3d-walk-hand" aria-hidden="true">${WALK_HAND}</div>` : nothing}
       <div class="fp3d-walk-top">
         <span class="fp3d-walk-room">🚶 ${w.room ?? t("walk_title")}</span>
+        <button class="fp3d-walk-exit" title=${t("walk_help")} aria-label=${t("walk_help")} @click=${() => this.openWalkPanel(this._walkPanel === "help" ? null : "help")}>?</button>
+        <button class="fp3d-walk-exit" title=${t("walk_settings")} aria-label=${t("walk_settings")} @click=${() => this.openWalkPanel(this._walkPanel === "settings" ? null : "settings")}>⚙</button>
         <button class="fp3d-walk-exit" @click=${() => this.stopWalk()}>✕ ${t("walk_end")}</button>
       </div>
-      ${w.hint ? html`<div class="fp3d-walk-hint">${t("walk_hint")}</div>` : nothing}
+      ${w.hint && !this._walkPanel ? html`<div class="fp3d-walk-hint">${t("walk_hint")}</div>` : nothing}
+      ${this._walkPanel === "settings" ? this.renderWalkSettings() : this._walkPanel === "help" ? this.renderWalkHelp() : nothing}
+      ${w.up || w.down
+        ? html`<div class="fp3d-walk-stairs">
+            ${w.up ? html`<button title=${t("walk_up")} @click=${() => this.walker?.climb(1)}>▲ ${w.up}</button>` : nothing}
+            ${w.down ? html`<button title=${t("walk_down")} @click=${() => this.walker?.climb(-1)}>▼ ${w.down}</button>` : nothing}
+          </div>`
+        : nothing}
       <div
         class="fp3d-walk-stick"
         @pointerdown=${(e: PointerEvent) => {
@@ -6359,6 +6601,12 @@ export class Fp3dView3d extends LitElement {
     else openMoreInfo(this, entity);
   }
 
+  /** Closes the quick menu; on a walk the mouse is caught again, so one walks on from where one stood (not for the details). */
+  private closeMenu(details: boolean): void {
+    this._menu = null;
+    if (this.walker && !details && !this._walkPanel) this.walker.catch();
+  }
+
   private renderMenu() {
     const m = this._menu;
     if (!m || !this.hass || this.ro) return nothing;
@@ -6367,7 +6615,7 @@ export class Fp3dView3d extends LitElement {
     const h = stage?.clientHeight ?? 600;
     const left = Math.max(8, Math.min(w - 240, m.x - 116));
     const top = Math.max(8, Math.min(h - 360, m.y - 170));
-    return html`<div class="fp3d-menu-backdrop" @click=${() => !this._menuFresh && (this._menu = null)}></div>
+    return html`<div class="fp3d-menu-backdrop" @click=${() => !this._menuFresh && this.closeMenu(false)}></div>
       <fp3d-quick-menu
         style="left:${left}px;top:${top}px;${this._menuFresh ? "pointer-events:none" : ""}"
         ?low=${this._low}
@@ -6379,7 +6627,7 @@ export class Fp3dView3d extends LitElement {
         .presets=${hasFeature("sound") ? (this.building?.settings.media_presets ?? []) : []}
         ?confirmSwitch=${this.confirmSet.has(m.entity)}
         ?pro=${hasFeature("camera_cockpit")}
-        @close=${() => (this._menu = null)}
+        @close=${(e: CustomEvent<{ details?: boolean } | null>) => this.closeMenu(!!e.detail?.details)}
         @camera-look=${(e: CustomEvent<{ entity: string }>) => this.lookThrough(e.detail.entity)}
       ></fp3d-quick-menu>`;
   }
@@ -6511,12 +6759,18 @@ export class Fp3dView3d extends LitElement {
       if (sensor) openMoreInfo(this, sensor);
       return;
     }
-    // a detection pin opens its sensor
+    // a detection pin opens its sensor (on a walk its small window: one walks on afterwards)
     if (entityId.startsWith("detect:")) {
-      openMoreInfo(this, entityId.slice(7));
+      if (this.walker) this._menu = { entity: entityId.slice(7), x, y };
+      else openMoreInfo(this, entityId.slice(7));
       return;
     }
     const kind = kindOf(entityId);
+    // a smart lock: its lock menu, which asks twice with a safety notice
+    if (kind === "lock") {
+      this._menu = { entity: entityId, x, y, doorLock: true };
+      return;
+    }
     // blinds have no single on/off: a tap opens their quick menu (up, positions, stop, down); a camera shows its picture
     if (kind === "cover" || kind === "camera") {
       this._menu = { entity: entityId, x, y };
@@ -6525,7 +6779,8 @@ export class Fp3dView3d extends LitElement {
     if (kind && TOGGLE_KINDS.has(kind)) {
       if (this.confirmSet.has(entityId) && !confirm(translate(this.hass, "confirm_switch", { name: entityName(this.hass, entityId) }))) return;
       void toggleEntity(this.hass, entityId);
-    } else openMoreInfo(this, entityId);
+    } else if (this.walker) this._menu = { entity: entityId, x, y };
+    else openMoreInfo(this, entityId);
   }
 
   /**
@@ -7537,7 +7792,117 @@ export class Fp3dView3d extends LitElement {
         inset: 0;
         z-index: 4;
         touch-action: none;
-        cursor: grab;
+        cursor: crosshair;
+      }
+      /* the mouse is caught: no pointer, a small sight in the middle */
+      .fp3d-walk-surface.locked {
+        cursor: none;
+      }
+      /* a small green cross with a gap in the middle, as in Counter-Strike */
+      .fp3d-walk-surface.locked::after {
+        --cross: #4cff4c;
+        content: "";
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 20px;
+        height: 20px;
+        margin: -10px 0 0 -10px;
+        background:
+          linear-gradient(var(--cross), var(--cross)) 0 9px / 7px 2px no-repeat,
+          linear-gradient(var(--cross), var(--cross)) 13px 9px / 7px 2px no-repeat,
+          linear-gradient(var(--cross), var(--cross)) 9px 0 / 2px 7px no-repeat,
+          linear-gradient(var(--cross), var(--cross)) 9px 13px / 2px 7px no-repeat;
+        filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.9));
+        pointer-events: none;
+      }
+      /* the hand with the remote, bottom right as the weapon in a shooter: it sways while one walks, the thumb presses
+         on a click, and the remote's light sends when a device is in the sight */
+      .fp3d-walk-hand {
+        position: absolute;
+        z-index: 4;
+        left: 50%;
+        bottom: -10px;
+        width: min(52vh, 34%);
+        margin-left: calc(min(52vh, 34%) / -2);
+        pointer-events: none;
+        transform-origin: 50% 100%;
+        filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45));
+        transition: transform 0.25s ease;
+      }
+      .fp3d-walk-hand svg {
+        display: block;
+        width: 100%;
+        height: auto;
+        animation: fp3d-hand-idle 4s ease-in-out infinite;
+      }
+      .fp3d-walk-surface.walking ~ .fp3d-walk-hand svg {
+        animation: fp3d-hand-bob 0.62s ease-in-out infinite;
+      }
+      .fp3d-walk-surface.locked.aim ~ .fp3d-walk-hand {
+        transform: translateY(-6px);
+      }
+      .fp3d-walk-surface.press ~ .fp3d-walk-hand {
+        transform: translateY(5px);
+      }
+      /* running: the hands sink away and sway wider, as the weapon in Counter-Strike; they come up again on stopping */
+      .fp3d-walk-surface.running ~ .fp3d-walk-hand {
+        transform: translate(6%, 34%) rotate(5deg);
+        transition: transform 0.35s ease-out;
+      }
+      .fp3d-walk-surface.running ~ .fp3d-walk-hand svg {
+        animation: fp3d-hand-run 0.42s ease-in-out infinite;
+      }
+      .fp3d-walk-hand .hand-led {
+        fill: #5a1d1d;
+      }
+      .fp3d-walk-surface.locked.aim ~ .fp3d-walk-hand .hand-led {
+        fill: #ffd65a;
+      }
+      .fp3d-walk-surface.beam ~ .fp3d-walk-hand .hand-led {
+        fill: #ff4a3d;
+        filter: drop-shadow(0 0 6px #ff4a3d);
+      }
+      /* the thumb rests beside the big key and presses it on a click */
+      .fp3d-walk-hand .hand-thumb {
+        transition: transform 0.1s ease;
+        transform: translate(12px, 10px);
+      }
+      .fp3d-walk-surface.press ~ .fp3d-walk-hand .hand-thumb {
+        transform: translate(-1px, -1px);
+      }
+      .fp3d-walk-surface.press ~ .fp3d-walk-hand .hand-key {
+        fill: #1c2027;
+      }
+      @keyframes fp3d-hand-idle {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(3px); }
+      }
+      @keyframes fp3d-hand-run {
+        0%, 100% { transform: translate(0, 0) rotate(0); }
+        25% { transform: translate(-14px, 12px) rotate(-3deg); }
+        50% { transform: translate(0, 4px) rotate(0); }
+        75% { transform: translate(14px, 12px) rotate(3deg); }
+      }
+      @keyframes fp3d-hand-bob {
+        0%, 100% { transform: translate(0, 0); }
+        25% { transform: translate(-7px, 7px); }
+        50% { transform: translate(0, 2px); }
+        75% { transform: translate(7px, 7px); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .fp3d-walk-hand svg { animation: none !important; }
+      }
+      /* the sight is on something one can switch: a click works it */
+      .fp3d-walk-surface.locked.aim::after {
+        --cross: #b6ff3a;
+        background:
+          linear-gradient(var(--cross), var(--cross)) 2px 9px / 5px 2px no-repeat,
+          linear-gradient(var(--cross), var(--cross)) 13px 9px / 5px 2px no-repeat,
+          linear-gradient(var(--cross), var(--cross)) 9px 2px / 2px 5px no-repeat,
+          linear-gradient(var(--cross), var(--cross)) 9px 13px / 2px 5px no-repeat,
+          linear-gradient(var(--cross), var(--cross)) 9px 9px / 2px 2px no-repeat;
+        filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 4px rgba(120, 255, 60, 0.9));
       }
       .fp3d-walk-top {
         position: absolute;
@@ -7566,6 +7931,128 @@ export class Fp3dView3d extends LitElement {
         border: 0;
         cursor: pointer;
         pointer-events: auto;
+      }
+      .fp3d-walk-panel {
+        position: absolute;
+        z-index: 6;
+        top: 60px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: min(440px, calc(100% - 32px));
+        max-height: calc(100% - 140px);
+        overflow-y: auto;
+        padding: 14px 16px;
+        border-radius: 16px;
+        background: var(--fp3d-chrome);
+        color: var(--fp3d-text);
+        box-shadow: var(--fp3d-shadow);
+        font-size: 13px;
+        cursor: default;
+      }
+      .fp3d-walk-panel-head {
+        font-weight: 700;
+        font-size: 15px;
+        margin-bottom: 6px;
+      }
+      .fp3d-walk-sub {
+        margin: 12px 0 6px;
+        font-weight: 700;
+        opacity: 0.8;
+      }
+      .fp3d-walk-note {
+        margin: 6px 0;
+        opacity: 0.85;
+        line-height: 1.4;
+      }
+      .fp3d-walk-wait {
+        color: #ffd65a;
+        opacity: 1;
+        font-weight: 700;
+      }
+      .fp3d-walk-keys {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 4px 12px;
+        align-items: center;
+      }
+      .fp3d-walk-slots {
+        display: flex;
+        gap: 6px;
+        justify-content: flex-end;
+      }
+      .fp3d-walk-key,
+      .fp3d-walk-slots kbd {
+        min-width: 44px;
+        padding: 4px 8px;
+        border: 1px solid rgba(127, 127, 127, 0.45);
+        border-radius: 8px;
+        background: rgba(127, 127, 127, 0.12);
+        color: inherit;
+        font: inherit;
+        font-weight: 700;
+        text-align: center;
+      }
+      .fp3d-walk-key {
+        cursor: pointer;
+      }
+      .fp3d-walk-key-empty {
+        opacity: 0.5;
+      }
+      .fp3d-walk-key-wait {
+        border-color: #ffd65a;
+        box-shadow: 0 0 0 2px rgba(255, 214, 90, 0.5);
+      }
+      .fp3d-walk-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin: 6px 0;
+      }
+      .fp3d-walk-row select,
+      .fp3d-walk-row input[type="range"] {
+        max-width: 55%;
+      }
+      .fp3d-walk-panel-foot {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 14px;
+      }
+      .fp3d-walk-panel-foot button {
+        padding: 8px 12px;
+        border: 0;
+        border-radius: 10px;
+        background: rgba(127, 127, 127, 0.18);
+        color: inherit;
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .fp3d-walk-panel-foot .fp3d-primary {
+        background: var(--fp3d-accent, #39c0ff);
+        color: #fff;
+      }
+      .fp3d-walk-stairs {
+        position: absolute;
+        z-index: 5;
+        left: 18px;
+        bottom: calc(18px + var(--fp3d-bottom-inset, 0px));
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .fp3d-walk-stairs button {
+        padding: 10px 14px;
+        border: 0;
+        border-radius: 14px;
+        background: var(--fp3d-chrome);
+        color: var(--fp3d-text);
+        box-shadow: var(--fp3d-shadow);
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+        text-align: left;
       }
       .fp3d-walk-hint {
         position: absolute;

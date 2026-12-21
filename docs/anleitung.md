@@ -719,6 +719,36 @@ Die Lupe unten links öffnet **„Wo ist …?“**. Tippe einen Gerätenamen ode
 
 **Rundgang:** Der Knopf **🚶 Rundgang** oben rechts startet einen **Rundgang durchs Haus**: Du stehst auf Augenhöhe im gewählten Raum (sonst im größten der gezeigten Etage) und gehst hindurch. **Ziehen** schaut dich um, ein **Tipp auf den Boden** läuft dorthin – auch durch Türen in andere Räume –, **W A S D** oder die **Pfeiltasten** laufen, auf dem Tablet der **Knüppel** unten rechts. Wände halten dich auf, Türen lassen dich durch. Das Haus lebt dabei weiter: Lichter, Fernseher, Sonnenflecken, Glaskarten. Oben steht der Raum, in dem du gerade bist; **✕ Beenden** oder **Esc** führt zurück. Ist ein Raum offen, startet der Knopf **🚶** in seinem Raumfenster (neben ✕) den Rundgang direkt in diesem Raum; das Raumfenster tritt so lange zur Seite. In der Karte blendet `walk: false` den Knopf aus. Beim Rundgang zeigen sich nur die Glaskarten des Raums, in dem du stehst.
 
+#### Steuerung im Rundgang (wie in einem 3D-Spiel)
+
+Mit Maus und Tastatur steuerst du den Rundgang wie in einem Ego-Shooter:
+
+- **Maus fangen:** Ein Klick ins Bild fängt die Maus. Dann schaust du mit der Maus umher; in der Mitte steht das **Visier**. **Esc** gibt die Maus wieder frei, ein zweites **Esc** beendet den Rundgang.
+- **Geräte bedienen:** Liegt das Visier auf einer Lampe oder einem Gerät, wird es **gelb**. Dann **schaltet ein Linksklick** es ein oder aus (Rollläden öffnen ihr Menü), und ein **Rechtsklick öffnet die Geräteeinstellungen**. Dabei wird die Maus für das Fenster freigegeben. Was die beiden Klicks tun, stellst du unter **⚙** ein.
+- **Treppen** gehst du einfach hoch und runter, mit **Bild↑** / **Bild↓** oder den Knöpfen unten links springst du direkt in die Etage darüber oder darunter. Wände halten dich auf, unter niedrigen Decken hilft **Ducken**.
+
+| Aktion | Standardtasten |
+|---|---|
+| Vorwärts / Rückwärts | **W** / **S** (oder **↑** / **↓**) |
+| Seitlich links / rechts | **A** / **D** |
+| Nach links / rechts drehen | **Q** / **E** (oder **←** / **→**) |
+| Rennen (halten) | **Umschalt** |
+| Ducken (halten) | **Strg** oder **C** |
+| Springen | **Leertaste** |
+| Treppe hoch / runter | **Bild↑** / **Bild↓** |
+| Maus freigeben / Rundgang beenden | **Esc** / nochmal **Esc** |
+
+**Tipp:** **Strg+W** schließt im Browser den Tab – das lässt sich nicht verhindern. Zum Ducken beim Vorwärtslaufen deshalb **C** nehmen.
+
+**Einstellen (⚙ oben neben ✕ Beenden):**
+
+- **Tasten:** Für jede Aktion gibt es zwei Plätze. Auf einen Platz klicken, dann die neue Taste drücken; **Esc** bricht ab, **Rücktaste** löscht den Platz. Eine Taste macht immer nur eine Sache: Belegst du sie neu, verliert die alte Aktion sie. Die Tasten zählen nach ihrem Platz auf der Tastatur, W A S D passen also auch auf einer deutschen Tastatur.
+- **Linksklick / Rechtsklick auf ein Gerät im Visier:** jeweils *Ein / aus schalten*, *Geräteeinstellungen öffnen* oder *Nichts*. Standard: links schalten, rechts Einstellungen.
+- **Mausempfindlichkeit** (0,2 bis 3) und **Maus umkehren** (hoch schaut nach unten).
+- **Standard wiederherstellen** setzt alles zurück.
+
+Die Einstellungen gelten für diesen Browser (eine Tastatur gehört zum Gerät, nicht zum Haus). **?** oben zeigt diese Hilfe mit den aktuell eingestellten Tasten. **Am Tablet:** ziehen schaut umher, tippen läuft hin, der Knüppel unten rechts läuft, ein Tipp auf ein Gerät schaltet es.
+
 ![Rundgang: Wohnzimmer und Küche auf Augenhöhe](images/walk.jpg)
 
 

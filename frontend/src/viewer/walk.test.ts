@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { emptyBuilding, newFloor, type Room, type Vec2 } from "../model.ts";
-import { FloorMap, type Obstacle } from "./walk.ts";
+import { arrival, FloorMap, Ground, nextFloor, type Obstacle } from "./walk.ts";
 import { petMap } from "../fun/pets.ts";
 
 function rect(id: string, x0: number, z0: number, x1: number, z1: number): Room {
@@ -100,4 +100,96 @@ test("a walk starts looking across its room, not out of it through a terrace doo
   assert.ok(map.sight(c, 0) > map.sight(c, Math.PI / 2), "the look through the door is the longest");
   const yaw = map.start().yaw;
   assert.ok(Math.abs(Math.cos(yaw)) < 0.3, `along the room, not at the door (yaw ${yaw})`);
+});
+
+test("the stairs lead to the next floor with rooms, and one comes out beside the stairwell, not over it", () => {
+  const eg = { ...newFloor("eg", "EG", 0), rooms: [rect("flur", 0, 0, 6, 4)] };
+  const stairwell = { id: "hole", type: "stairwell", x: 2, z: 2, rotation: 0, w: 1.2, d: 2, h: 0.02, variant: null };
+  const og = { ...newFloor("og", "OG", 3), rooms: [rect("flur_og", 0, 0, 6, 4)], furniture: [stairwell] };
+  const attic = { ...newFloor("dach", "Dach", 6), rooms: [] };
+  const b = { ...emptyBuilding(), floors: [og, attic, eg] };
+  assert.equal(nextFloor(b, eg, 1)?.id, "og");
+  assert.equal(nextFloor(b, eg, -1), null);
+  // a floor without rooms is not walked on
+  assert.equal(nextFloor(b, og, 1), null);
+  assert.equal(nextFloor(b, og, -1)?.id, "eg");
+  // standing below the stairwell: up there one stands beside it, near where one was
+  const up = arrival(new FloorMap(b, og), [2, 2]);
+  assert.ok(up);
+  const [x0, z0, x1, z1] = [1.4, 1, 2.6, 3];
+  const inHole = up[0] > x0 - 0.3 && up[0] < x1 + 0.3 && up[1] > z0 - 0.3 && up[1] < z1 + 0.3;
+  assert.ok(!inHole, `arrived over the stairwell at ${up}`);
+  assert.ok(Math.hypot(up[0] - 2, up[1] - 2) < 2, `arrived far away at ${up}`);
+  // going down there is no stairwell in the way: one stays where one was
+  assert.deepEqual(arrival(new FloorMap(b, eg), [4.5, 2]), [4.5, 2]);
+  // nor does one come out under the stairwell of the floor above: the stairs stand there
+  const down = arrival(new FloorMap(b, eg), [2, 2]);
+  assert.ok(down);
+  assert.ok(!(down[0] > x0 - 0.3 && down[0] < x1 + 0.3 && down[1] > z0 - 0.3 && down[1] < z1 + 0.3), `arrived on the stairs at ${down}`);
+});
+
+test("down the stairs one comes out in the stair room or hall, not in the sauna beside it", () => {
+  const eg = { ...newFloor("eg", "EG", 0), rooms: [rect("flur", 0, 0, 8, 4)] };
+  const kg = { ...newFloor("kg", "KG", -2.5), rooms: [{ ...rect("sauna", 0, 0, 3, 4), name: "Sauna" }, { ...rect("treppe", 3, 0, 8, 4), name: "Treppe / Kellerflur" }] };
+  const b = { ...emptyBuilding(), floors: [eg, kg] };
+  const down = arrival(new FloorMap(b, kg), [2.6, 2]);
+  assert.ok(down && down[0] > 3, `came out at ${down}`);
+});
+
+test("one stands on the highest surface within a step: up a staircase step by step, past a table, down into a stairwell", () => {
+  // a flat rectangle as two triangles, at height y
+  const quad = (x0: number, z0: number, x1: number, z1: number, y: number) => [x0, y, z0, x1, y, z0, x1, y, z1, x0, y, z0, x1, y, z1, x0, y, z1];
+  const floor = quad(0, 0, 6, 4, 0);
+  // five steps of 18 cm going up along x from 2 m, and a table top at 75 cm
+  const steps = [0, 1, 2, 3, 4].flatMap((i) => quad(2 + i * 0.3, 0, 2.3 + i * 0.3, 1, 0.18 * (i + 1)));
+  const table = quad(4, 2, 5, 3, 0.75);
+  // a wall face (vertical) is no surface
+  const wall = [0, 0, 3.9, 6, 0, 3.9, 6, 2.5, 3.9];
+  const g = new Ground([{ positions: [...floor, ...steps, ...table, ...wall], dy: 0 }]);
+  assert.equal(g.at(1, 0.5, 0.35), 0);
+  // the first step is within reach, the third not from the floor, but from the second step
+  assert.ok(Math.abs(g.at(2.15, 0.5, 0.35)! - 0.18) < 1e-6);
+  assert.equal(g.at(2.75, 0.5, 0.35), 0);
+  assert.ok(Math.abs(g.at(2.75, 0.5, 0.36 + 0.35)! - 0.54) < 1e-6);
+  // the table is walked past (too high to step on), the floor under it counts
+  assert.equal(g.at(4.5, 2.5, 0.35), 0);
+  // a floor 3 m up with a hole: through the hole one finds the floor below
+  const upper = new Ground([{ positions: [...quad(0, 0, 2, 4, 0), ...quad(3, 0, 6, 4, 0)], dy: 3 }, { positions: floor, dy: 0 }]);
+  assert.equal(upper.at(1, 1, 3.35), 3);
+  assert.equal(upper.at(2.5, 1, 3.35), 0);
+  // outside everything there is nothing
+  assert.equal(g.at(20, 20, 5), null);
+});
+
+test("walking at a door a little beside it, the door draws one in instead of the frame stopping one", () => {
+  // two rooms side by side, a door in the middle of the wall between them (x = 4, z 2 … 3)
+  const two = { ...newFloor("d", "EG", 0), rooms: [rect("a", 0, 0, 4, 5), rect("b", 4, 0, 8, 5)] };
+  const door = { id: "dd", room_id: "a", edge: 1, offset: 2.5, width: 0.8, type: "door" as const, sill: 0, height: 2.1, hinge: "left" as const, leaves: 1 as const, swing: "in" as const, cover: null, contact: null, contact2: null, tilt: null };
+  const map = new FloorMap({ ...emptyBuilding(), floors: [{ ...two, openings: [door] }] }, { ...two, openings: [door] });
+  assert.equal(map.doors.length, 1);
+  // 25 cm beside the door's middle, walking straight at the wall: blocked, but nudged toward the middle
+  let p: Vec2 = [3.5, 2.25];
+  for (let i = 0; i < 60; i++) {
+    const next: Vec2 = [p[0] + 0.05, p[1]];
+    if (!map.blocked(next)) p = next;
+    else p = map.doorNudge(p, 0.05, 0) ?? p;
+  }
+  assert.ok(p[0] > 4.5, `through the door, at ${p}`);
+  // far beside the door (1.5 m), the wall still stops one
+  assert.equal(map.doorNudge([3.7, 0.9], 0.05, 0), null);
+});
+
+test("a door shut in the walk stops one; looked at, it is the door in front (as a game's use key)", () => {
+  const two = { ...newFloor("d", "EG", 0), rooms: [rect("a", 0, 0, 4, 5), rect("b", 4, 0, 8, 5)] };
+  const door = { id: "dd", room_id: "a", edge: 1, offset: 2.5, width: 0.8, type: "door" as const, sill: 0, height: 2.1, hinge: "left" as const, leaves: 1 as const, swing: "in" as const, cover: null, contact: null, contact2: null, tilt: null };
+  const f = { ...two, openings: [door] };
+  const map = new FloorMap({ ...emptyBuilding(), floors: [f] }, f);
+  assert.equal(map.blocked([4, 2.5]), false, "open: through the gap");
+  assert.equal(map.doorAhead([3, 2.5], 0)?.id, "dd", "looking at it");
+  assert.equal(map.doorAhead([3, 2.5], Math.PI), null, "looking away");
+  map.closed = new Set(["dd"]);
+  assert.equal(map.blocked([4, 2.5]), true, "shut: wall again");
+  // a bare passage has no leaf to shut
+  const passage = { ...f, openings: [{ ...door, style: "passage" as const }] };
+  assert.equal(new FloorMap({ ...emptyBuilding(), floors: [passage] }, passage).doorAhead([3, 2.5], 0), null);
 });

@@ -13,7 +13,7 @@ test("a lamp switched by a relay takes colour and brightness from its colour ent
   // the bulb unavailable: the relay's own (plain) glow
   assert.deepEqual(lightGlow(relay as never, { ...bulb, state: "unavailable" } as never)!.color, [1, 0.71, 0.28]);
 });
-import { chargerStatus, displayOn, meteredSwitch, waterHeating, slatTilt, slatsInverted, coverTiltButtons, isPulseDrive, isRelevant, apOnline, fanSpeed, climateModeGlow, cooktopLevel, onlyColor, fixedGlowColor, colorCapable, appColor, carLocked, areaEntities, otherAreaEntities, roomClimateSensors, roomClimateValue, unassignedEntities, autoPlace, entityName, fridgeDoors, furnitureEntities, groupByDevice, isActive, kindOf, lightGlow, openingEntities, openingOpen, openingState, powerSensorsOf, primaryEntities, roomPanelEntities, windowPosition, confirmEntities, robotRoom, robotRoomAcross, robotRoomSensor, roomKey, sensesPresence, vacuumCleaning } from "./devices.ts";
+import { chargerStatus, displayOn, meteredSwitch, waterHeating, slatTilt, slatsInverted, coverTiltButtons, isPulseDrive, isRelevant, apOnline, fanSpeed, climateModeGlow, cooktopLevel, onlyColor, fixedGlowColor, colorCapable, appColor, carLocked, areaEntities, otherAreaEntities, roomClimateSensors, roomClimateValue, unassignedEntities, autoPlace, entityName, fridgeDoors, furnitureEntities, groupByDevice, isActive, kindOf, lightGlow, openingEntities, openingOpen, openingState, powerSensorsOf, primaryEntities, roomPanelEntities, windowPosition, confirmEntities, robotRoom, robotRoomAcross, robotRoomSensor, roomKey, sensesPresence, vacuumCleaning, criticalEntity } from "./devices.ts";
 import type { Floor, Opening, Room } from "./model.ts";
 import { centroid, newFloor, outdoorZones, pointInPolygon } from "./model.ts";
 import type { HomeAssistant } from "./types.ts";
@@ -1157,4 +1157,18 @@ test("a robot with maps of several floors cleans on the floor of the room it rep
   // a floor with a dock of its own for this vacuum is left to that dock; no such room: none
   assert.equal(find("Büro", new Set(["down"])), null);
   assert.equal(find("Garage"), null);
+});
+
+test("heating, locks, alarms and garage doors always ask before switching; lamps do not", () => {
+  const st = (name: string, attrs: Record<string, unknown> = {}) => ({ attributes: { friendly_name: name, ...attrs } });
+  assert.equal(criticalEntity("lock.haustur", st("Haustür")), true);
+  assert.equal(criticalEntity("climate.wohnzimmer", st("Wohnzimmer")), true);
+  assert.equal(criticalEntity("switch.heizstab", st("Heizstab")), true);
+  assert.equal(criticalEntity("switch.relais_3", st("Wärmepumpe Sperre")), true);
+  assert.equal(criticalEntity("cover.tor", st("Einfahrt", { device_class: "gate" })), true);
+  assert.equal(criticalEntity("light.kueche", st("Küche")), false);
+  assert.equal(criticalEntity("switch.steckdose_tv", st("Fernseher")), false);
+  assert.equal(criticalEntity("cover.rollo", st("Rollo Bad", { device_class: "shutter" })), false);
+  const hass = { states: { "lock.haustur": { entity_id: "lock.haustur", state: "locked", attributes: {} } } } as never;
+  assert.equal(confirmEntities(hass, []).has("lock.haustur"), true);
 });

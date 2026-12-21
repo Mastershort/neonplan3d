@@ -1059,8 +1059,30 @@ export function sensesPresence(st: { entity_id: string; attributes?: Record<stri
 }
 
 /** Entities that ask before they are switched: placed devices, furniture links and blinds marked "confirm". */
+/** Domains that always ask before they are worked: heating, locks, alarms, valves, sirens. */
+const CRITICAL_DOMAINS = new Set(["climate", "water_heater", "lock", "alarm_control_panel", "valve", "siren"]);
+/** Switches and doors by their name or kind: heating, hot water, heat pump, boiler; garage doors and gates. */
+const CRITICAL_NAME = /heiz|heating|heater|boiler|therme|w(ä|ae)rmepumpe|heat.?pump|warmwasser|hot.?water|garage|garagentor|\btor\b|gate/i;
+
+/**
+ * Important devices ask before a tap switches them, whether marked or not: heating and hot water, locks, alarms,
+ * valves, sirens, garage doors and gates. A wrong tap there costs more than a lamp left on.
+ */
+export function criticalEntity(id: string, st?: { attributes?: Record<string, unknown> }): boolean {
+  const domain = id.slice(0, id.indexOf("."));
+  if (CRITICAL_DOMAINS.has(domain)) return true;
+  if (domain === "cover") {
+    const dc = st?.attributes?.device_class;
+    if (dc === "garage" || dc === "gate") return true;
+  }
+  if (domain !== "switch" && domain !== "input_boolean" && domain !== "cover" && domain !== "button") return false;
+  const name = typeof st?.attributes?.friendly_name === "string" ? st.attributes.friendly_name : "";
+  return CRITICAL_NAME.test(id) || CRITICAL_NAME.test(name);
+}
+
 export function confirmEntities(hass: HomeAssistant, floors: readonly Floor[], roofWindows: readonly RoofWindow[] = []): Set<string> {
   const out = new Set<string>();
+  for (const [id, st] of Object.entries(hass?.states ?? {})) if (criticalEntity(id, st)) out.add(id);
   // a roof window's blind marked "ask first" (#1425)
   for (const w of roofWindows) if (w.confirm && w.cover && w.cover !== "none") out.add(w.cover);
   const links = furnitureEntities(hass, floors);

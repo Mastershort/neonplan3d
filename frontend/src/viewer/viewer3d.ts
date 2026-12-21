@@ -5153,6 +5153,29 @@ export class FloorplanViewer {
     return ray;
   }
 
+  /**
+   * The walk's sight on something without a device of its own (a boiler drawn as part of a plan item): the device pin
+   * placed nearest the spot it hits, within `reach` metres – its pin stands right at it, the click means that device.
+   */
+  pinNear(x: number, y: number, reach = 0.8): { entity: string } | null {
+    const ray = this.rayAt(x, y);
+    const floors = this.activeFloors();
+    const meshes = floors.flatMap((f) => [f.wallMesh, f.floorMesh].filter((m) => m.visible));
+    const hit = ray.intersectObjects(meshes, false)[0];
+    if (!hit || hit.faceIndex == null) return null;
+    const fv = floors.find((f) => f.group === hit.object.parent);
+    // only furniture counts: a click on a bare wall beside a lamp's pin must not switch the lamp
+    const tri = hit.faceIndex;
+    if (!fv || hit.object !== fv.wallMesh || !fv.geo.furnitureTris.some((r) => tri >= r.start && tri < r.end)) return null;
+    const local = fv.group.worldToLocal(hit.point.clone());
+    let best: { entity: string; d: number } | null = null;
+    for (const p of fv.floor.placements) {
+      const d = Math.hypot(p.x - local.x, p.z - local.z);
+      if (d <= reach && (!best || d < best.d)) best = { entity: p.entity_id, d };
+    }
+    return best ? { entity: best.entity } : null;
+  }
+
   private pick(x: number, y: number, devices = true): { entity: string } | { floorId: string; roomId: string | null } | null {
     const ray = this.rayAt(x, y);
     const floors = this.activeFloors();
