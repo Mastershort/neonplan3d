@@ -13,6 +13,9 @@ import type { AwayRow, DaySummary, RoomDay } from "../timetravel/summary.ts";
 import { dayStart, hourOf, hourStart, zoneOption } from "../timetravel/tz.ts";
 import { hourCycle } from "../units.ts";
 
+/** A finger that went down on an event mark drags the slider once it moved this far sideways (px). */
+const DRAG_START = 8;
+
 const ICONS = {
   prev: "M6 6h2v12H6zM20 6v12l-10-6z",
   play: "M8 5v14l11-7z",
@@ -88,6 +91,10 @@ export class Fp3dTimeBar extends LitElement {
   private resize: ResizeObserver | null = null;
   private sig = "";
   private dragging = false;
+  /** A finger that went down on an event mark: where, until it either lifts (a tap on the mark) or moves (a drag). */
+  private fromMark: { id: number; x: number } | null = null;
+  /** Where the playhead was put by the finger, kept while dragging (a redraw must not take it back). */
+  private headX = 0;
   private scrubAt = 0;
   private scrubTimer: ReturnType<typeof setTimeout> | undefined;
   private holdTimer: ReturnType<typeof setTimeout> | undefined;
@@ -203,6 +210,7 @@ export class Fp3dTimeBar extends LitElement {
   }
 
   private placeHead(x: number): void {
+    this.headX = x;
     const head = this.renderRoot.querySelector<HTMLElement>(".head");
     if (head) head.style.transform = `translateX(${x.toFixed(1)}px)`;
   }
@@ -267,19 +275,38 @@ export class Fp3dTimeBar extends LitElement {
 
   private onDown(e: PointerEvent): void {
     const s = this.session;
-    if (!s?.playback || (e.target as Element).closest(".mark")) return;
-    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-    this.dragging = true;
-    this._label = null;
-    s.pause();
+    if (!s?.playback) return;
+    // on an event mark the finger may mean the mark (a tap, a long press) or the slider: on a busy day the track is
+    // full of marks and a drag that began on one was ignored (#1474). It becomes a drag once it moves.
+    if ((e.target as Element).closest(".mark")) {
+      this.fromMark = { id: e.pointerId, x: e.clientX };
+      return;
+    }
+    this.startDrag(e);
     this.scrub(e, true);
   }
 
+  private startDrag(e: PointerEvent): void {
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    this.dragging = true;
+    this._label = null;
+    this.session!.pause();
+  }
+
   private onMove(e: PointerEvent): void {
+    const m = this.fromMark;
+    if (m && m.id === e.pointerId && Math.abs(e.clientX - m.x) > DRAG_START && this.session?.playback) {
+      this.fromMark = null;
+      // the mark's long press and its tap no longer count
+      clearTimeout(this.holdTimer);
+      this.held = true;
+      this.startDrag(e);
+    }
     if (this.dragging) this.scrub(e, false);
   }
 
   private onUp(e: PointerEvent): void {
+    this.fromMark = null;
     if (!this.dragging) return;
     this.scrub(e, true);
     this.dragging = false;
@@ -403,7 +430,7 @@ export class Fp3dTimeBar extends LitElement {
           ${c.events.length > 1 ? html`<span>${c.events.length}</span>` : nothing}
         </button>`,
       )}
-      <div class="head" style="transform:translateX(${this.xOf(s.playback?.t ?? s.end).toFixed(1)}px)"></div>
+      <div class="head" style="transform:translateX(${(this.dragging ? this.headX : this.xOf(s.playback?.t ?? s.end)).toFixed(1)}px)"></div>
       ${this._label ? html`<div class="label" style="--x:${this._label.x.toFixed(1)}px">${this._label.lines.map((l) => html`<span>${l}</span>`)}</div>` : nothing}`;
   }
 
@@ -820,6 +847,12 @@ export class Fp3dTimeBar extends LitElement {
       background: rgba(255, 255, 255, 0.05);
       cursor: pointer;
       outline-offset: 2px;
+    }
+    /* a fingertip is taller than the track: the touch area reaches above and below it */
+    .track::before {
+      content: "";
+      position: absolute;
+      inset: -9px 0;
     }
     .track-wait {
       cursor: default;

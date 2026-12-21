@@ -228,6 +228,11 @@ The **roof shape** (none, flat, gable, ridge, pitch, overhang) sits with the roo
 
 Under **Template (floor plan image)** you load a photo or scan of your floor plan under the drawing. **Width in plan (m)** brings it to scale, **Opacity** makes it subtler. Then simply trace the rooms.
 
+- **Paste or drop (since 4.3.1):** besides **Choose image …**, a screenshot can be pasted with **Ctrl+V**, and a picture file can be dropped anywhere on the editor. An existing template is only replaced after a question.
+- **Scale with a ruler:** tap the start and the end of a stretch whose length you know (a dimensioned wall) and enter its real length; the picture is scaled to fit. **Measure a second stretch (check)** across the first one shows whether the picture is stretched in one direction (a scan, a squeezed PDF page). If across and down differ, NeonPlan says by how much, and **Correct the picture** redraws it in its true proportions, so both stretches fit.
+- **Straighten** turns the picture: tap the start and the end of a wall that should run straight.
+- **Straighten a photo taken at an angle:** tap the four corners of the sheet in the picture, in any order. The frame shows what is kept; **Straighten** makes it a flat, right-angled picture to trace, the rest of the photo is dropped.
+
 ### 4.7 Doors, windows and garage doors
 
 ![A selected door](images/editor-opening.jpg)
@@ -1695,7 +1700,7 @@ In the card dialog under **Only these rooms**, tap rooms on the small view from 
 NeonPlan 3D is built for wall tablets such as the Amazon Fire:
 
 - **No work while idle.** If nothing changes, the view draws not a single frame. The FPS display then reads "At rest (0 fps)".
-- **Tablet quality level:** "Auto" picks it by itself on Fire tablets, and on any device that turns the view at under 20 frames a second – the browser remembers that. Patterns, shadows, halos and particles are left out. Moving decorations (energy flow, solar fields, sound rings, pool water, robot vacuums, colour effects, pets) run at about 5 frames a second and stand still 30 seconds after the last touch; a tap, or something new that starts to move, wakes them. Measured values alone (watts, temperature) show at most every 2 seconds, switches, doors and alarms at once.
+- **Tablet quality level:** "Auto" picks it by itself on Fire tablets, and on any device that turns the view at under 20 frames a second – the browser remembers that. Patterns, shadows, halos and particles are left out. Moving decorations (energy flow, solar fields, sound rings, pool water, robot vacuums, colour effects) run at about 5 frames a second and stand still 30 seconds after the last touch; a tap, or something new that starts to move, wakes them. Pets keep walking: about 15 frames a second while you use the view, about 4 a second at rest. Measured values alone (watts, temperature) show at most every 2 seconds, switches, doors and alarms at once.
 - **Kiosk options of the card:** After a few minutes without a touch the card returns to the start view. At night it dims by the sun or by the clock. As a screensaver the house turns slowly.
 - **Warnings** can jump into the affected room by themselves.
 - In portrait the room panel appears at the bottom.

@@ -9,6 +9,7 @@ import type { NowMode } from "./components/now-list.ts";
 import "./components/phone-shell.ts";
 import type { Fp3dPhoneShell } from "./components/phone-shell.ts";
 import type { NavMoreItem } from "./components/phone-nav.ts";
+import { panelIsSheet } from "./phone.ts";
 import { loadEditor } from "./load-editor.ts";
 import "./components/plan-overview.ts";
 import "./components/plan-picker.ts";
@@ -763,6 +764,17 @@ export class Floorplan3dPanel extends LitElement {
   private showElsewhere(plan: string, alert: Alert): void {
     this.pendingRoom = { plan, floorId: alert.floorId, roomId: alert.roomId };
     this.pickPlan(plan);
+  }
+
+  /**
+   * A module's window for the open room (an announcement into it). Where the room panel is a sheet at the bottom it
+   * would cover that window, so it gives way; the window keeps its room.
+   */
+  private openSheet(id: string): void {
+    if (!this._roomId) return;
+    this.view3d()?.openRoomSheet(this._roomId, id);
+    const box = this.getBoundingClientRect();
+    if (panelIsSheet(box.width, box.height)) this._roomId = null;
   }
 
   private view3d() {
@@ -1627,7 +1639,7 @@ export class Floorplan3dPanel extends LitElement {
               .building=${b}
               .confirmEntities=${confirmEntities(this.hass, b.floors, b.settings.roof?.windows)}
               .sheets=${this._roomId ? (this.view3d()?.roomSheets(this._roomId) ?? null) : null}
-              @sheet-open=${(e: CustomEvent<{ id: string }>) => this._roomId && this.view3d()?.openRoomSheet(this._roomId, e.detail.id)}
+              @sheet-open=${(e: CustomEvent<{ id: string }>) => this.openSheet(e.detail.id)}
               @close=${() => (this._roomId = null)}
             ></fp3d-room-panel>`
           : nothing}

@@ -424,7 +424,7 @@ class LocateService:
             self.start()
         self._nearby_until = time.time() + 60
         now = time.time()
-        rows = [dict(v, address=a) for a, v in self.nearby.items() if now - v["t"] < NEARBY_KEEP]
+        rows: list[dict[str, Any]] = [{**v, "address": a} for a, v in self.nearby.items() if now - v["t"] < NEARBY_KEEP]
         # beacons first (an Android phone among many strong lamps and plugs), then the strongest
         rows.sort(key=lambda r: (r["ibeacon"] is None, -r["rssi"]))
         return rows[:25]
