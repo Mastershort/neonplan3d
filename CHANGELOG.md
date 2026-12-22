@@ -7,6 +7,7 @@ All notable changes to NeonPlan 3D. The full notes in German and English are on 
 ## Unreleased
 
 ### Fixed
+- **Very large plans save, and large backups and plan files come in.** 4.3.1 sends a large plan in pieces, but the limit of 64 pieces was too low for a plan of 40 million characters: the save was refused with *invalid_format*. The limit is now 256 pieces. Restoring a backup and making a plan from a file sent the plan in one message and failed above 4 MiB; both go in pieces now as well (#1482, thanks @b3hrus).
 - **3D view: a tree's soft shadow stays on the snow from every side.** With snow on a lawn, the shadow under a tree or other furniture showed from one side of the house and disappeared from the other: the snow and the shadows were drawn in the same step, so the view angle decided which lay on top. The shadows now always lie on the snow (#1495, thanks @bfmbrett).
 
 ## 4.3.1

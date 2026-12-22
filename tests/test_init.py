@@ -620,3 +620,33 @@ async def test_a_plan_can_be_saved_in_pieces(hass: HomeAssistant, hass_ws_client
     assert (await client.receive_json())["error"]["code"] == "upload_out_of_order"
     await client.send_json_auto_id({"type": "neonplan3d/building/get"})
     assert (await client.receive_json())["result"]["revision"] == 1
+    # more pieces than 64: a plan of 40 million characters needs 68 of them (#1482)
+    await client.send_json_auto_id(
+        {"type": "neonplan3d/building/save_part", "upload": "u5", "index": 0, "total": 68, "chunk": "{"}
+    )
+    assert (await client.receive_json())["result"] == {"received": 1}
+
+
+async def test_a_backup_can_be_restored_in_pieces(hass: HomeAssistant, hass_ws_client) -> None:
+    """A backup with a large plan arrives as pieces of its JSON text and is restored like a whole one (#1482)."""
+    await _setup(hass)
+    client = await hass_ws_client(hass)
+    building = copy.deepcopy(BUILDING)
+    building["floors"][0]["rooms"][0]["name"] = "From a backup"
+    text = json.dumps({"building": building, "packs": []})
+    cut = [text[: len(text) // 2], text[len(text) // 2 :]]
+    for index, chunk in enumerate(cut):
+        await client.send_json_auto_id(
+            {"type": "neonplan3d/backup/import_part", "upload": "b1", "index": index, "total": 2, "chunk": chunk}
+        )
+        got = await client.receive_json()
+        assert got["success"]
+    assert got["result"]["packs"] == 0
+    assert got["result"]["building"]["floors"][0]["rooms"][0]["name"] == "From a backup"
+    # a broken one is refused and changes nothing
+    await client.send_json_auto_id(
+        {"type": "neonplan3d/backup/import_part", "upload": "b2", "index": 0, "total": 1, "chunk": '{"packs": []}'}
+    )
+    assert (await client.receive_json())["error"]["code"] == "invalid_format"
+    await client.send_json_auto_id({"type": "neonplan3d/building/get"})
+    assert (await client.receive_json())["result"]["building"]["floors"][0]["rooms"][0]["name"] == "From a backup"
