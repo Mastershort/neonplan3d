@@ -4895,7 +4895,10 @@ ${this.planLine?`plan: ${this.plan}
               <span class="fp3d-sub">${x?this.t("picture_matches"):""}</span>
               <button class="fp3d-btn" ?disabled=${!t} title=${this.t("delete")} @click=${()=>i(n.filter((M,E)=>E!==y))}>✕</button>
             </div>`})}
-          ${t?f`<button class="fp3d-btn" @click=${()=>i([...n,{entity:_.entity,attribute:_.attribute,state:l(_.entity,_.attribute),image:""}])}>
+          ${t?f`<button
+                class="fp3d-btn"
+                @click=${()=>{let y=Math.max(..._.rows)+1;i([...n.slice(0,y),{entity:_.entity,attribute:_.attribute,state:l(_.entity,_.attribute),image:""},...n.slice(y)])}}
+              >
                 ${this.t("picture_add_value")}
               </button>`:b}
         </div>`)}

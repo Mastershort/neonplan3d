@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { builtInScreensLive, guardedScreensLive, type PictureRule, type ScreensLive } from "./screens-live.ts";
+import { builtInScreensLive, guardedScreensLive, rulesInOrder, type PictureRule, type ScreensLive } from "./screens-live.ts";
 import type { HassEntity, HomeAssistant } from "./types.ts";
 
 const tv: HassEntity = { entity_id: "media_player.tv", state: "playing", attributes: { app_name: "Netflix", entity_picture: "/api/media_player_proxy/tv" } } as unknown as HassEntity;
@@ -46,4 +46,17 @@ test("a module that throws or answers out of shape leaves it to the core's own, 
   assert.deepEqual(live.mediaScreen(tv), builtInScreensLive.mediaScreen(tv));
   assert.equal(live.pictureRule(hass, rules), rules[1]);
   assert.equal(warned.length, 4);
+});
+
+test("rules are read in the order the editor shows them: grouped by entity, the groups by their first rule (#1507)", () => {
+  const a1 = { entity: "sensor.now", state: "Switch", image: "1" };
+  const b1 = { entity: "sensor.channel", state: "KiKA", image: "2" };
+  const a2 = { entity: "sensor.now", state: "Disney", image: "3" };
+  const a3 = { entity: "sensor.now", attribute: "app", state: "x", image: "4" };
+  assert.deepEqual(rulesInOrder([a1, b1, a2, a3]), [a1, a2, b1, a3]);
+  const grouped = [a1, a2, b1];
+  assert.equal(rulesInOrder(grouped), grouped);
+  // a value added to the first entity later wins over the second entity's rule
+  const states = { states: { "sensor.now": { state: "Disney", attributes: {} }, "sensor.channel": { state: "KiKA", attributes: {} } } } as never;
+  assert.equal(builtInScreensLive.pictureRule(states, rulesInOrder([a1, b1, a2])), a2);
 });

@@ -131,7 +131,7 @@ import { SHOW_PRESENCE } from "../flags.ts";
 import { hasFeature, manualUrl, projectionOn, released, shopUrl, type Feature } from "../features.ts";
 import { searchIndex, searchItems, type SearchItem } from "../search.ts";
 import type { Shown } from "../voice/targets.ts";
-import { guardedScreensLive, type ScreensLive } from "../screens-live.ts";
+import { guardedScreensLive, rulesInOrder, type ScreensLive } from "../screens-live.ts";
 import { anyModule, moduleAlerts, moduleScreensLive, moduleCards, moduleMenuSheets, modulePools, moduleRoomSheets, moduleScene, moduleSettings, modulesWithSettings, moduleVoice, moduleWatched, modulePopups, syncModules, type ModuleCard, type ModuleField, type ModuleHost, type ModuleSheet, type PlanCamera, type PopupSection, type ScenePiece, type SpokenAlert, type SpokenCar, type SpokenDevice, type SpokenOpening, type VoiceAnswer } from "../modules.ts";
 import { lineFlows, majorOnly, markerEmoji, markerPath, sparkPoints } from "../module-scene.ts";
 import { freeOpeningTurned, generateWalls, openingHost, openingLeadsOutside, placeWallPlate, pointOnRoomEdge, type Wall } from "../geometry/walls.ts";
@@ -3443,7 +3443,7 @@ export class Fp3dView3d extends LitElement {
         if (!rulesOn || !f.pictures?.length || !hasScreen(f.type)) continue;
         // a fridge's screen sits on its right door: no picture while that door stands open
         if (f.type === "fridge_smart" && fridges.get(f.id)?.right) continue;
-        const rule = rulesOn.pictureRule(hass, f.pictures);
+        const rule = rulesOn.pictureRule(hass, rulesInOrder(f.pictures));
         if (!rule) continue;
         const picture = this.pictureUrl(rule.image);
         const bg: [number, number, number] = f.screen_bg === "white" ? [0.92, 0.94, 1] : [0.08, 0.08, 0.1];

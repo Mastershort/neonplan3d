@@ -47,6 +47,27 @@ export function pictureRuleMatches(hass: HomeAssistant, rule: { entity: string; 
   return rule.state.trim() === "*" || value === want || (want.length >= 3 && value.includes(want));
 }
 
+/**
+ * The rules in the order the editor shows them: grouped by entity and attribute, the groups in order of their first
+ * rule. Adding a value to an earlier group put it behind the later groups' rules, so a later entity won although its
+ * group stood below (#1507). The same list when it is in that order already.
+ */
+export function rulesInOrder<T extends { entity: string; attribute?: string | null }>(rules: readonly T[]): readonly T[] {
+  const keyOf = (r: T) => `${r.entity}\u0000${r.attribute ?? ""}`;
+  const first = new Map<string, number>();
+  let sorted = true;
+  let last = -1;
+  for (const r of rules) {
+    const k = keyOf(r);
+    if (!first.has(k)) first.set(k, first.size);
+    const g = first.get(k)!;
+    if (g < last) sorted = false;
+    last = Math.max(last, g);
+  }
+  if (sorted) return rules;
+  return rules.map((r, i) => ({ r, i, g: first.get(keyOf(r))! })).sort((a, b) => a.g - b.g || a.i - b.i).map((x) => x.r);
+}
+
 /** The core's own "Bildschirme live" (the module brings the same). */
 export const builtInScreensLive: ScreensLive = {
   mediaScreen: (st) => ({ color: appColor(st), picture: (st.attributes.entity_picture as string | undefined) ?? null }),

@@ -14180,7 +14180,14 @@ export class Fp3dEditor extends LitElement {
             </div>`;
           })}
           ${admin
-            ? html`<button class="fp3d-btn" @click=${() => set([...rules, { entity: g.entity, attribute: g.attribute, state: current(g.entity, g.attribute), image: "" }])}>
+            ? html`<button
+                class="fp3d-btn"
+                @click=${() => {
+                  // behind the group's last value, not behind the other entities' rules: the first match wins (#1507)
+                  const at = Math.max(...g.rows) + 1;
+                  set([...rules.slice(0, at), { entity: g.entity, attribute: g.attribute, state: current(g.entity, g.attribute), image: "" }, ...rules.slice(at)]);
+                }}
+              >
                 ${this.t("picture_add_value")}
               </button>`
             : nothing}
