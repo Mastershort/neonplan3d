@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fitSlots, navCover, navFloors, navSlots, phonePlaces } from "./phone.ts";
+import { fitSlots, navCover, navFloors, navSlots, panelIsSheet, phonePlaces } from "./phone.ts";
 import type { RoomTile } from "./room-bar.ts";
 
 const tile = (floorId: string, roomId: string, on = 0): RoomTile => ({ floorId, roomId, name: roomId, temp: null, lights: [], lightsOn: Array.from({ length: on }, (_, i) => `light.${roomId}${i}`), humidity: null, open: 0, playing: false, active: on > 0 });
@@ -56,4 +56,11 @@ test("a bar of at most five places: two floors share one place, own places and t
   // five fit as they are
   const five = [slot("now"), slot("floor:eg"), slot("floor:og"), slot("covers"), slot("more")];
   assert.deepEqual(fitSlots(five).bar, five);
+});
+
+test("the room panel is a sheet at the bottom on phones and portrait tablets", () => {
+  assert.equal(panelIsSheet(390, 780), true);
+  assert.equal(panelIsSheet(800, 1200), true);
+  assert.equal(panelIsSheet(1280, 800), false);
+  assert.equal(panelIsSheet(1100, 1600), false);
 });

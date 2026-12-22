@@ -21,7 +21,7 @@ import { mountBase, packItem, type PackItem } from "../packs.ts";
 import { fitParts } from "../pack-scale.ts";
 import { pushOutdoor } from "./outdoor.ts";
 import { pushSurroundings } from "./surroundings.ts";
-import type { PlacedSurroundings } from "../surroundings.ts";
+import { hull, type PlacedSurroundings } from "../surroundings.ts";
 import { pushModules } from "./roof.ts";
 import type { RoofFace } from "../solar.ts";
 import { cutAbove, cutLinesAbove, FURN_OFFSET, ALWAYS, CAP_OFFSET, CUT_OFFSET, EDGE_BASE, EDGE_CUT, EDGE_SOFT, EDGE_TOP, GeoBuffer, LineBuffer, LOWER_OFFSET, pushPrism, triangulate } from "./geo.ts";
@@ -1041,6 +1041,15 @@ export function packStairHole(f: Furniture, item: PackItem): Vec2[][] {
   if (item.holes?.length) return item.holes.map((h) => ccw(h.map(([x, z]) => tf((x * f.w) / item.size[0], (z * f.d) / item.size[1]))));
   const grow = 0.01;
   const out: Vec2[][] = [];
+  // winder treads (parts set at an angle, one after the other) open the floor together: the outline around them,
+  // kept inside the stair's footprint, instead of a fan of their rectangles with points and gaps along the edge (#1487)
+  const footprint = ccw(furnitureFootprint(f));
+  let fan: Vec2[] = [];
+  const closeFan = () => {
+    const ring = fan.length ? clipConvex(ccw(hull(fan)), footprint) : [];
+    if (ring.length >= 3) out.push(ring);
+    fan = [];
+  };
   for (const p of fitParts(item, f.w, f.d, f.h)) {
     // a loft's footprint takes in its top rectangle as well
     const tx = p.tx ?? p.x;
@@ -1052,16 +1061,32 @@ export function packStairHole(f: Furniture, item: PackItem): Vec2[][] {
     const z0 = Math.min(p.z - p.d / 2, tz - td / 2) * f.d - grow;
     const z1 = Math.max(p.z + p.d / 2, tz + td / 2) * f.d + grow;
     if (x1 - x0 < 0.03 || z1 - z0 < 0.03) continue;
-    // a turned part turns around its own centre, as the model draws it
+    // a turned part turns around its own centre, as the model draws it: in the item's own size, stretched with the
+    // item afterwards (a part that keeps its measure turns as it is), so a resized winder stair's opening follows its
+    // treads instead of a jagged outline beside them (#1487, the model since #1462)
     const cx = p.x * f.w;
     const cz = p.z * f.d;
     const r = p.rot ? (p.rot * Math.PI) / 180 : 0;
     const rc = Math.cos(r);
     const rs = Math.sin(r);
-    const turn = (x: number, z: number): Vec2 => (r ? tf(cx + (x - cx) * rc - (z - cz) * rs, cz + (x - cx) * rs + (z - cz) * rc) : tf(x, z));
+    const kx = p.fix ? 1 : item.size[0] / f.w;
+    const kz = p.fix ? 1 : item.size[1] / f.d;
+    const turn = (x: number, z: number): Vec2 => {
+      if (!r) return tf(x, z);
+      const dx = (x - cx) * kx;
+      const dz = (z - cz) * kz;
+      return tf(cx + (dx * rc - dz * rs) / kx, cz + (dx * rs + dz * rc) / kz);
+    };
     const ring = [turn(x0, z0), turn(x1, z0), turn(x1, z1), turn(x0, z1)];
+    // turned off the item's axes (not by a multiple of 90°): a winder tread
+    if (Math.abs(Math.sin(2 * r)) > 1e-3) {
+      fan.push(...ring);
+      continue;
+    }
+    closeFan();
     out.push(f.mirror ? ring.reverse() : ring);
   }
+  closeFan();
   return out.length ? out : [furnitureFootprint(f)];
 }
 

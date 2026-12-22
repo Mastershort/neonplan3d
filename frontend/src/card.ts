@@ -16,6 +16,7 @@ import { controls, tokens } from "./styles.ts";
 import type { HomeAssistant } from "./types.ts";
 import { cardStartView, cardTemplate, effectiveConfig, screenUpright, type CardConfig, type CardControl } from "./card-config.ts";
 import { nightActive, viewOnlyHass } from "./kiosk.ts";
+import { panelIsSheet } from "./phone.ts";
 import { loadCardEditor } from "./load-card-editor.ts";
 import type { WallMode } from "./viewer/viewer3d.ts";
 import { hasFeature, released, type Feature } from "./features.ts";
@@ -176,6 +177,17 @@ export class Floorplan3dCard extends LitElement {
   /** Home Assistant as the card's parts get it: with view_only, one that switches nothing. */
   private get shownHass(): HomeAssistant {
     return this._config?.view_only === true && this.hass ? viewOnlyHass(this.hass) : this.hass;
+  }
+
+  /**
+   * A module's window for the open room (an announcement into it). Where the room panel is a sheet at the bottom it
+   * would cover that window, so it gives way; the window keeps its room.
+   */
+  private openSheet(id: string): void {
+    if (!this._roomId) return;
+    this.view3d()?.openRoomSheet(this._roomId, id);
+    const box = this.getBoundingClientRect();
+    if (panelIsSheet(box.width, box.height)) this._roomId = null;
   }
 
   private view3d() {
@@ -691,7 +703,7 @@ export class Floorplan3dCard extends LitElement {
               .building=${b}
               .confirmEntities=${confirmEntities(this.hass, b.floors, b.settings.roof?.windows)}
               .sheets=${this._roomId ? (this.view3d()?.roomSheets(this._roomId) ?? null) : null}
-              @sheet-open=${(e: CustomEvent<{ id: string }>) => this._roomId && this.view3d()?.openRoomSheet(this._roomId, e.detail.id)}
+              @sheet-open=${(e: CustomEvent<{ id: string }>) => this.openSheet(e.detail.id)}
               @close=${() => (this._roomId = null)}
             ></fp3d-room-panel>`
           : nothing}
@@ -707,7 +719,10 @@ export class Floorplan3dCard extends LitElement {
               .start=${c?.phone_start}
               .places=${c?.phone_places}
               @phone-link=${(e: CustomEvent<string>) => haNavigate(e.detail)}
-              .extras=${c?.dashboard ? [{ id: "dash", icon: "⌂", label: c.dashboard_label || c.dashboard }] : []}
+              .extras=${[
+                ...(c?.camera_wall ? [{ id: "cams", icon: "📷", label: t("cameras_short"), pressed: this._cameraWall }] : []),
+                ...(c?.dashboard ? [{ id: "dash", icon: "⌂", label: c.dashboard_label || c.dashboard }] : []),
+              ]}
               .watts=${(w: number) => formatPower(this.hass, w)}
               @phone-mode=${(e: CustomEvent<NowMode>) => (this._phoneMode = e.detail)}
               @phone-room=${(e: CustomEvent<{ floorId: string | null; roomId: string | null }>) => {
@@ -723,7 +738,10 @@ export class Floorplan3dCard extends LitElement {
                   // not remembered
                 }
               }}
-              @phone-more=${(e: CustomEvent<string>) => e.detail === "dash" && c?.dashboard && haNavigate(c.dashboard)}
+              @phone-more=${(e: CustomEvent<string>) => {
+                if (e.detail === "cams") this._cameraWall = !this._cameraWall;
+                else if (e.detail === "dash" && c?.dashboard) haNavigate(c.dashboard);
+              }}
             ></fp3d-phone-shell>`
           : nothing}
         ${bar && b

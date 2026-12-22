@@ -701,16 +701,21 @@ export function nextFridgeCheck(items: readonly Furniture[], hass: HomeAssistant
   return next;
 }
 
+/** How long an appliance must stay still before its programme counts as ended: a washer rests between its phases. */
+export const FINISHED_QUIET_MS = 3 * 60_000;
+
 /**
  * Remembers which appliances ended their program while the page was open ("finished" until their door opens, they
- * run again or 12 hours pass) – for appliances that say nothing but stop drawing power.
+ * run again or 12 hours pass) – for appliances that say nothing but stop drawing power. A programme has ended only
+ * when the appliance has stayed still for a few minutes: a washer that soaks or a dryer that cools in the middle of
+ * its programme draws standby power for a moment and then runs on, and showed "finished" in between (Klaus, Discord).
  */
 export class FinishedMemory {
   private running = new Map<string, boolean>();
   private ended = new Map<string, number>();
 
   /** Tell the memory how the item is now; whether it shows as finished. */
-  update(id: string, running: boolean, doorOpenedSince: (t: number) => boolean, now = Date.now()): boolean {
+  update(id: string, running: boolean, doorOpenedSince: (t: number) => boolean, now = Date.now(), quiet = FINISHED_QUIET_MS): boolean {
     const was = this.running.get(id);
     this.running.set(id, running);
     if (running) {
@@ -724,7 +729,17 @@ export class FinishedMemory {
       this.ended.delete(id);
       return false;
     }
-    return true;
+    return now - t >= quiet;
+  }
+
+  /** Milliseconds until the first appliance that stopped a moment ago counts as finished; null when none waits. */
+  waiting(now = Date.now(), quiet = FINISHED_QUIET_MS): number | null {
+    let first: number | null = null;
+    for (const t of this.ended.values()) {
+      const left = t + quiet - now;
+      if (left > 0 && (first === null || left < first)) first = left;
+    }
+    return first;
   }
 }
 
