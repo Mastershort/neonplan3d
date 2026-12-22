@@ -1576,6 +1576,7 @@ export class Fp3dEditor extends LitElement {
 
   protected updated(): void {
     if (this._mirror) this.syncMirror();
+    if (this._toolMenu) this.fitToolbarMenu();
     this.checkDiagInvite();
     this.checkStarAsk();
     // the settings dialog shows its section unfolded (its summary is hidden there)
@@ -6231,6 +6232,22 @@ export class Fp3dEditor extends LitElement {
           : nothing}
       </div>
     </div>`;
+  }
+
+  /** Keep the open menu inside the plan column, which clips horizontal overflow. */
+  private fitToolbarMenu(): void {
+    const menu = this.renderRoot.querySelector<HTMLElement>(".fp3d-toolbar .fp3d-menu");
+    const column = menu?.closest(".fp3d-main");
+    if (!menu || !column) return;
+
+    const bounds = column.getBoundingClientRect();
+    const left = Math.max(0, bounds.left);
+    const right = Math.min(document.documentElement.clientWidth, bounds.right);
+    menu.style.setProperty("--fp3d-menu-max-width", `${Math.max(0, right - left)}px`);
+    menu.style.transform = "";
+    const rect = menu.getBoundingClientRect();
+    const fittedLeft = Math.max(left, Math.min(rect.left, right - rect.width));
+    if (fittedLeft !== rect.left) menu.style.transform = `translateX(${fittedLeft - rect.left}px)`;
   }
 
   /** Switch to a tool (from the tool menu): a fresh drawing, the sidebar for it. */
@@ -17411,10 +17428,6 @@ export class Fp3dEditor extends LitElement {
       .fp3d-seg-settings {
         margin-left: auto;
       }
-      .fp3d-menu-right {
-        right: 0;
-        left: auto;
-      }
       .fp3d-narrow .fp3d-settings-word {
         display: none;
       }
@@ -17611,9 +17624,12 @@ export class Fp3dEditor extends LitElement {
       .fp3d-menu {
         position: absolute;
         top: calc(100% + 6px);
-        left: 0;
+        inset-inline-start: 0;
         z-index: 30;
-        min-width: 230px;
+        box-sizing: border-box;
+        width: max-content;
+        min-width: min(244px, var(--fp3d-menu-max-width, 100vw));
+        max-width: var(--fp3d-menu-max-width, 100vw);
         max-height: 70vh;
         overflow-y: auto;
         display: flex;
@@ -17625,16 +17641,14 @@ export class Fp3dEditor extends LitElement {
         box-shadow: var(--fp3d-shadow);
         border: 1px solid var(--fp3d-line, rgba(120, 190, 255, 0.22));
       }
-      .fp3d-menu-right {
-        left: auto;
-        right: 0;
-      }
       .fp3d-seg .fp3d-menu .fp3d-menu-item {
         display: flex;
         align-items: center;
         gap: 8px;
         width: 100%;
-        text-align: left;
+        text-align: start;
+        white-space: normal;
+        overflow-wrap: anywhere;
         font-size: 14px;
         font-weight: 600;
         padding: 9px 12px;
@@ -17654,7 +17668,7 @@ export class Fp3dEditor extends LitElement {
         text-align: center;
       }
       .fp3d-menu-more {
-        margin-left: auto;
+        margin-inline-start: auto;
         color: var(--fp3d-muted);
       }
       .fp3d-caret {
