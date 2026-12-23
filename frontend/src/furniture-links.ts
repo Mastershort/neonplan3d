@@ -3,7 +3,7 @@
 
 import { isMediaFurniture, isStatusSensor } from "./devices.ts";
 import { isLamp, type Floor, type Furniture } from "./model.ts";
-import { isPackHeater, isPackSensor, isPackType, isRobotVacuum, packDisplay, packMotion } from "./packs.ts";
+import { isPackHeater, isPackSensor, isPackType, isRadiator, isRobotVacuum, packDisplay, packMotion } from "./packs.ts";
 import type { HomeAssistant } from "./types.ts";
 
 const ALARM_CLASSES = new Set(["smoke", "gas", "carbon_monoxide", "heat", "moisture", "safety", "sound", "problem"]);
@@ -57,7 +57,7 @@ export function furnitureEntityFilter(hass: HomeAssistant, f: Pick<Furniture, "t
           : packMotion(f.type) === "curtain"
             ? // a motorised curtain: its motor's cover (or a switch that drives it, #511)
               /^(cover|switch|input_boolean)\./.test(id)
-            : f.type === "radiator" || f.type === "ac_unit"
+            : isRadiator(f.type) || f.type === "ac_unit"
               ? id.startsWith("climate.")
               : isRobotVacuum(f.type)
                 ? id.startsWith("vacuum.")

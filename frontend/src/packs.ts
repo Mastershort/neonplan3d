@@ -286,6 +286,14 @@ export function isPackHeater(type: string): boolean {
   return isPackType(type) && /:(heat_pump_indoor|gas_boiler|buffer_tank|water_heater)$/.test(type);
 }
 
+/**
+ * A radiator: the built-in one, or a pack's own (the tall designer radiator). It takes a thermostat and a "heats"
+ * sensor and glows while it heats (GitHub #1481). A towel radiator is switched like an appliance and keeps its own way.
+ */
+export function isRadiator(type: string): boolean {
+  return type === "radiator" || (isPackType(type) && /:radiator_(?!thermostat)\w+$/.test(type));
+}
+
 /** The pack item of a furniture type (undefined for built-in types and removed packs). */
 /** Packs that were merged into another one: furniture placed from them keeps working. */
 const PACK_ALIASES: Record<string, string> = {

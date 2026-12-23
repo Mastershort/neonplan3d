@@ -123,7 +123,7 @@ import { roomsOnly, shownRoomIds } from "../rooms-filter.ts";
 import { formatNumber, translate, type I18nKey } from "../i18n.ts";
 import { furnitureShown, showIfSignature } from "../show-if.ts";
 import { fireworkNow, lawnSnow, loadSnowHistory, roofLightsOn, snowLevel, winterOf } from "../winter.ts";
-import { EXTRA_SHAPES, getPacks, isPackCooktop, isPackHeater, isPackType, isRobotVacuum, mountBase, packItem, packRobotCentre, packMotion, packName, packSpinAxis, packsVersion, setPlanItems } from "../packs.ts";
+import { EXTRA_SHAPES, getPacks, isPackCooktop, isPackHeater, isPackType, isRadiator, isRobotVacuum, mountBase, packItem, packRobotCentre, packMotion, packName, packSpinAxis, packsVersion, setPlanItems } from "../packs.ts";
 import { parkedVehicle, PRESENT_STATES, parkedVehicles, vehicleFurniture } from "../parking.ts";
 import { TRAIL_ICON, TRAIL_WINDOW_MS, trailEvents, trailPoints, trailSources, trailTime, type HistoryRow } from "../trail.ts";
 import { limitEffects, weatherEntity, weatherState } from "../weather.ts";
@@ -3360,6 +3360,16 @@ export class Fp3dView3d extends LitElement {
         // it while that is on – it has no screen or lamp to light (#1311)
         if (st && !faces.length && packed?.family === "towel_radiator" && isActive(st)) {
           screens.set(f.id, { color: [1, 0.55, 0.25], level: 0.85, faces: [{ part: "all", color: [1, 0.55, 0.25], level: 0.85 }] });
+        }
+        // a pack's radiator (the tall designer one) glows like the built-in one while its thermostat or its own sensor
+        // says it heats, on the wall behind it; while it does not, its small display shows as before (#1481)
+        if (packed && isRadiator(f.type) && ((st && kindOf(st.entity_id) === "climate") || f.heat_sensor)) {
+          const a = st && kindOf(st.entity_id) === "climate" ? st.attributes : null;
+          if (heatSensorOn(hass, f.heat_sensor) ?? a?.hvac_action === "heating") {
+            const gap = a && typeof a.temperature === "number" && typeof a.current_temperature === "number" ? a.temperature - a.current_temperature : 1;
+            const level = Math.min(1, 0.45 + 0.25 * Math.max(0, gap));
+            screens.set(f.id, { color: [1, 0.42, 0.1], level, faces: [{ part: "all", color: [1, 0.42, 0.1], level }] });
+          }
         }
         if (placed.has(id)) continue;
         taken.add(id);
