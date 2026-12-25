@@ -252,7 +252,7 @@ def test_free_wall_keeps_its_colour() -> None:
 
 
 def test_live_director_triggers_and_live_picture() -> None:
-    """Own triggers with a camera each (D615) and the live picture switch (D589)."""
+    """Own triggers with a camera each (D615), live picture switch (D589), and idle return/orbit."""
     base = {"wall_exterior": 0.3, "wall_interior": 0.12, "grid": 0.05}
     d = SETTINGS_SCHEMA(
         {
@@ -260,6 +260,8 @@ def test_live_director_triggers_and_live_picture() -> None:
             "director": {
                 "triggers": [{"entity": "cover.garage", "camera": "camera.hof"}, {"entity": "event.klingel_2"}],
                 "live": True,
+                "idle_return": True,
+                "idle_orbit": True,
             },
         }
     )["director"]
@@ -268,6 +270,8 @@ def test_live_director_triggers_and_live_picture() -> None:
         {"entity": "event.klingel_2", "camera": None},
     ]
     assert d["live"] is True
+    assert d["idle_return"] is True
+    assert d["idle_orbit"] is True
 
 
 def test_access_point_and_water_heater_keep_their_sensors() -> None:
