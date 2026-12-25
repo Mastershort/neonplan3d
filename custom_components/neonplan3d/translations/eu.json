@@ -1,0 +1,99 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "NeonPlan 3D",
+        "description": "Alboko barran orri bat gehitzen du, zure etxea marrazteko eta 3D-n ikusteko."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "NeonPlan 3D dagoeneko konfiguratuta dago."
+    }
+  },
+  "services": {
+    "ask": {
+      "name": "Galdetu etxeari",
+      "description": "Esaldi bat ematen die irekita dauden NeonPlan 3D ikuspegiei: \"Erakutsi egongela\" aginduak egongela erakusten du, eta galderei instalatutako moduluek erantzuten diete (\"Zer dago irekita?\"). Ulertzen duen lehen ikuspegiak erantzuten du.",
+      "fields": {
+        "text": {
+          "name": "Esaldia",
+          "description": "Zer erakutsi edo galdetu, esango zenukeen bezala."
+        },
+        "screen": {
+          "name": "Pantaila",
+          "description": "Pantaila-izen hori duen ikuspegiak soilik erreakzionatzen du (ikuspegiaren ezarpenetan edo txartelaren screen aukeran ezarria). Hutsik: irekita dauden ikuspegi guztiek."
+        },
+        "speak": {
+          "name": "Hitz egin",
+          "description": "Ikuspegiak bere erantzuna ahoz esaten du Assist-en testua ahots bihurtzeko funtzioarekin (desaktibatuta: erakutsi baino ez du egiten)."
+        }
+      }
+    },
+    "announce": {
+      "name": "Iragarpena",
+      "description": "Mezu bat esaten du planoko gelen bozgorailuetan, Iragarpenak moduluak bezala (modulua behar du). Gela bakoitzak hautatutako bozgorailua erabiltzen du; bestela, bertan jarritako bat; bestela, bere eremuko bat; eta bestela, moduluaren ezarpenetako bozgorailu lehenetsia.",
+      "fields": {
+        "message": {
+          "name": "Mezua",
+          "description": "Bozgorailuek esaten dutena."
+        },
+        "rooms": {
+          "name": "Gelak",
+          "description": "Planoko gelen izenak (edo Home Assistant-eko eremuak). Hutsik: gela guztiak (solairu bat ematen bada, solairu horretakoak)."
+        },
+        "floor": {
+          "name": "Solairua",
+          "description": "Solairu honetako gelak soilik (planoko izena)."
+        },
+        "plan": {
+          "name": "Solairu-planoa",
+          "description": "Solairu-plano hau soilik (bere izena). Hura gabe, plano guztietan bilatzen da; gelarik gabeko iragarpena propietateko planoetara doa."
+        },
+        "ignore_quiet": {
+          "name": "Ez ikusi egin isiltasun-orduari",
+          "description": "Hitz egin orain isiltasun-ordua duten geletan ere. Izenez eskatutako gela bakar batek beti hitz egiten du."
+        },
+        "on_screens": {
+          "name": "NeonPlan pantailetan",
+          "description": "Irekita dauden NeonPlan pantaila guztiek (horma-tableta batek ere) mezua ahoz esaten dute eta erakusten dute. Gelarik edo solairurik gabe, pantailek soilik hitz egiten dute."
+        },
+        "screens": {
+          "name": "Pantailak",
+          "description": "Pantaila-izen hauek dituzten NeonPlan pantailak soilik (ikuspegiaren ezarpenetan edo txartelaren screen aukeran ezarriak)."
+        }
+      }
+    },
+    "reload_screens": {
+      "name": "Birkargatu pantailak",
+      "description": "Txartel-txantiloi hauetako NeonPlan ikuspegi irekiek orria berriro kargatzen dute, adibidez eguneratu ondoren, horma-tabletek bertsio berria izan dezaten. Txantiloirik izendatu gabe: irekita dauden ikuspegi guztiak.",
+      "fields": {
+        "templates": {
+          "name": "Txartel-txantiloiak",
+          "description": "Txartel-txantiloien id-ak (editoreak Ezarpenak → Txartel-txantiloiak atalean erakusten dituen bezala). Hutsik: irekita dauden ikuspegi guztiak."
+        },
+        "plan": {
+          "name": "Solairu-planoa",
+          "description": "Solairu-plano honen ikuspegiak soilik (bere id-a, lehenengoarentzat \"main\")."
+        }
+      }
+    },
+    "set_style": {
+      "name": "Ezarri estiloa",
+      "description": "Irekita dauden NeonPlan pantailek estilo hau erakusten dute: Neon, Homely, Homely evening eta gehiago. Pantailarik gabe: irekita dauden ikuspegi guztiak. Pantailaren ezarpen propiora itzultzeko, erabili reset estiloa.",
+      "fields": {
+        "style": {
+          "name": "Estiloa",
+          "description": "Estilo-id bat (neon, blueprint, day, focus, synth, cozy, evening, winter, model, pastel, warm) edo bere izena; reset: ezarpen propiora itzuli."
+        },
+        "screens": {
+          "name": "Pantailak",
+          "description": "Pantaila-izen hauek dituzten NeonPlan pantailak soilik (ikuspegiaren ezarpenetan edo txartelaren screen aukeran ezarriak). Hutsik: irekita dauden ikuspegi guztiak."
+        },
+        "minutes": {
+          "name": "Minutuak",
+          "description": "Denbora horretan, gero ezarpen propiora itzuliz. Hutsik: berriro aldatu arte."
+        }
+      }
+    }
+  }
+}
