@@ -126,3 +126,10 @@ test("rooms the plan no longer has are left out of a card's list", () => {
   assert.deepEqual(shownRoomIds(house(), []), []);
   assert.deepEqual(shownRoomIds(null, ["kids"]), []);
 });
+
+test("a room door to a hidden neighbour stays a room door; a door in the outer wall keeps the automatic look (#1379)", () => {
+  const f = roomsOnly(house(), ["kids"]).floors[0];
+  // d1 sits in the wall between the kids' room and the hall, w1 in the kids' outer wall
+  assert.equal(f.openings.find((o) => o.id === "d1")!.style, "interior");
+  assert.equal(f.openings.find((o) => o.id === "w1")!.style ?? null, null);
+});

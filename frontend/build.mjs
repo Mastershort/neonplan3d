@@ -2,7 +2,8 @@
 
 import { build, context } from "esbuild";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync } from "node:fs";
+import { resolve as resolvePath } from "node:path";
 
 const out = "../custom_components/neonplan3d/frontend";
 const watch = process.argv.includes("--watch");
@@ -19,16 +20,40 @@ const common = {
   logLevel: "info",
 };
 
-const viewerConfig = { ...common, entryPoints: ["src/viewer/viewer3d.ts"], outfile: `${out}/neonplan3d-3d.js` };
+// the 3D view (three.js) with parts not every home uses split off: they load the first time they are needed and share
+// three.js with it (code splitting). Their chunks are named neonplan3d-3d-<hash>.js; the old ones are removed first.
+const VIEWER_OUT = `${out}/neonplan3d-3d.js`;
+const viewerConfig = { ...common, entryPoints: { "neonplan3d-3d": "src/viewer/viewer3d.ts" }, outdir: out, splitting: true, chunkNames: "neonplan3d-3d-[hash]", metafile: true };
+function clearViewerChunks() {
+  for (const f of readdirSync(out)) if (/^neonplan3d-3d-[\w-]+\.js$/.test(f)) unlinkSync(`${out}/${f}`);
+}
 // the card's visual editor only loads in the dashboard's card dialog
 // the language files (lang/*.json) are fetched with a hash of their content, so a new text is never stale
-const LANGS = ["fr", "es", "nl", "it", "hu", "da", "sv", "nb", "nn", "fi", "cs", "pl", "ro", "sl", "sk", "zh", "pt", "tr"];
+const LANGS = ["fr", "es", "nl", "it", "hu", "da", "sv", "nb", "nn", "fi", "cs", "pl", "ro", "sl", "sk", "zh", "zh-hant", "pt", "tr"];
 const langHash = createHash("sha256")
   // line endings normalised: a file written with CRLF on Windows must give the same hash as the LF copy CI checks out
   .update(LANGS.map((l) => (existsSync(`lang/${l}.json`) ? readFileSync(`lang/${l}.json`, "utf8").replace(/\r\n/g, "\n") : "")).join("\n"))
   .digest("hex")
   .slice(0, 12);
-const cardEditorConfig = { ...common, entryPoints: ["src/card-editor.ts"], outfile: `${out}/neonplan3d-card-editor.js`, define: { __FP3D_LANG_HASH__: JSON.stringify(langHash) } };
+// the editor and the card's visual editor take the texts from the main bundle, which is always loaded before them
+// (main.ts puts its module on globalThis.__fp3dI18n): src/i18n.ts is not bundled into them a second time
+const I18N = resolvePath("src/i18n.ts");
+const I18N_EXPORTS = ["languageCode", "languageReady", "loadLanguage", "addTexts", "translate", "formatNumber"];
+const sharedI18n = {
+  name: "shared-i18n",
+  setup(b) {
+    b.onResolve({ filter: /(^|[\\/])i18n\.ts$/ }, (args) => (resolvePath(args.resolveDir, args.path) === I18N ? { path: "i18n", namespace: "fp3d-shared" } : undefined));
+    b.onLoad({ filter: /.*/, namespace: "fp3d-shared" }, () => ({
+      loader: "js",
+      contents: [
+        "const m = () => globalThis.__fp3dI18n || (() => { throw new Error('NeonPlan 3D: the editor needs the main bundle loaded first'); })();",
+        "export const EXTRA_LANGUAGES = m().EXTRA_LANGUAGES;",
+        ...I18N_EXPORTS.map((n) => `export const ${n} = (...a) => m().${n}(...a);`),
+      ].join("\n"),
+    }));
+  },
+};
+const cardEditorConfig = { ...common, entryPoints: ["src/card-editor.ts"], outfile: `${out}/neonplan3d-card-editor.js`, define: { __FP3D_LANG_HASH__: JSON.stringify(langHash) }, plugins: [sharedI18n] };
 const version = JSON.parse(readFileSync("../custom_components/neonplan3d/manifest.json", "utf8")).version;
 // the editor is only needed by admins who open it, so it is a bundle of its own as well
 // (it draws furniture previews with the 3D bundle, so it knows that bundle's hash too; card templates use the card editor)
@@ -36,6 +61,7 @@ const editorConfig = (viewerHash, locateHash, cardEditorHash, osmHash) => ({
   ...common,
   entryPoints: ["src/components/editor.ts"],
   outfile: `${out}/neonplan3d-editor.js`,
+  plugins: [sharedI18n],
   define: {
     __FP3D_VIEWER_HASH__: JSON.stringify(viewerHash),
     __FP3D_LANG_HASH__: JSON.stringify(langHash),
@@ -177,24 +203,29 @@ function copyFonts() {
 // editor 1140 KB, 3D 920 KB on 2026-11-15: furniture 3.4 – the shop's furniture as locked cards in the library, finishes (wood, fabric, fronts) and live parts of pack items (doors, drawers, levels, status lights)
 // main 709.8 KB on 2026-11-15 (was 870.0): the 1130 texts only the editor needs moved to i18n-editor.ts in the editor bundle; card editor 179 KB
 // 3D 926 KB on 2026-11-18: walls facing their own way (#1189), the sky's horizon beyond the map's far edge (#1203)
-const BUDGET = { "neonplan3d.js": 870 * 1024, "neonplan3d-fun.js": 40 * 1024, "neonplan3d-voice.js": 60 * 1024, "neonplan3d-locate.js": 160 * 1024, "neonplan3d-osm.js": 20 * 1024, "neonplan3d-timetravel.js": 120 * 1024, "neonplan3d-3d.js": 926 * 1024, "neonplan3d-editor.js": 1140 * 1024, "neonplan3d-card-editor.js": 340 * 1024 };
+// editor 1160 KB on 2026-11-19: the card form asks what a card is for (tablet / phone) and holds the phone bar's options and own places
+// 3D 928 KB on 2026-11-21: a finger or the mouse on a pin, a name or a glass card turns and zooms the house (#1248, #1271)
+// 3D 940 KB on 2026-11-23: the fixes of 4.0.2 (camera cones over steps, a terrace's row on the map, robots across floors)
+// locate 170 KB on 2026-11-25: it carries the wall maths of the plan, which grew by the rule for walls in line (#1326) – it had stood at 160.0
+const BUDGET = { "neonplan3d.js": 870 * 1024, "neonplan3d-fun.js": 40 * 1024, "neonplan3d-voice.js": 60 * 1024, "neonplan3d-locate.js": 170 * 1024, "neonplan3d-osm.js": 20 * 1024, "neonplan3d-timetravel.js": 120 * 1024, "neonplan3d-3d.js": 940 * 1024, "neonplan3d-editor.js": 1160 * 1024, "neonplan3d-card-editor.js": 340 * 1024 };
 
 copyFonts();
 if (watch) {
   // in watch mode the hash is not tracked; a dev reload fetches the bundle anyway
   for (const c of [viewerConfig, editorConfig("dev", "dev", "dev", "dev"), cardEditorConfig, timeTravelConfig, funConfig, voiceConfig, locateConfig, osmConfig, mainConfig("dev", "dev", "dev", "dev", "dev", "dev", "dev")]) await (await context(c)).watch();
 } else {
-  await build(viewerConfig);
+  clearViewerChunks();
+  const viewer = await build(viewerConfig);
   await build(locateConfig);
   await build(osmConfig);
   await build(cardEditorConfig);
-  const editor = editorConfig(hashOf(viewerConfig.outfile), hashOf(locateConfig.outfile), hashOf(cardEditorConfig.outfile), hashOf(osmConfig.outfile));
+  const editor = editorConfig(hashOf(VIEWER_OUT), hashOf(locateConfig.outfile), hashOf(cardEditorConfig.outfile), hashOf(osmConfig.outfile));
   await build(editor);
   await build(timeTravelConfig);
   await build(funConfig);
   await build(voiceConfig);
   await build(importConfig);
-  await build(mainConfig(hashOf(viewerConfig.outfile), hashOf(editor.outfile), hashOf(cardEditorConfig.outfile), hashOf(timeTravelConfig.outfile), hashOf(funConfig.outfile), hashOf(voiceConfig.outfile), hashOf(locateConfig.outfile)));
+  await build(mainConfig(hashOf(VIEWER_OUT), hashOf(editor.outfile), hashOf(cardEditorConfig.outfile), hashOf(timeTravelConfig.outfile), hashOf(funConfig.outfile), hashOf(voiceConfig.outfile), hashOf(locateConfig.outfile)));
   let over = false;
   // old Fire-tablet WebViews (Chrome before 91, e.g. Fully Kiosk on a Fire 7) throw on an optional call with spread
   // arguments, `a?.b(...x)` – the roof failed there; lowering the target for it would cost ~11 KB, so it is banned
@@ -221,8 +252,26 @@ if (watch) {
       }
     });
   }
+  // the 3D view: what always loads is its file and the chunks it imports at once (three.js); split-off parts load later
+  const outputs = viewer.metafile.outputs;
+  const key = Object.keys(outputs).find((k) => k.endsWith("/neonplan3d-3d.js"));
+  const always = new Set([key]);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const k of [...always]) for (const i of outputs[k].imports) if (i.kind === "import-statement" && !always.has(i.path)) always.add(i.path), (grew = true);
+  }
+  const later = Object.keys(outputs).filter((k) => !always.has(k));
+  for (const k of later) console.log(`     ${k.split("/").pop()}: ${(outputs[k].bytes / 1024).toFixed(1)} KB (loads when needed)`);
+  for (const k of [...always, ...later]) {
+    const hit = readFileSync(k, "utf8").match(/\?\.(?:[\w$]+)?\(\.\.\./);
+    if (hit) {
+      over = true;
+      console.log(`OLD-WEBVIEW ${k}: "${hit[0]}" breaks Chrome < 91`);
+    }
+  }
+  const sizes = { "neonplan3d-3d.js": [...always].reduce((sum, k) => sum + outputs[k].bytes, 0) };
   for (const [file, limit] of Object.entries(BUDGET)) {
-    const size = statSync(`${out}/${file}`).size;
+    const size = sizes[file] ?? statSync(`${out}/${file}`).size;
     const ok = size <= limit;
     over ||= !ok;
     console.log(`${ok ? "ok  " : "OVER"} ${file}: ${(size / 1024).toFixed(1)} KB (budget ${limit / 1024} KB)`);

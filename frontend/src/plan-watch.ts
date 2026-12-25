@@ -6,6 +6,10 @@ import { normalizeBuilding, type Building } from "./model.ts";
 import { composeSite } from "./site.ts";
 import type { HomeAssistant } from "./types.ts";
 
+/** A plan that failed to load is asked for again, this often and this far apart (#1447). */
+const RETRIES = 5;
+const RETRY_MS = 3000;
+
 /** What the watch needs of the controller: the plans and the one shown. */
 interface Shown {
   plans: PlanEntry[];
@@ -31,14 +35,17 @@ export class OtherPlans {
     const key = `${shown.planId}|${ids.join(",")}`;
     if (!hass || key === this.watched) return;
     this.watched = key;
-    const load = (id: string) =>
+    const load = (id: string, tries = 0): Promise<void> =>
       fetchBuilding(hass, id).then(
         (res) => {
           if (!shown.plans.some((p) => p.id === id) || id === shown.planId) return;
           this.others = new Map(this.others).set(id, normalizeBuilding(res.building));
           this.host.requestUpdate();
         },
-        () => undefined,
+        // a page that starts while the connection settles: asked again, else the property would miss a building
+        () => {
+          if (tries < RETRIES) setTimeout(() => this.watched === key && void load(id, tries + 1), RETRY_MS);
+        },
       );
     this.others = new Map([...this.others].filter(([id]) => ids.includes(id)));
     for (const id of ids) void load(id);

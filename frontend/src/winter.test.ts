@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setPacks } from "./packs.ts";
 import { emptyBuilding, newFloor, type Building } from "./model.ts";
-import { fireworkNow, lawnSnow, roofLightsOn, snowLevel } from "./winter.ts";
+import { fireworkNow, lastSnowfall, lawnSnow, loadSnowHistory, roofLightsOn, snowLevel } from "./winter.ts";
 import type { HomeAssistant } from "./types.ts";
 
 // the pack unlocks the feature
@@ -51,4 +51,32 @@ test("winter: the firework flies from a minute before midnight on New Year's Eve
     [false, true, true, false],
   );
   assert.equal(fireworkNow(plan({ firework: false }), new Date(2027, 0, 1, 0, 1)), false);
+});
+
+test("winter: when it last snowed comes from the weather entity's history, the same on every device (#1322)", async () => {
+  const t0 = new Date(2026, 11, 10, 8).getTime();
+  const at = (h: number) => (t0 + h * 3600_000) / 1000;
+  // snow from 02:00 to 05:00, cloudy since; a snowfall still going on ends "now"
+  const rows = [{ s: "cloudy", lu: at(-30) }, { s: "snowy", lu: at(-6) }, { s: "cloudy", lu: at(-3) }];
+  assert.equal(lastSnowfall(rows, t0), t0 - 3 * 3600_000);
+  assert.equal(lastSnowfall([{ s: "snowy-rainy", lu: at(-1) }], t0), t0);
+  assert.equal(lastSnowfall([{ s: "sunny", lu: at(-1) }], t0), 0);
+
+  const calls: unknown[] = [];
+  const frozen = { ...hass({ "weather.snow": { state: "cloudy", attributes: { temperature: -2 } } }), callWS: async (m: unknown) => (calls.push(m), { "weather.snow": rows }) };
+  // this device never saw the snowfall (an empty memory): without the history there is no snow …
+  assert.equal(snowLevel(frozen as never, plan(), "weather.snow", t0, memory()), 0);
+  assert.equal(await loadSnowHistory(frozen as never, "weather.snow", t0), true);
+  // … with it the snow lies here as on the tablet that was on all night
+  assert.equal(snowLevel(frozen as never, plan(), "weather.snow", t0, memory()), 1);
+  // asked once an hour at most
+  assert.equal(await loadSnowHistory(frozen as never, "weather.snow", t0 + 60_000), false);
+  assert.equal(calls.length, 1);
+  // a device that remembers snow of its own follows the history too: none in it, no snow
+  const none = { ...hass({ "weather.other": { state: "cloudy", attributes: { temperature: -2 } } }), callWS: async () => ({ "weather.other": [{ s: "cloudy", lu: at(-30) }] }) };
+  const mine = memory();
+  mine.setItem("neonplan3d.winter_last_snow", String(t0 - 3600_000));
+  assert.equal(snowLevel(none as never, plan(), "weather.other", t0, mine), 1);
+  await loadSnowHistory(none as never, "weather.other", t0);
+  assert.equal(snowLevel(none as never, plan(), "weather.other", t0, mine), 0);
 });

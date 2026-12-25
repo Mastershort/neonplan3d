@@ -4,6 +4,305 @@ All notable changes to NeonPlan 3D. The full notes in German and English are on 
 [releases page](https://github.com/Mastershort/neonplan3d/releases). Ideas and votes:
 [Discussions → Ideas](https://github.com/Mastershort/neonplan3d/discussions/categories/ideas).
 
+## 4.3.1
+
+Plan pictures that are easier to trace: paste, check the scale in both directions, straighten a photo taken at an angle. Plus a dozen fixes from your reports: large plans save again, time travel on tablets, winder stairs, raised decks and the phone view.
+
+### New
+- **Editor: a plan picture can be pasted or dropped.** Under *Template (floor plan picture)* a picture still comes in by *Choose image*; now a screenshot can also be pasted with Ctrl+V and a picture file dropped anywhere on the editor. An existing template is only replaced after a question.
+- **Editor: a second measured stretch finds a stretched picture.** After *Scale with ruler*, a second stretch across the first one checks the picture: if across and down differ (a scan, a squeezed PDF page), NeonPlan says by how much and *Correct the picture* redraws it with its true proportions, so both stretches fit.
+- **Editor: a plan photographed at an angle is pulled straight.** *Straighten a photo taken at an angle*: tap the four corners of the sheet, the frame shows what is kept, and the sheet becomes a flat, right-angled picture to trace.
+
+### Changed
+- **Free trial: a furniture workshop kit running as a preview cannot change the plan.** The kits already kept to this themselves; NeonPlan now makes sure of it in its module loader as well, whatever a module's code does.
+
+### Fixed
+- **Saving failed with "Connection lost" once a plan grew beyond 4 MiB.** Home Assistant takes no more than that in one message, and the plan was sent in one. A large plan is now sent in pieces and put together, checked and saved in Home Assistant as before, including the check that it was not saved elsewhere meanwhile (#1482).
+- **Editor: drawing a roof section removed the house's roof.** On an automatic roof (gable, flat) the first section drawn by hand left only that section, and solar fields lost the roof side they lay on. The roof standing there is now turned into its sections first and the fields stay on it; the same when switching to roof sections by the button (#1484).
+- **Time travel: the slider was hard to grab on a tablet.** A drag that began on one of the event dots was ignored, and a busy day is full of them: it now moves the slider once the finger moves, while a tap or a long press on a dot works as before. The touch area is taller than the track, and the playhead no longer jumps back under the finger on slow devices (#1474).
+- **3D view: a raised terrace was missing from below.** A terrace or another flat area lifted above the ground (a deck on posts) had no underside, so it could not be seen from a basement window or from under it, while its railing and steps were there. It has an underside now; areas lying on the ground are unchanged (#1490).
+- **3D view: a soft shadow floated above a wall in a lowered garden.** A piece standing by itself on ground lower than the floor (a retaining wall on a lawn set 1.9 m down) left its soft shadow at floor level, while a piece lowered by hand took it along since 4.2.0. Both now have it at their foot (#1461, reported by daene85).
+- **3D view: a winder stair cut a jagged hole into the floor above.** The opening of a stair with turned treads (a U-stair with winders from the stairs pack) was put together from the treads' rectangles, so it showed points and gaps along its edge, and on a resized stair the treads in it turned differently than on the stair itself. The turned treads now open the floor as one smooth outline inside the stair, turned the way the stair draws them (reported by skywalker0403).
+- **Haushalt Pro: a washer flipped between running and finished.** An appliance behind a smart plug counted as finished the moment its power fell to standby, so a washer that soaks or a dryer that cools in the middle of its programme showed "finished" and then ran on. A programme now counts as ended when the appliance has stayed still for three minutes (reported by Klaus on Discord).
+- **Phone view: an announcement into a room opened underneath the room's sheet.** A module's window for the open room (an announcement) lay under the room sheet, which had to be closed first. Where the room panel is a sheet at the bottom (phones, portrait tablets) it now gives way to that window (#1493, reported by frops83).
+- **Phone view: module windows and the camera wall could not be reached.** What modules put into the star menu (an announcement to where someone is, the leave check) was missing, as the phone view has no star: it is listed under *More* now. A phone card with *Cameras* switched on shows the camera wall under *More* as well (#1493).
+- **Module warnings came late or not at all.** A warning that counts minutes (a window open for 10 minutes while the heating runs) was only looked at when some device changed its state, so the room started to pulse minutes late or not before the window was shut again. While a window is open, the warnings are now looked at once a minute (#1243, reported by skywalker0403).
+- **Auto quality: a slow device kept the full pace until the next reload.** When *Auto* found a device slow and went to the tablet level in the middle of a session, the card around the view was not told and kept the full level's pace for measured values, time travel and stills until the page was loaded again. It follows at once now (#1491, reported by PohpeDJH).
+- **A blind showed its position with decimals.** A blind that reports fractions showed them (37.4285 %) on its marker, in its menu and in the swipe bubble. Whole per cent now (reported by Frank1961-2).
+
+## 4.3.0
+
+Your own furniture: the furniture workshop takes 3D models of your own (GLB files) – a thank-you to everyone with the Supporter Pass, who wished for it most. For everyone: furniture that snaps to its neighbours, tall pieces that stay whole in the cut view, and fixes from your reports.
+
+### New
+- **Furniture workshop: own models (Supporter Pass, beta).** The new workshop kit *Own models* loads a 3D model as a GLB file, makes it light enough for wall tablets (about 3,000 triangles instead of hundreds of thousands) and puts it into your plan as a piece of furniture, in the file's colours or in those of your style. The file is read in the browser and does not leave your computer. All your models are kept in one overview with preview pictures. It comes with the Supporter Pass and needs NeonPlan 4.3.
+- **Furniture snaps to its neighbours:** a piece you drag sits flush against the one beside it, without a gap or an overlap, or in line with it, as soon as a side comes within a few centimetres. It works for pieces standing square to the plan; Alt moves freely, as with the wall snap. Idea from Hnners' fork.
+- **Keep whole in the cut view:** a tick in the form of a piece taller than the cut height. A tall wardrobe or a stair is then not cut off with the walls. Off by default, so nothing changes in existing plans. Idea from Hnners' fork.
+- **Packs and modules: free shapes.** A part of a pack item can be a free shape of points and triangles (`mesh`) besides boxes, cylinders, lofts and outlines; an item holds at most 12,000 triangles. Outlines follow its creases.
+
+### Improved
+- **Furniture workshop: small pieces fill the preview.** The 3D preview of a workshop page comes as close as its piece is small (a vase, a lamp), instead of showing it as a dot from 8 metres away. It keeps the angle you turned it to.
+
+### Fixed
+- **Turned stair treads ran through the walls:** in a pack item placed at another shape than its own (a U-stair made wider and much shorter, for example), parts set at an angle – the winder treads of a turn – kept their own length and stuck out of the footprint, through the room walls. They are now stretched and squeezed with the item and stay inside it (#1462, thanks adegruijl).
+- **Water in the bathtub and washbasin flickered white:** in the homely styles the water surface lay level with the white top beneath it, so patches of it turned white as the view turned. The water now stands a few millimetres higher (#1465, thanks chrisboyle).
+- **An own floor colour changed the floor's structure:** in the homely styles the planks, tile joints or fine grain of a floor were read from its colour, so a room painted dark lost its planks or tiles and looked like carpet. A room's floor now takes its structure from its covering, and the colour only tints it. Floors without an own colour look as before (#1466, thanks daene85).
+
+## 4.2.0
+
+Plan on two screens: the editor on one, your house in 3D in a window of its own on the other. Plus roof and floor colours, an own tap per device on a card, and fixes from your reports.
+
+### New
+- **3D in its own window, for a second screen:** in the editor, **3D in its own window** (next to 3D beside) opens the 3D view in a browser window of its own, with a full-screen button and the choice between tall walls and the cut; it shows only the house, without Home Assistant's sidebar. Every change in the plan shows there at once, even before saving; what you choose in the plan is marked there without moving the camera, and items and devices can be tapped and dragged there too. Nothing changes for anyone who does not open it.
+- **An own tap and long press per device on a card:** `device_actions` in the card's YAML gives a device its own action for a tap or a long press – open a dashboard, the details of another entity, a service, a DOM event, or nothing at all. Left out, everything stays as it was (#1227, thanks bpaludo; wish #1172).
+- **Robot vacuums that clean by area:** a robot whose rooms are mapped to Home Assistant areas can be a room's cleaning itself; it then cleans the room's area (room panel and voice). When a robot is mapped to the room's area and the field is empty, the editor suggests it; a choice already made is never changed (#1209, thanks bscholer).
+- **Traditional Chinese:** NeonPlan now speaks Traditional Chinese (zh-Hant, also for Taiwan, Hong Kong and Macau) instead of showing the Simplified texts (#1279, thanks ZiegerJheng).
+- **The panel opens where you left it:** each device remembers the floor plan or the property view it showed last (a link still comes first), and in the phone view the floor plans and the property are chosen under More (#1447, thanks ManuelHecht).
+- **Motion sensors send out waves:** a motion, occupancy or presence sensor no longer glows like a lamp while it senses someone; waves run out from its symbol instead (a steady ring on the tablet quality level). Idea from vinimeca, voted in discussion #886.
+- **"Ask before switching" for roof window blinds:** like a wall window's blind, a roof window's blind can ask first in the quick menu and the room panel, and a swipe on its marker no longer moves it (discussion #1425).
+- **Roof and floor colours:** in the homely styles the roof takes a colour of its own (⚙ Settings → 🎨 Styles → Roof, next to the facade), and every room can colour its floor over its material, with the material's pattern still showing (room form → Floor colour). Gables now take the facade colour too. The neon look is unchanged. Wished for in discussions #1108, #1211, #1343, #1278 and #1091.
+
+### Fixed
+- **Dormer front stayed dark:** the front and sides of a dormer did not turn to glass like the outer walls when facing the camera, so its window showed no room behind it. They now fade like the other outer walls (#1431, thanks pzehnter-lab).
+- **Gutter line through an Erker:** where a flat-roofed Erker juts out of a sloped roof, the main roof's eave line and edge strip ran straight through it. They now stop at the Erker on both sides (#1385, thanks RobertSorgenfrei).
+- **Editor stopped with "Maximum call stack size exceeded":** a solar field with an enormous number of modules (from a plan made elsewhere) overflowed the stack each time it was drawn. A field now keeps at most 40 rows of 60 modules wherever it comes from, as the form already allowed.
+- **The property missed a building after a restart:** a floor plan that failed to load while the page started (the connection still settling) was not asked for again, so the property view could stay without it. It is now asked again up to five times (#1447, thanks ManuelHecht).
+- **Shadow floating above a sunken piece:** a piece set below the floor (a podium used as a retaining wall in the garden, for example) left its soft shadow at floor level, hanging in the air above it. The shadow now lies where the piece stands (#1461, thanks daene85).
+- **Modules during the time travel:** a module that had to load while the time travel ran (the picture frames, for example) did not load until it ended – the time travel's read-only Home Assistant refused to hand out module code. Reading a module's code is allowed now.
+
+### Changed
+- **Slovak and Chinese texts:** Slovak corrections and the Slovak texts for the actions (#1418, thanks Bearstorm), and the Simplified Chinese text for "Reload screens" (#1414, thanks felix-windsor).
+- **Manual:** at the Tablet quality level the 3D view draws no camera fields of view; High shows them again (#1437, thanks fischerbe).
+- **For modules:** a module may now bring the time travel. When one does, it starts in place of the built-in time travel; when it is missing or fails to start, the built-in one runs as before, so nothing changes for anyone. A module may also bring the live screens (the app's colour and cover on a TV, picture rules): the 3D view asks it what a screen shows, and when it is missing, throws or answers out of shape the built-in live screens answer instead. The browser console (F12) tells once per page when the time travel or the live screens come from a module.
+- **Help improve NeonPlan:** the optional diagnostics also tell, for packs with a module, their release and whether an admin approved the code.
+- **The 3D view loads a little less at start:** the walk through the house, the winter parts (snow, fairy lights, firework) and the pool water now load the first time a house needs them.
+- **NeonPlan has its own forum:** questions and ideas now go to the [NeonPlan Community](https://community.neonplan.app) – answers stay findable, the solution is marked, ideas can be voted on, and English and German posts are translated automatically. The help buttons in the editor and on the Extensions page, the README, the manual and the issue chooser point there. Bugs still go to GitHub issues.
+
+## 4.1.2
+
+Four fixes: the wall tablet keeps the floor you tapped, set points stay out of room temperatures, blue and violet keep their colour, and inner doors no longer count as open to the outside.
+
+### Fixed
+- **Wall tablet jumped back after waking:** since 4.0.8 the card shows the house at once after the screen woke, but Home Assistant can rebuild the dashboard more than once then – each time with a new card that started over from its start view, so a floor tapped in between was lost and a tap could seem to do nothing. A card put up by such a rebuild now carries on with the floor and room of the card it replaces (#1386, thanks skywalker0403 and LortusX).
+- **Room temperature mixed with the set point:** KNX gives a room's set point as a temperature sensor of its area, so the automatic room climate showed the mean of actual and set temperature. Sensors named as a set point (Soll…, setpoint, target) no longer count automatically; chosen by hand in the room they still do (#1433, thanks cb85de).
+- **Blue and violet finishes came out teal:** to stay out of the homely styles' rule that greys the neon look's dark navy leftovers, a dark blue or violet finish was given a lot of green. Violet is now left out of that rule and keeps its exact colour, and a deep blue only gets the smallest nudge out of it, so it stays blue (#1429, thanks AxelBlomTH).
+- **An inner door counted as open to the outside:** the leave check listed a bedroom door left open, and the window watch warned of the cold about a sliding door between the living room and the conservatory. NeonPlan now tells modules whether a door or window leads outside (in an outer wall, or a free wall with rooms on one side only); both modules use it from their next release (#1440, thanks TRusselo; #1439, thanks kex75).
+
+### For modules
+- Each opening from `host.openings()` carries `exterior` (false between two rooms); missing on older versions, so a module treats it as outside.
+
+## 4.1.1
+
+The trial card now shows right after the update – plus two fixes.
+
+### Fixed
+- **Trial card missing after the update to 4.1:** the extensions page shows what the last daily check with the shop brought, and that check waited up to a day after the update – so the trial was not offered yet. A shop answer from before 4.1 is now renewed a few minutes after the start, and the card appears at once. Already on 4.1.0? Tap *Check now* next to your key. Without a connected key the box *Free customer account* now also mentions the trial.
+- **Walls under a flat or parapet roof:** where such a roof lies lower than the floor's ceiling, the walls under it ended 14 cm below the roof and a strip of air showed between wall and roof. They now reach up to the roof slab (#1404, thanks murilokasper).
+- **Time travel showed 0 W at night:** a meter whose name contains "Standort" (the site, as Tesla and some inverters name their grid sensor) was taken for a place and left out of the past, so without sun and battery the house's consumption dropped to 0. A sensor with a unit or a state class now always counts as a meter (#1406, thanks 1970lexi; cause found by vavallee).
+
+## 4.1.0
+
+Try all extensions free for 7 days – started in NeonPlan, without payment details.
+
+### New
+- **7-day trial of all extensions:** every customer account that lacks an extension finds a card on the extensions page; *Start the trial* installs every Pro add-on and module it does not own for 7 days (bought ones are never touched) (no payment details, no automatic payment, once per account and installation). The furniture workshop's kits come as a preview (build and look, no saving), furniture packs are not part of it. During the trial the page shows the days left and marks each extension from it with *Trial*; a short note shows once two days before the end and once after it. When it ends the trial extensions go away by themselves – settings and plans stay. Tapping a locked Pro feature offers the trial first (needs the shop's matching update).
+- For packs: a signed pack may carry `valid_until` (it is not loaded after that moment and is removed; an expired pack is refused on install and import) and `preview`; a module reads the latter as `host.preview`, and the editor marks a preview module's pages.
+
+### Fixed
+- **Zoom style with the map's surroundings:** with the map ground on, walls and furniture stayed in the neon look when zooming in; now the whole house turns homely (#1372, thanks blitzwurst).
+- **Zoom style and own colours:** a part with a finish of its own (like a red gaming chair's cover in black) no longer shows its stock colour while the looks blend (#1250, thanks daene85).
+- **Smart plug with a power sensor:** a built-in microwave, oven tall unit, AV receiver, water pump, integrated dishwasher and hot water tank now light their display and count as running by the watts, not by the plug being on (#1233, thanks daene85).
+- **Locating and presence sensors:** a door in the plan with a contact that stays closed now blocks the way between its two rooms, so a sensor on the other side no longer moves anyone through it; the motion detection of a camera (e.g. Frigate `_motion`) no longer moves people at all – person detection and real presence sensors still do. Open the locating setup once after the update so it learns the doors' contacts (thanks to a user's detailed report).
+- **Style in the editor:** a style picked under *Settings → Styles* is now kept for the editor on this device; before, it was only a preview and the editor came back in Neon (#1187, thanks l-vizz).
+
+## 4.0.9
+
+The furniture workshop's kits show up for everyone now: in the extensions list they are marked "Only with the Supporter Pass" and lead to the pass.
+
+### Changed
+- **Kits of the furniture workshop in the extensions list:** the stair and kitchen kits are not sold on their own – they come with the Supporter Pass. NeonPlan now shows them under *For you in the shop* and on a locked kit with "Only with the Supporter Pass" and a link to the pass instead of a price (needs the shop's matching update, which follows with this version).
+
+## 4.0.8
+
+The furniture workshop gets its second kit: a kitchen kit, planned unit by unit like in a kitchen planner – exclusive to Supporter Pass holders, as a beta. Plus a round of fixes.
+
+### New
+- **Furniture workshop: Kitchen kit (supporter beta):** a line, L or U kitchen with or without an island starts as a proposal with sink, hob, dishwasher, tall and wall units. Each run is then shown from the front like the wall view: tap a unit to change type, width, front, colour and handle, move, duplicate, delete or insert units – about 30 unit types in the usual widths. Wall units stay out of the way of windows, the hob keeps its distance from corners, and a linked cooker makes the hob glow. Like the stair kit it comes only with the Supporter Pass.
+- For modules: a page field a module draws itself, a look select in the page's 3D preview, and cooking zones marked to glow at any height.
+
+### Fixed
+- **Reolink and other cameras could not be picked for a camera model:** since 4.0.6 a misplaced bracket filtered every camera entity out of the model's *Device* field, so the live director offered none (#1395, reported by Mcoolen101 and skywalker0403; #1325, reported by Majomat0807).
+- **A smart display glowed while its media player was idle:** a screen now lights while it plays, pauses, buffers or reports on; idle stays dark – except on players that say they are a TV, whose home screen reports idle (#1417, reported by chrisboyle).
+- **"Loading" after a wall tablet's screen woke:** when Home Assistant rebuilds the dashboard, a new card now shows the house the page already had at once and only checks it is current – most noticeable with card templates (#1386, reported by skywalker0403 and LortusX).
+- **The phone's blinds page missed blinds linked to a window by hand** (#1361, reported by Vicente-Ch).
+- **Fairy lights along a dormer inside the main roof:** a dormer's edges that run on inside the main roof stay dark now (#1315, reported by Atomiiik).
+- **Fairy lights went round a rectangle** on a flat roof shaped from the floor's outline; they now follow its real outline (#1390, reported by BudBundi).
+- **A slider in a device's menu over the 3D view turned the house** (#1405).
+
+## 4.0.7
+
+The furniture workshop: a page of its own to build furniture with a 3D view beside its form – the first kit is the stair kit, as a beta for supporters first.
+
+### New
+- **Furniture workshop (supporter beta):** the module "Furniture workshop: Stair kit" builds stairs to measure – straight, L and U shapes, winders, landings, space-saving and spiral stairs – on a page of its own under *Settings → Extensions*, with the stair in 3D beside the form that stays while you change it. Finished stairs appear in the furniture library under the new section *My furniture*, ready to place, also more than once; a change in the workshop applies to every copy in the plan.
+- For modules: a settings page of their own with a 3D preview and text fields, entries under *My furniture*, and a new kind of part – a polygon pushed along an axis (a plate of any outline, or a side view pushed across), drawn as one closed piece instead of layers of boxes.
+
+### Changed
+- **The editor and the card's visual editor load faster:** they take their texts from NeonPlan's main part, which is always there before them, instead of bringing a second copy – the editor is 141 KB smaller, the card's editor 196 KB → 55 KB, and a language file is fetched once.
+
+### Fixed
+- **Fairy lights hung in the air over the house** when the view came close: the roof fades out then, but its fairy lights and its snow stayed, floating in the roof's shape. They now fade with the roof (#1315, reported by Atomiiik).
+
+## 4.0.6
+
+A fix round with one new touch: a neon sign can show a value, a flat roof drawn on the floor's outline closes cleanly, fairy lights stay out from under other roofs, and a wall tablet waking up no longer builds the house again.
+
+### New
+- **A neon sign can show a value:** pick an entity under *Show the value of* and its value stands behind the sign's text – or where the text says `{}`, for example "Diesel {}" for a fuel price or the temperature outside. A sign without one stays as it was.
+- Plans can carry furniture of their own, made by modules; their openings into the floor above follow their real shape, and their size stays as the module made it (no size fields or handles for them). A module can offer entries in the furniture library, and a pack's plan symbol can draw a line strong like the arrow of the built-in stairs.
+
+### Changed
+- **A walk through the house starts looking across its room,** not out of it through a terrace door.
+
+### Fixed
+- **A wall stood up through a free-shaped flat roof:** a flat roof that took the floor's outline ends exactly on the outer wall faces, and a wall on that edge counted as beside the roof, so it rose through it with a slanting top. The roof now covers its own edge (#1389, reported by rolandarends; the same cause as the slanting wall under a higher parapet roof in #1355, reported by murilokasper).
+- **A balcony had a railing on all four sides** when the house behind it was two rooms, or a room and a covered patio: the railing was left out only where the middle of the back edge met a room. Now the whole edge counts – along rooms, inside them, or along a terrace or pergola – and a balcony standing on a terrace keeps its railing (#1393, reported by heger01).
+- **A camera model from the library could not be linked to a camera,** so the live director offered no camera at the door: its *Device* field listed no cameras. A camera or doorbell model now takes a Home Assistant camera there and becomes that camera's look – placed, with field of view and live director, as if the camera had been placed first. The live director also says that only placed cameras are listed (#1395, reported by Mcoolen101 and skywalker0403; #1325, reported by Majomat0807).
+- **Fairy lights on the roof hung where one roof runs under another** – along a dormer's edges inside the main roof, on the eave of a wing under the roof it meets. No bulb hangs any more where another roof is above the spot (#1315, reported by Atomiiik).
+- **"Take the floor's outline" did nothing for a flat roof** when a room has sides left open, such as a carport beside a garage: the walls did not close, so there was no outline. Open sides now count like walls for it (#1390, reported by BudBundi).
+- **A wall tablet showed "Loading" after its screen timeout** and put the house up anew for seconds each time the page came back. A plan that has not changed meanwhile is now kept as it is; one saved elsewhere is still taken (#1386, reported by skywalker0403).
+
+## 4.0.5
+
+A fix round: locating hears a Bluetooth stick plugged into the Home Assistant machine, dormers meet the roof in clean valleys, snow lies the same on every device, the editor stays quick with large lawns, and the library offers the bundle only for packs that are in it.
+
+### Fixed
+- **Locating reported "not heard" with a local Bluetooth adapter:** a USB stick or the built-in Bluetooth of the machine Home Assistant runs on keeps no timestamp per address, so everything it heard was skipped – only proxies and Shelly devices were read. The time now comes from Home Assistant's last record of the address when that record is the adapter's own (#1365, found with its cause by niaws).
+- **Snow lay on one device and not on another:** when it last snowed was remembered by each device for itself, so a tablet that showed NeonPlan during the snowfall kept its snow for days while the phone had none, and the memory went on under another weather entity. It now comes from Home Assistant's history of the weather entity – the same on every device (#1322, reported by PetrMa; #1380, reported by skywalker0403).
+- **"Room on its own" kept the roof over the room** when the room is on the top floor or the house has one storey (phone view and cards showing a single room); a view of some rooms only now shows no roof.
+- **A room door turned into a front door in a view of a single room:** with the neighbour room hidden its wall counted as an outer wall. A door between two rooms stays a room door (#1379, reported by rolandarends).
+- **Every picture in the furniture library stood on its head** on some browsers and graphics drivers, which hand a WebGL picture over with its rows from the bottom. The pictures are checked once and turned the right way up (#1370, reported by Orama1337).
+- **The library offered the bundle under a locked item of a pack the bundle does not hold** (newer packs such as Homelab). The bundle is only named for packs that are in it.
+- **A dormer's roof ran on inside the main roof,** and the slope under it was cut in a saw-tooth: a dormer or a lower cross gable now meets the slope like two wings – each keeps only what shows above the other, with a valley line where they meet, and nothing of the dormer hangs under the slope into the room. A lower roof drawn under a higher one (a garage's hip under the house's gable) no longer keeps its eave strip under that roof (#1315, reported by Atomiiik and johnlaur).
+- **Moving anything in the editor took seconds with large lawns** ("3D beside" open): the light of the lamps was worked out on a grid over the whole lawns, hundreds of thousands of cells nothing ever lights, at every change. The ground outside now takes light only near the house and near what stands on it, and a lamp is weighed only where its light arrives (#1330, reported by Smartzhang-github).
+- **Energy Pro showed "0 kWh today, peak 8 W"** for a plant whose sensors report in kW: today's statistics are now read in watts whatever the sensors' unit (#1376, reported by 1970lexi).
+- **An awning left on "Automatic" did not move in 3D:** the editor named the cover it found and a tap worked it, but the awning stood still. It follows that cover now.
+- **Locating, step 3:** with many devices the row "I am carrying" ran off to the side; it wraps now.
+- **"Error creating WebGL context"** now says what it is and what helps: the browser is providing no 3D graphics, the plan is fine (#1377).
+
+## 4.0.4
+
+A fix round: picture frames keep their photos for good, floors move up and down the house, a lawn in a garden drawn as a room stays green, and the live director finds its way back.
+
+### Changed
+- **The manual links lead to neonplan.app:** the links to the manual in NeonPlan (extensions page, Pro add-ons, locating), in the integration's entry and in the README now open the manual on neonplan.app, where it is built from the repository with every release.
+
+### Fixed
+- **A lawn turned to paving from a distance** when the garden was also drawn as a room: the room's floor is drawn with a depth bias of its own, and in the house and floor view that bias put it over a lawn, a path or a terrace lying only millimetres above it – close up the lawn was green again. Flat outdoor areas lying on a room's floor are now drawn in the floors' own layer and stay on top at any distance (#1336, reported by chrisns).
+- **"Move up" and "Move down" did nothing to a floor:** they swapped the floors in the list only, while the house stands by the floors' heights above the ground – nothing moved in 3D or in the floor bar. A floor now swaps places in height with its neighbour, and a floor left hanging in the air after the one below was deleted comes down onto the next one. A new floor linked to a Home Assistant floor whose level is above all others goes on top of the house, whatever the storeys below measure (#1352, reported by phans1314).
+- **A digital picture frame still lost its photos at a restart:** 4.0.3 kept the photos of the built-in field, but the picture frames module holds its photos with the item in its own place, and those were still cleared away as unused. Pictures a module keeps with an item, an outdoor area or the house now count as used; photos already lost have to be uploaded once more (#1327, reported by digiart2307).
+- **The live director stayed in a camera's seat instead of going back** (Camera Cockpit): when the next event came while the view was still flying back from a camera – a motion sensor that fires again – it remembered the camera's own seat as the place to return to, and the view ended there without the picture. The place to go back to is now kept until the view has arrived, and a look through a camera opened by hand returns to where it came from (#1348, reported by Kelthizar).
+
+## 4.0.3
+
+A fix round with one new switch: a garden around the house no longer takes the house's devices, picture frames keep their photos over a restart, dormers and snow stay out of the rooms, and a card can be set to only look.
+
+### New
+- **View only, for wall tablets:** a card with `view_only: true` (card editor: *View only*) shows everything but switches nothing – a touch cannot turn a lamp on or off by accident, the room panel shows its controls locked. Off by default; Home Assistant's own details dialog is not part of the card and stays as it is.
+- **A flight through the house says what it is looking at:** when a module flies from one open window or lamp to the next, each stop's words now stand in the picture with its number ("2 / 5") – in a large house the flight alone does not tell which window it is. The view also stands farther back and higher, so the room around a window shows which one it is, and in a shallow room it no longer looks at the back of the opposite wall.
+
+### Fixed
+- **Stairs from the stairs pack came 3.8 m tall** whatever the storey. Placed anew, they now reach exactly to the next floor, like the built-in stairs; stairs already in the plan keep the height they have (#1229, reported by skywalker0403).
+- **A card's start view for a screen held upright did nothing in a plan with one floor:** turning the tablet (or changing `start_view`) moved the camera only in the house view, and a plan with a single floor always shows that floor. It now applies there too, as long as no room is open (#1321, reported by bpaludo).
+- **A garden drawn around the whole house took the house's devices for its own:** its room panel listed lamps, thermostats and sensors of the rooms inside it, and its "everything off" would have switched them. A device now belongs to the innermost room or area it stands in; a room drawn inside another keeps its devices to itself in the same way (#1332).
+- **A digital picture frame lost its uploaded photos at the next restart of Home Assistant:** the frame stayed grey. Stored photos of a frame were not counted as used and were cleared away at start. They stay now; photos already lost have to be uploaded once more (#1327).
+- **An interior wall jumped by half its thickness at a junction** when it ran on in line with an outer wall: only its first stretch stood flush with the outer wall, the next one in the middle again – a corner that is not there, plain to see where the rooms beside it are open to each other. The whole run now stands on the same side (#1326).
+- **A dormer's side walls hung over the bed as slanting triangles** in the floor and room view, where the slope around them is gone. They now show there only where they stand on the floor like walls (a bay); a dormer high up on the slope keeps its window, and its cheeks come back with the roof (#1315).
+- **Snow on the roof showed inside the rooms under a dormer** as slanting white planes: it lay on the whole slope, also under the dormer, and on the part of the dormer's roof that runs on inside the main roof. No snow lies any more where another roof face is above the spot (#1324).
+- **A heating valve was taken for a window sensor:** a window without a sensor of its own takes a contact of its room's area by itself, and a valve or actuator that reports "opening" was one of them – the window stood open in 3D whenever the room heated, and the window watch warned of heating with a window open in a house without a single window sensor. Valves and actuators are left out of that; chosen by hand they still work (#1339).
+
+## 4.0.2
+
+Another fix round: dormers no longer stand in the room below, a garage roof stops at the house wall, the surroundings from the map lie on solid ground, and a card can have its own start view for a screen held upright.
+
+### New
+- **A start view for a screen held upright:** a card may have a second start view, `start_view_portrait`, beside `start_view`. Turning the tablet moves the house view to the one that fits; without the line nothing changes (idea and proposal: bpaludo, #1228).
+
+### Fixed
+- **A camera's view cone over a small step in the ground** – a terrace a few centimetres above the lawn, a path beside a bed – showed a jagged pale strip along that edge: the cone ran slanting through the step. It is now cut along the edge and lies flat on each side (#1115, reported by RobertSorgenfrei).
+- **A low roof beside a higher storey ran on through the house** – a garage's roof next to the upper floor, say: as soon as its width lay within the length of the roof above, it was taken for a wing of that roof, drawn on to its ridge line and lost its overhang. A roof whose ridge stays below the other roof's eave now ends at the wall under it (#1280, reported by TRusselo).
+- **A hedge, fence or pergola lifted by a height offset** grew into a solid block down to the ground since 4.0.1. Lifted by hand it keeps its underside where it was put; only standing on the ground it reaches into a falling lawn (#1303, reported by murilokasper).
+- **A door in a free wall along the house's outside** swung and hung the other way round in the plan than in 3D when the wall was drawn with the rooms on its right: 3D takes the side with the rooms as inside, the plan took the side as drawn. The plan (and the camera spot of the lock) now agree with 3D (#1225, reported by Atomiiik).
+- **A wall painted dark blue turned grey** in the homely styles, or grey in a band where it is shaded (`#254369`, say): a rule that turns dark navy leftovers of the neon look neutral took the wall's own colour for one. Walls are left out of it (#1306, reported by AxelBlomTH).
+- **A thin line across the whole 3D picture** under the real sky, most visible at night: the sky above the horizon and the haze below it are two fills, and where they met between two pixels the background showed through. They now meet on a whole pixel (#1305, reported by murilokasper).
+- **A towel radiator from the bath pack** glowed only as a narrow strip on its top with a "state from" entity, and not at all on a switch alone. It now glows warm on the wall behind it, all over – with either (#1311, reported by milandrzej). Other flat pack items on the wall glow behind them too instead of on their top edge.
+- **Full screen on a phone:** a card in the phone view has no full-screen button, but while the page loaded it showed for a moment – tapped then, there was no way back. In full screen the button now stays there too (#1261, reported by 1970lexi).
+- **A robot vacuum with maps of several floors** drove its lanes on its dock's floor while it cleaned on another one. It now cleans on the floor of the room it reports – unless that floor has a dock of its own for the same vacuum (idea and proposal: akobza, #1132).
+- **A robot vacuum in a U- or L-shaped room** drove straight through the wall to its first lane when 3D opened while it cleaned. It now appears at the lane, as a robot reported in another room does (idea and proposal: bscholer, #1210).
+- **A dormer's side walls stood in the room below** as dark slabs, through the bed, when the dormer is wider or deeper than the room's bay under it: they were built from the roof's base up. They now stand on the slope, as on a real house (#1315, reported by Atomiiik).
+- **A room listed the power of another room's lamp** – the bathroom lamp's meter in the office and the hallways: with several lamps on one device (an actuator with many channels) and PowerCalc meters named after the lamps' names, every lamp drawn as furniture took the device's first meter. Each lamp now takes the meter that carries its name, and none when it has none of its own (#743, reported by daene85).
+- **A long press on an add-on's marker** (the heat pump's status, say) opened Home Assistant's details for `module:…`, an entity that does not exist. It now does what a tap does (#1314, reported by Atomiiik).
+- **The sky showed through the ground of the surroundings** in the homely styles, wherever the map knows no area between streets and lawns – blue by day, pink in the evening. A plain ground now lies under the whole map; it leaves out what the plan draws below the ground (a pool, a lowered drive, the floors below). The neon looks keep their grid (#1320, reported by MarkTu75).
+- **Slovak:** 25 texts corrected – grammar, typing errors and the informal address throughout (Bearstorm, #1100).
+- **A terraced house and the surroundings from the map:** the map often keeps the whole row as one building, which NeonPlan hides as your own house – so the row was missing, and shown by hand (⚙ Settings → Surroundings → Show and hide houses) it stood as a block through the house. Shown by hand, it now leaves out what the plan builds there: the neighbours' houses stand to the left and right of yours. Nothing changes unless you tap it.
+
+## 4.0.1
+
+A fix round after 4.0: the phone's list no longer calls a closed garage door open, a second plan stops flooding the log, and thin things on the wall are as thin as the plan says.
+
+### Fixed
+- **A closed garage door counted as open** in the phone's list "What is going on?" – its reading says how far the door is *down*, and it was read the other way round, so every closed garage door stood in the list and an open one did not (#1261, #1276, reported by Atomiiik, beta-j, Skeletitor and murilokasper).
+- **A view of a second plan flooded the Home Assistant log**: the view tells which plan it shows, the subscription did not know that field and turned it away ("invalid_format" at `view.plan`) – thousands of lines a day, and no announcements or voice answers on that screen (#1242, reported by Habi01H).
+- **Socket, light switch and sensors on the wall stood 5 cm out of it** in 3D while the plan and the selection showed them thin: models are no longer widened to 5 cm, so a socket is its 1.4 cm and a sensor can be made thinner by hand (#1236, reported by daene85).
+- **The content of a standing digital frame sat on its back**, beside the strut, instead of on the front (#1264, reported by blitzwurst) – in the pack "Digitale Bilderrahmen".
+- **A hedge, fence or pergola on falling ground** showed its underside: the block now reaches down into the lawn below it (#1262, reported by erwinsnl).
+- **Cupboard fronts stayed dark blue under a zoom style** while the house around them was already homely: doors and drawers that open are drawn outside the look's shader, and they now take the near look (#1259, reported by daene85).
+- **The house's shadow was missing on a dashboard card with a heatmap** – the shadow lies outside on the ground, so coloured floors leave it alone (#1196, reported by netrunnercs and michaelbell1981).
+- **A finger on a label, a pin or a glass card turns the house** like a finger on free picture. Such a drag belonged to nobody, and on an Android phone the browser took a sideways move for its "back" swipe: the dashboard came up instead (#1248, reported by RiotEd).
+- **The mouse turns and zooms over markers too**: the wheel over a pin, a room name or a glass card zooms the house, and a drag that begins there turns it, instead of getting stuck wherever the pointer happened to rest (#1271, reported by snurre0).
+- **The way out of full screen stays**: the ✕ no longer disappears with the card's other buttons, so a card in full screen cannot trap you (#1261, reported by 1970lexi).
+- **The plan list says why the main plan has no bin** instead of leaving the row empty (#1258, reported by K3ngur).
+
+## 4.0.0
+
+NeonPlan on the phone: a view made for the thumb, with a bar at the bottom, a list of what needs a look, and a card editor of its own for phones.
+
+### New (free)
+- **Phone view:** the house without header and loose buttons, and a bar at the bottom – **Now** (what needs a look, with a green, yellow or red dot), the **rooms** by floor as tiles with temperature, lights, open windows and music, the **blinds** of the house, and **More** (search, house check, whole house, room on its own). A phone is asked once whether to try it; on any device it is switched on under ⚙ → Phone view. The choice is kept per device, tablets and PCs stay as they are.
+- **"What is going on?":** warnings, open windows and doors, unlocked doors, who is at home, the household, lights on, cars and energy – the urgent first, "All is well" when nothing needs a look. A tap on a line shows the place in the house; "All off" and "Lock" stand beside their lines.
+- **House check:** before leaving or going to bed NeonPlan steps through every open window, unlocked door and lit room, each shown in the house.
+- **The room panel on a phone** opens folded (name, temperature, its buttons), so the room stays in sight; "Show devices" unfolds it.
+- **Phone view in the dashboard card:** `phone: true`. The card form asks what the card is for – a tablet / large screen or a phone – and shows the options that fit.
+- **Design the bar yourself:** leave the rooms, the blinds or the favourites out (`phone_hide`), open with the list (`phone_start: now`), a room on its own (`phone_solo`), and up to two **places of your own** (`phone_places`): all lamps or all thermostats by floor, a scene or script, or a page of a dashboard.
+- **From a notification straight to the place:** `/neonplan3d?view=now`, `?room=…` and `?show=<entity>` open NeonPlan at the list, a room or a device.
+- **Card option `surroundings: false`:** this card draws the house without the surroundings from the map.
+- **Card templates as a management page:** the templates on the left by screens and phones, the form in tabs, the preview on the right – on a phone for a phone template. The preview turns, zooms and opens rooms like the card and switches nothing.
+- **⚙ Settings tidied up:** one dialog instead of a list of sixteen entries – the topics in five groups on the left (house & plan, look, screens, extensions, system), the chosen topic on the right. Every topic's content is unchanged.
+
+### Fixed
+- **Restoring a full backup with many packs** failed ("not a plan"): a backup too large for one message is now restored in pieces, the plans first and every pack on its own; a dropped connection is named as such (#1213).
+- **Furniture and stairs from packs disappearing** from the view: when loading the packs failed once, the library stayed empty and was never asked for again. The loaded packs now stay, and loading is retried (#1229).
+- **An LED strip without a height of its own** hangs under its room's ceiling instead of the floor's default height (#1226, thanks ManuelHecht).
+- **"Rooms overlap"** names the rooms and selects the first one (#1195).
+- **A tap on a blind on an Android phone** could still move it: a quick menu that has just opened takes no touch for a moment (#1208).
+- **Surroundings from the map with a radius of 150 m or more** could fail to save ("value must be at most 60 … ways … w"): a way mapped wider than 60 m – a broad river, or a width entered in centimetres – is now kept at 60 m (#1234).
+
+## 3.5.2
+
+### New (free)
+- **Neighbours' houses with a gable roof (option):** ⚙ Settings → Surroundings → **Neighbours' houses with a gable roof** gives the houses from the map a simple roof with the ridge along their longer side instead of a flat top; halls, blocks of flats and winding buildings stay blocks. Off by default (idea: frops83, #1109).
+
+### Fixed
+- **Duplicate floor** failed to save when a piece of furniture on the floor had "Only show while …" set ("expected str at … show_if.entity"): a copy without links to Home Assistant kept the condition with an empty entity. The condition, a screen picture or a pop-up trigger now goes with its entity – in a shared template too; plans that already hold such an empty condition are healed when loaded (#1217, thanks Sepp70).
+- **A tap on a blind on a phone** could move it instead of opening its menu: a tap with a shaky finger counted as a swipe. A swipe on a blind or a lamp now moves nothing within its first 18 pixels, and let go there it is a tap (#1208, thanks Atomiiik).
+- **House shadow on a dashboard card** of a house with one floor: the card always shows that floor, and the shadow was only drawn for "all floors" (#1196, thanks michaelbell1981).
+- **A roof that begins at a floor's own level** (wall top = the floor's height above ground, no knee wall) sits on that floor: on the floor below, the roof drew gables of its own in front of the attic's outer walls, windows and doors (#1199, thanks maecius2).
+- **Camera view cones at a step:** a cone ending at an edge (a terrace above the drive) ended on the first spot below it and hung down the step as a curtain along the whole edge – it now ends on the upper ground. A camera standing right at such an edge and looking out lays its cone flat on the ground below (#1167, #1115, thanks 1970lexi and RobertSorgenfrei).
+- **Zooming with two fingers in the house view:** fingers on a floor's label, a pin or a glass card count for zooming and panning too – they never reached the picture, so on a phone or a small tablet the house could often be turned but not zoomed. What lies under a finger that zoomed is not tapped.
+- **Glass cards all over the picture** after a module's card went away (the speaker's after an announcement): the cards wait hidden until the next frame places the ones in view.
+- **Editor dialogs** no longer close when you mark a text with the mouse and let go outside the dialog.
+- **A smart plug with a power sensor** on a piece of furniture: the watts decide whether it glows and counts as running, as "Running from (watts)" says – by the plug alone it glowed on standby all day. Without a power sensor nothing changes.
+
 ## 3.5.1
 
 ### Fixed

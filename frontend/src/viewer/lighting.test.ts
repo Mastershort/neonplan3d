@@ -363,3 +363,31 @@ test("a lamp behind a wall of its room sends no light through the door into the 
   const seen = lightColors(s, [lamp(1, 3.5, [1, 1, 1], 0, { kind: "omni", y: 1.2 })], 0.7, [1]);
   assert.ok(litIn(1, seen) > 0.05, `${litIn(1, seen)}`);
 });
+
+test("a huge lawn takes light cells only near the house and near what stands on it (#1330)", () => {
+  const floor = newFloor("eg", "EG", 0);
+  floor.rooms = [rect("house", 0, 0, 8, 6)];
+  floor.outdoor = [{ id: "lawn", type: "lawn", points: [[-100, -100], [100, -100], [100, 100], [-100, 100]] } as never];
+  // a lamp post far out on the lawn
+  floor.furniture = [{ id: "post", type: "lamp_floor", x: 70, z: 70, w: 0.3, d: 0.3, h: 1.8, rotation: 0 } as never];
+  const s = surfaceOf(floor, 0.5);
+  const outside = floor.rooms.length;
+  let near = 0;
+  let post = 0;
+  let far = 0;
+  for (let v = 0; v < s.room.length; v++) {
+    if (s.room[v] !== outside || s.normal[v * 3 + 1] !== 1) continue;
+    const [x, z] = [s.pos[v * 3], s.pos[v * 3 + 2]];
+    if (Math.hypot(x - 70, z - 70) < 6) post++;
+    else if (x > -4 && x < 12 && z > -4 && z < 10) near++;
+    else if (Math.abs(x) > 40 && Math.abs(z) > 40 && Math.hypot(x - 70, z - 70) > 25) far++;
+  }
+  assert.ok(near > 100, "cells round the house");
+  assert.ok(post > 100, "cells round the lamp post");
+  assert.equal(far, 0, "no cells out on the empty lawn");
+  // the lamp still lights the lawn under it
+  const colors = lightColors(s, [lamp(70, 70, [1, 1, 1], outside)]);
+  let lit = 0;
+  for (let v = 0; v < s.room.length; v++) if (s.room[v] === outside && colors[v * 3] > 0.05) lit++;
+  assert.ok(lit > 20);
+});

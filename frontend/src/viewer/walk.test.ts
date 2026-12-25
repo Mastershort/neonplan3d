@@ -89,3 +89,15 @@ test("upstairs, a door between rooms drawn a wall's width apart is a way, not a 
   const alone = { ...up, rooms: [rect("a", 0, 0, 4, 5)] };
   assert.equal(new FloorMap({ ...emptyBuilding(), floors: [alone] }, alone).doors.length, 0);
 });
+
+test("a walk starts looking across its room, not out of it through a terrace door", () => {
+  // a room 3 m wide and 8 m long with a terrace door in the middle of a long side (edge 1 runs along x = 3)
+  const french = { id: "fd", room_id: "r", edge: 1, offset: 4, width: 1.2, type: "window" as const, sill: 0, height: 2.2, hinge: "left" as const, leaves: 2 as const, swing: "in" as const, cover: null, contact: null, contact2: null, tilt: null };
+  const ground = { ...newFloor("eg", "EG", 0), rooms: [rect("r", 0, 0, 3, 8)], openings: [french], outdoor: [{ id: "t", type: "terrace", points: [[3, 0], [14, 0], [14, 8], [3, 8]] }] } as unknown as ReturnType<typeof newFloor>;
+  const map = new FloorMap({ ...emptyBuilding(), floors: [ground] }, ground);
+  const c: Vec2 = [1.5, 4];
+  // through the door one sees furthest – that was the start's direction
+  assert.ok(map.sight(c, 0) > map.sight(c, Math.PI / 2), "the look through the door is the longest");
+  const yaw = map.start().yaw;
+  assert.ok(Math.abs(Math.cos(yaw)) < 0.3, `along the room, not at the door (yaw ${yaw})`);
+});

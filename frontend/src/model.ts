@@ -2,7 +2,7 @@
 // Units are metres; x grows to the right, z grows downwards (as in the 2D editor).
 
 import type { CardConfig } from "./card-config.ts";
-import { packItem } from "./packs.ts";
+import { packItem, type PackItem } from "./packs.ts";
 import type { LampModel } from "./viewer/viewer3d.ts";
 import type { CustomStyle, StylePlan } from "./looks.ts";
 
@@ -69,6 +69,8 @@ export interface Room {
   wall_colors?: (string | null)[] | null;
   /** Colour of every wall of the room on its own side, unless the wall has its own (null = the style's white). */
   wall_color?: string | null;
+  /** Colour of the room's floor over its material ("#rrggbb", null = the material's own), shown in the homely styles. */
+  floor_color?: string | null;
   /**
    * Split points on each edge (index = edge): distances in metres from points[i] where the wall is cut
    * into parts of their own (each with its own height), e.g. a 2.5 m wall next to a 1.7 m one in line.
@@ -251,6 +253,8 @@ export interface Furniture {
   /** Neon sign: its own text (one or two lines, split with |) and the colour of its tubes while no light gives one. */
   sign_text?: string | null;
   sign_color?: string | null;
+  /** Neon sign: an entity whose value it shows – behind its text, or where the text says {} (a fuel price, the temperature outside). */
+  sign_entity?: string | null;
   /** Waste bin: its lid colour ("#rrggbb"; null = like the body, or the country's usual lid). */
   bin_lid?: string | null;
   /** Haushalt Pro: the waste calendar (calendar.*) or a sensor with the next pickup of this bin. */
@@ -335,6 +339,8 @@ export interface Furniture {
   extra?: EntityRef;
   /** Mirrored (left-right) – an L-sofa the other way round, a cabinet with its door on the other side. */
   mirror?: boolean;
+  /** Stays whole in the cut view: a tall piece (a wardrobe, a stair) is not cut off with the walls. */
+  uncut?: boolean;
   /** LED strip: tilt about its length (°; 0 = lying flat, 90 = its face points sideways, e.g. along a roof slope). */
   tilt?: number;
   /** LED strip: rising along its length (°; up the stairs, a handrail; D539); its height above the floor is its middle. */
@@ -678,6 +684,8 @@ export interface RoofWindow {
   name?: string | null;
   /** Fixed: cannot be moved by accident. */
   locked?: boolean;
+  /** Its blind asks before it is moved, like a wall window's (#1425). */
+  confirm?: boolean;
   /**
    * Stays over its room when the roof fades out (zooming in on a floor or a room), open or shut, the blind down or
    * up (#482). Off (the default): the window shows in the roof only and fades out with it.
@@ -752,6 +760,8 @@ export const DOG_BREEDS = ["dachshund", "pug", "terrier", "labrador", "shepherd"
 export interface BuildingSettings extends StylePlan {
   /** The outside of the house in the homely styles ("#rrggbb", null = like the walls). */
   facade_color?: string | null;
+  /** The roof in the homely styles ("#rrggbb", null = slate grey). */
+  roof_color?: string | null;
   /** Own styles: built-in ones adjusted and named (listed with the others everywhere). */
   styles_custom?: CustomStyle[] | null;
   /** The background behind the 3D house (null: the look's own sky): a colour, a gradient or a picture. */
@@ -774,6 +784,10 @@ export interface BuildingSettings extends StylePlan {
     alerts?: boolean;
     /** Seconds before the view goes back (the doorbell twice as long; default 30). */
     hold?: number | null;
+    /** Return to the start view after `hold` seconds of inactivity. */
+    idle_return?: boolean;
+    /** Orbit slowly after returning to the start view or after `hold` seconds of inactivity. */
+    idle_orbit?: boolean;
     /** Looking through a camera shows its live stream instead of a still every few seconds (D589; off: old tablets). */
     live?: boolean;
     /** Own triggers (D615): an entity that goes on or open (a second doorbell, the garage door) and the camera to show. */
@@ -853,6 +867,11 @@ export interface BuildingSettings extends StylePlan {
   start_view?: StartView | null;
   /** What a module keeps for the whole house (its settings), by the module's id. */
   mods?: ModuleData | null;
+  /**
+   * Items the plan carries itself (made by a module), by id, in the pack item format: a piece of furniture of the
+   * type "pack:plan:<id>" is drawn from it on every device, with or without the module.
+   */
+  items?: Record<string, PackItem> | null;
 }
 
 /** A camera position around the house: azimuth and polar angle (radians) and the distance (m). */
@@ -898,6 +917,8 @@ export interface Surroundings {
   show?: number[];
   /** The neighbours' houses only as their outline on the ground instead of blocks. */
   flat?: boolean;
+  /** The neighbours' houses with a simple gable roof instead of a flat top (large buildings stay blocks). */
+  roofs?: boolean;
   /** The whole map shifted up or down (m), where the street lies higher or lower than the ground floor (#1148). */
   y?: number;
   buildings: SurroundBuilding[];
@@ -967,6 +988,17 @@ export function outdoorZones(floor: Floor): Room[] {
 /** The rooms of a floor and its outdoor areas that act as rooms. */
 export function zonesOf(floor: Floor): Room[] {
   return [...floor.rooms, ...outdoorZones(floor)];
+}
+
+/**
+ * Whether a point of the floor belongs to a room: inside its outline, and not inside a smaller room or area lying in
+ * it. A garden drawn around the whole house took every device of the house for its own – its panel listed them and
+ * its "everything off" would have switched them (#1332); a room inside another keeps its devices to itself.
+ */
+export function inZone(floor: Floor, room: Room): (x: number, z: number) => boolean {
+  const size = Math.abs(polygonArea(room.points));
+  const inner = zonesOf(floor).filter((r) => r.id !== room.id && r.points.length >= 3 && (room.outdoor && !r.outdoor ? true : Math.abs(polygonArea(r.points)) < size - 0.01));
+  return (x, z) => pointInPolygon([x, z], room.points) && !inner.some((r) => pointInPolygon([x, z], r.points));
 }
 
 /** The directions an area can fall towards: +x (right in the plan), −x, +z (down in the plan), −z. */
@@ -1427,6 +1459,46 @@ export function floorElevation(floors: Floor[], level: number | null | undefined
   if (level != null && Number.isFinite(level)) return Math.round(level * LEVEL_HEIGHT * 100) / 100;
   const top = floors.reduce<Floor | null>((t, f) => (!t || f.elevation > t.elevation ? f : t), null);
   return top ? Math.round((top.elevation + top.height + 0.25) * 100) / 100 : 0;
+}
+
+/**
+ * A floor one place up (`dir` 1) or down (-1) the house. Where a floor stands is its elevation, so the two floors
+ * swap places in height – the one that goes down takes the lower one's elevation, the other stands on top of it with
+ * the gap the two had between them. A floor that hangs in the air (the floor under it was deleted) goes down onto the
+ * one below instead of swapping with it. The list comes back from bottom to top; null when there is nothing to do.
+ */
+export function moveFloorInHouse(floors: Floor[], id: string, dir: -1 | 1): Floor[] | null {
+  const order = floors.map((f) => ({ ...f })).sort((x, y) => x.elevation - y.elevation);
+  const i = order.findIndex((f) => f.id === id);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= order.length) return null;
+  const lo = order[Math.min(i, j)];
+  const hi = order[Math.max(i, j)];
+  const round = (v: number) => Math.round(v * 100) / 100;
+  const gap = hi.elevation - (lo.elevation + lo.height);
+  // more air between the two than a ceiling is thick: the upper one only comes down (or, going up, the lower one
+  // has nowhere to swap to – the upper one comes down to it all the same, which closes the gap)
+  if (gap > 0.6) {
+    hi.elevation = round(lo.elevation + lo.height + 0.25);
+    return order.sort((x, y) => x.elevation - y.elevation);
+  }
+  const base = lo.elevation;
+  hi.elevation = base;
+  lo.elevation = round(base + hi.height + Math.max(0, gap));
+  return order.sort((x, y) => x.elevation - y.elevation);
+}
+
+/**
+ * Where a new floor linked to a floor of Home Assistant stands: by its level there – but a level above those of all
+ * the plan's linked floors means "on top of the house", whatever the heights of the floors below add up to (a new
+ * attic stood between the ground floor and the upper floor when those were higher or lower than a standard storey).
+ */
+export function linkedFloorElevation(floors: Floor[], level: number | null | undefined, levelOf: (f: Floor) => number | null | undefined): number {
+  if (level != null && Number.isFinite(level)) {
+    const levels = floors.map(levelOf).filter((l): l is number => l != null && Number.isFinite(l));
+    if (levels.length && levels.every((l) => l < level)) return floorElevation(floors, null);
+  }
+  return floorElevation(floors, level);
 }
 
 /**
@@ -2051,7 +2123,7 @@ export function normalizeBuilding(b: Building): Building {
     f.rooms = f.rooms.map((r) => ({ ...r, panel: r.panel ?? [] }));
     f.ha_floor = f.ha_floor ?? null;
     f.placements = f.placements.map((p) => ({ ...p, mount: p.mount ?? null, rotation: p.rotation ?? 0 }));
-    f.furniture = f.furniture.map((m) => ({ ...m, entity: m.entity ?? null, power: m.power ?? null }));
+    f.furniture = f.furniture.map((m) => ({ ...m, entity: m.entity ?? null, power: m.power ?? null, ...(m.show_if && !m.show_if.entity ? { show_if: null } : {}) }));
     // lights placed as devices (before lamps existed) become lamps of their mount type
     // (a light turned back into a pin on purpose stays a pin)
     const lights = f.placements.filter((p) => p.entity_id.startsWith("light.") && !p.pin);

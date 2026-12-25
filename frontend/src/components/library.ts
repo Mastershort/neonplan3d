@@ -232,6 +232,7 @@ export class FurnitureLibrary extends LitElement {
       return;
     }
     if (!this.admin) return;
+    if (entry.run) return entry.run();
     this._recent = [entry.key, ...this._recent.filter((k) => k !== entry.key)].slice(0, RECENT_MAX);
     save(STORE_RECENT, this._recent);
     this.dispatchEvent(new CustomEvent("library-add", { detail: { type: entry.type, mirror: !!entry.mirror }, bubbles: true, composed: true }));
@@ -275,8 +276,10 @@ export class FurnitureLibrary extends LitElement {
     const recent = this._recent.map((k) => byKey.get(k)).filter((e): e is LibraryEntry => !!e && hitKeys.has(e.key));
     const favs = this._fav.map((k) => byKey.get(k)).filter((e): e is LibraryEntry => !!e && hitKeys.has(e.key));
     const sections = KINDS.map((kind) => ({ kind, cards: cardsOf(hits, kind) })).filter((s) => s.cards.length);
-    // with nothing open among the sections that have hits, the first one opens by itself
-    const firstOpen = sections.length && !sections.some((s) => this._open.has(s.kind)) ? sections[0].kind : null;
+    // with nothing open among the sections that have hits, the first one opens by itself ("My furniture", the user's
+    // own pieces from a workshop, is always open on top, like the favourites)
+    const regular = sections.filter((s) => s.kind !== "mine");
+    const firstOpen = regular.length && !regular.some((s) => this._open.has(s.kind)) ? regular[0].kind : null;
     const anyLocked = this.entries.some((e) => e.locked);
     return html`${this.renderDetail()}<input
         class="fp3d-search"
@@ -314,7 +317,7 @@ export class FurnitureLibrary extends LitElement {
       ${!hits.length ? html`<p class="fp3d-lib-hint">${t("furniture_search_none")}</p>` : nothing}
       ${recent.length ? this.section("recent", `🕘 ${t("lib_recent")}`, recent.map(single), searching, true) : nothing}
       ${favs.length ? this.section("fav", `★ ${t("lib_favorites")}`, favs.map(single), searching, true) : nothing}
-      ${sections.map((s) => this.section(s.kind, t(`lib_kind_${s.kind}`), s.cards, searching || s.kind === firstOpen, false))}`;
+      ${sections.map((s) => this.section(s.kind, t(`lib_kind_${s.kind}`), s.cards, searching || s.kind === firstOpen, s.kind === "mine"))}`;
   }
 
   private section(key: string, title: string, cards: LibraryCard[], searching: boolean, special: boolean) {
@@ -353,14 +356,14 @@ export class FurnitureLibrary extends LitElement {
         class="fp3d-lc-main"
         ?disabled=${!this.admin && !locked}
         @click=${() => this.pick(locked ? shown : first)}
-        @mouseenter=${(e: Event) => this.preview(first.type, e.currentTarget as HTMLElement)}
-        @focus=${(e: Event) => this.preview(first.type, e.currentTarget as HTMLElement)}
+        @mouseenter=${(e: Event) => this.preview(first.pic ?? first.type, e.currentTarget as HTMLElement)}
+        @focus=${(e: Event) => this.preview(first.pic ?? first.type, e.currentTarget as HTMLElement)}
         @mouseleave=${() => this.preview(null, null)}
         @blur=${() => this.preview(null, null)}
       >
         ${this.lite && !locked ? nothing : html`<span class="fp3d-lc-pic" data-key=${first.key}>${pic ? html`<img src=${pic} alt="" loading="lazy" referrerpolicy="no-referrer" @error=${(e: Event) => ((e.target as HTMLElement).style.visibility = "hidden")} class=${(this._thumbs.has(shown.type) ? shown : first).mirror ? "fp3d-lc-mirrored" : ""} />` : html`<span class="fp3d-lc-wait"></span>`}</span>`}
         <span class="fp3d-lc-label">${c.label}${badge ? html` <span class="fp3d-lc-badge">${badge}</span>` : nothing}</span>
-        <span class="fp3d-lc-sub">${locked ? html`🔒 ${first.packLabel}${locked.free ? "" : locked.price ? ` · ${locked.price}` : ""}` : html`${family ? t("lib_sizes", { n: c.entries.length }) : sizeText(first.size, this.language)}${first.packLabel ? html` · ${first.packLabel}` : html` · ${t("lib_basic")}`}`}</span>
+        <span class="fp3d-lc-sub">${first.run ? first.packLabel : locked ? html`🔒 ${first.packLabel}${locked.free ? "" : locked.price ? ` · ${locked.price}` : ""}` : html`${family ? t("lib_sizes", { n: c.entries.length }) : sizeText(first.size, this.language)}${first.packLabel ? html` · ${first.packLabel}` : html` · ${t("lib_basic")}`}`}</span>
       </button>
       ${family
         ? html`<div class="fp3d-lc-chips">
@@ -399,7 +402,7 @@ export class FurnitureLibrary extends LitElement {
           ${lock.url ? html`<a class="fp3d-lib-detail-shop" href=${lock.url} target="_blank" rel="noopener">${this.x("lib_locked_shop")}</a>` : nothing}
           <button class="fp3d-lib-detail-close" @click=${close}>${this.x("lib_locked_close")}</button>
         </div>
-        ${b && !lock.free ? html`<a class="fp3d-lib-detail-bundle" href=${b.url} target="_blank" rel="noopener">${this.x("lib_locked_bundle", { name: b.name, price: b.price })}</a>` : nothing}
+        ${b && !lock.free && lock.bundle ? html`<a class="fp3d-lib-detail-bundle" href=${b.url} target="_blank" rel="noopener">${this.x("lib_locked_bundle", { name: b.name, price: b.price })}</a>` : nothing}
       </div>
     </div>`;
   }

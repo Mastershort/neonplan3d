@@ -14,13 +14,19 @@ import "./components/view3d.ts";
 import { languageReady, loadLanguage, translate, type I18nKey } from "./i18n.ts";
 import { controls, tokens } from "./styles.ts";
 import type { HomeAssistant } from "./types.ts";
-import { cardTemplate, effectiveConfig, type CardConfig, type CardControl } from "./card-config.ts";
-import { nightActive } from "./kiosk.ts";
+import { cardStartView, cardTemplate, effectiveConfig, screenUpright, type CardConfig, type CardControl } from "./card-config.ts";
+import { nightActive, viewOnlyHass } from "./kiosk.ts";
+import { panelIsSheet } from "./phone.ts";
 import { loadCardEditor } from "./load-card-editor.ts";
 import type { WallMode } from "./viewer/viewer3d.ts";
 import { hasFeature, released, type Feature } from "./features.ts";
 import { TimeTravel } from "./load-timetravel.ts";
 import type { HistorySpec } from "./timetravel/types.ts";
+import { carriedView, type CardView } from "./card-view.ts";
+import "./components/phone-shell.ts";
+import type { Fp3dPhoneShell, PhoneView } from "./components/phone-shell.ts";
+import type { NowMode } from "./components/now-list.ts";
+import { formatPower } from "./components/view3d.ts";
 
 type HeatMode = NonNullable<CardConfig["heatmap"]>;
 
@@ -46,12 +52,18 @@ function inSectionsGrid(el: Element): boolean {
   return false;
 }
 
+/** The floor and room a card showed when it went away, per card YAML (see card-view.ts, #1386). */
+const keptViews = new Map<string, CardView>();
+
 export class Floorplan3dCard extends LitElement {
   static properties = {
     hass: { attribute: false },
     _config: { state: true },
+    _upright: { state: true },
     _roomId: { state: true },
     _walking: { state: true },
+    _phoneMode: { state: true },
+    _solo: { state: true },
     _floorId: { state: true },
     _walls: { state: true },
     _heat: { state: true },
@@ -76,6 +88,9 @@ export class Floorplan3dCard extends LitElement {
   private declare _roomId: string | null;
   /** One walks through the house: the room panel steps aside. */
   private declare _walking: boolean;
+  /** The phone view (card option `phone`): what it shows, and whether a room jumped into stands alone (per device). */
+  private declare _phoneMode: NowMode;
+  private declare _solo: boolean | null;
   /** The configured start room was applied once the building arrived. */
   private roomApplied = false;
   /** Floor chosen in the card (null: the house; undefined: none chosen, the configured floor applies). */
@@ -100,6 +115,8 @@ export class Floorplan3dCard extends LitElement {
   /** The dashboard gives the card more room than its height (a sections grid cell: rows of 56 px plus their gaps). */
   private declare _stretch: boolean;
   private cellObserver: ResizeObserver | null = null;
+  /** The floor and room of the card this one took over from, applied once the plan is there (#1386). */
+  private carried: CardView | null = null;
   private idleTimer: ReturnType<typeof setTimeout> | undefined;
   private nightTimer: ReturnType<typeof setInterval> | undefined;
 
@@ -115,6 +132,10 @@ export class Floorplan3dCard extends LitElement {
     super();
     this._roomId = null;
     this._walking = false;
+    this._phoneMode = "bar";
+    // null: this device has not chosen – the card's own default counts (`phone_solo`)
+    const solo = localStorage.getItem("neonplan3d.phone_solo");
+    this._solo = solo === null ? null : solo === "1";
     this._floorId = undefined;
     this._walls = savedWalls();
     this._heat = null;
@@ -122,6 +143,7 @@ export class Floorplan3dCard extends LitElement {
     this._fullscreen = false;
     this._pseudoFull = false;
     this._vh = window.innerHeight;
+    this._upright = screenUpright(globalThis.screen);
     this._top = null;
     this._cameraWall = false;
     this._clean = false;
@@ -133,6 +155,7 @@ export class Floorplan3dCard extends LitElement {
   /** Any touch ends the screensaver and restarts the idle clock. */
   private readonly touch = () => {
     if (this._orbit) this._orbit = false;
+    this.view3d()?.touch();
     this.armIdle();
     this.armClean(true);
   };
@@ -152,8 +175,24 @@ export class Floorplan3dCard extends LitElement {
     if (s > 0) this.idleTimer = setTimeout(() => this.returnHome(), s * 1000);
   }
 
+  /** Home Assistant as the card's parts get it: with view_only, one that switches nothing. */
+  private get shownHass(): HomeAssistant {
+    return this._config?.view_only === true && this.hass ? viewOnlyHass(this.hass) : this.hass;
+  }
+
+  /**
+   * A module's window for the open room (an announcement into it). Where the room panel is a sheet at the bottom it
+   * would cover that window, so it gives way; the window keeps its room.
+   */
+  private openSheet(id: string): void {
+    if (!this._roomId) return;
+    this.view3d()?.openRoomSheet(this._roomId, id);
+    const box = this.getBoundingClientRect();
+    if (panelIsSheet(box.width, box.height)) this._roomId = null;
+  }
+
   private view3d() {
-    return this.shadowRoot?.querySelector("fp3d-view3d") as (HTMLElement & { resetView(): void; lookThrough(entityId: string): void; historyEntities(): HistorySpec; proHint(f: Feature): void; roomSheets(roomId: string): { id: string; icon: string; title: string }[]; openRoomSheet(roomId: string, id: string): void; walkHere(): void }) | null;
+    return this.shadowRoot?.querySelector("fp3d-view3d") as (HTMLElement & { resetView(): void; touch(): void; lookThrough(entityId: string): void; historyEntities(): HistorySpec; proHint(f: Feature): void; roomSheets(roomId: string): { id: string; icon: string; title: string }[]; openRoomSheet(roomId: string, id: string): void; walkHere(): void }) | null;
   }
 
   /** Time travel on or off; without the Pro add-on its hint shows. */
@@ -181,16 +220,18 @@ export class Floorplan3dCard extends LitElement {
   };
 
   /** Back to the start view (room closed, start floor, camera reset); the screensaver may start. */
-  private returnHome(): void {
+  private returnHome(e?: Event): void {
     // a replay that plays on its own (a wall tablet showing the day) is not left alone; paused, it ends
     if (this.tt.session?.playing) {
-      this.armIdle();
+      if (e) e.preventDefault();
+      else this.armIdle();
       return;
     }
+    clearTimeout(this.idleTimer);
     this.tt.stop();
     this._roomId = this.homeRoom();
     this._floorId = undefined;
-    this.view3d()?.resetView();
+    if (!e) this.view3d()?.resetView();
     if (this._config?.idle_orbit) this._orbit = true;
   }
 
@@ -208,7 +249,17 @@ export class Floorplan3dCard extends LitElement {
    * Full screen and "fill the screen" follow the screen that is really visible: 100vh misses on some Android
    * tablets (the HA app in landscape), and the dashboard header may be hidden (kiosk mode) – a black bar stayed (#344).
    */
+  /** The screen is held upright: a card with `start_view_portrait` then starts from that view (#1228). */
+  private declare _upright: boolean;
+
+  /** The start view the card gives the 3D view: its own (the upright one while the screen is held upright), else none. */
+  private startView(c: CardConfig | null | undefined) {
+    return cardStartView(c, this._upright);
+  }
+
   private readonly onViewport = () => {
+    const upright = screenUpright(globalThis.screen);
+    if (upright !== this._upright) this._upright = upright;
     const vh = Math.round(window.visualViewport?.height ?? window.innerHeight);
     if (Math.abs(vh - this._vh) > 1) this._vh = vh;
     if (this._config?.fill && !this._fullscreen) {
@@ -223,9 +274,12 @@ export class Floorplan3dCard extends LitElement {
   connectedCallback(): void {
     super.connectedCallback();
     if (!this.preview) countView("card");
+    // a new card put up by a dashboard rebuild carries on where the card it replaces was (#1386)
+    if (!this.hasUpdated && !this.preview && this.yaml) this.carried = carriedView(keptViews, JSON.stringify(this.yaml), Date.now());
     document.addEventListener("fullscreenchange", this.onFullscreen);
     window.addEventListener("resize", this.onViewport);
     window.visualViewport?.addEventListener("resize", this.onViewport);
+    globalThis.screen?.orientation?.addEventListener?.("change", this.onViewport);
     requestAnimationFrame(this.onViewport);
     // the dashboard may still be laying out: measure once more a moment later
     setTimeout(this.onViewport, 600);
@@ -246,12 +300,19 @@ export class Floorplan3dCard extends LitElement {
     document.removeEventListener("fullscreenchange", this.onFullscreen);
     window.removeEventListener("resize", this.onViewport);
     window.visualViewport?.removeEventListener("resize", this.onViewport);
+    globalThis.screen?.orientation?.removeEventListener?.("change", this.onViewport);
     this.cellObserver?.disconnect();
     this.cellObserver = null;
     this.tt.stop();
-clearTimeout(this.cleanTimer);
-        clearTimeout(this.idleTimer);
+    clearTimeout(this.cleanTimer);
+    clearTimeout(this.idleTimer);
     clearInterval(this.nightTimer);
+    // remembered for a new card that may replace this one in a moment (a dashboard rebuild, #1386); a view carried over
+    // but not applied yet (the plan never came) is passed on as it was
+    if (!this.preview && this.yaml && this.hasUpdated) {
+      const view = this.carried ?? { floor: this._floorId, room: this._roomId };
+      keptViews.set(JSON.stringify(this.yaml), { floor: view.floor, room: view.room, at: Date.now() });
+    }
   }
 
   /**
@@ -356,6 +417,16 @@ clearTimeout(this.cleanTimer);
         this.appliedTemplate = key;
         this.applyConfig(effectiveConfig(this.yaml, this.data.building), this._config);
       }
+    }
+    // the card this one replaced: its floor and room, once the plan is there (and the template applied above)
+    const b = this.data.building;
+    if (this.carried && b) {
+      const { floor, room } = this.carried;
+      this.carried = null;
+      if (floor === null || floor === undefined || b.floors.some((f) => f.id === floor)) this._floorId = floor;
+      // a room closed on the old card stays closed (the configured start room is not opened again)
+      this._roomId = room && b.floors.some((f) => zonesOf(f).some((r) => r.id === room)) ? room : null;
+      this.roomApplied = true;
     }
     if (changed.has("hass") && this.hass) {
       this.data.setHass(this.hass);
@@ -488,24 +559,26 @@ clearTimeout(this.cleanTimer);
           ? "100%"
           : `${height}px`;
     // the bar of switches at the bottom (the back button belongs to it)
-    const bar = !!b && !this._clean && (canGoBack || ((!!c?.controls || !!c?.time_travel) && !(this._roomId && c.room_panel !== false)));
+    const bar = !!b && !this._clean && c?.phone !== true && (canGoBack || ((!!c?.controls || !!c?.time_travel) && !(this._roomId && c.room_panel !== false)));
     const tt = this.tt.active;
     // the room bar (room_bar: true): above the switches, it stays when the switches are hidden; not while
     // travelling in time or with a room panel open
-    const roomBar = !!b && !!c?.room_bar && released("room_bar") && !tt && !(this._roomId && c.room_panel !== false);
+    const roomBar = !!b && !!c?.room_bar && c.phone !== true && released("room_bar") && !tt && !(this._roomId && c.room_panel !== false);
     const eye = c?.controls_hidden !== undefined || (c?.controls_hide_after ?? 0) > 0;
+    // the phone view brings its own bar: the card's switches, room bar and buttons make way
+    const phone = c?.phone === true && !!b && !tt && !this._walking;
     const t = (k: Parameters<typeof translate>[1]) => translate(this.hass, k);
     const accent = /^#[0-9a-f]{6}$/i.test(c?.accent ?? "") ? c!.accent : null;
     return html`<ha-card class="${this._night ? "fp3d-night" : ""} ${this._pseudoFull ? "fp3d-pseudo-full" : ""}" style=${accent ? `--fp3d-accent:${accent}` : ""} @pointerdown=${this.touch} @keydown=${this.onKey} @wheel=${this.touch}>
-      <div class="fp3d-card-body ${tt ? "fp3d-tt" : ""}" style="height:${size}">
+      <div class="fp3d-card-body ${tt ? "fp3d-tt" : ""} ${phone ? "fp3d-phone" : ""}" style="height:${size}">
         ${b && b.floors.some((f) => f.rooms.length)
           ? html`<fp3d-view3d
-              .hass=${this.tt.hass(this.hass)}
+              .hass=${this.tt.hass(this.shownHass)}
               .replay=${this.tt.session?.replay ?? null}
               .building=${b}
               .planId=${this.isSite ? null : this.data.planId}
               .noSave=${this.isSite}
-              .rooms=${rooms.length ? rooms : null}
+              .rooms=${c?.phone === true && (this._solo ?? c.phone_solo === true) && this._roomId ? [this._roomId] : rooms.length ? rooms : null}
               .packs=${this.data.packs}
               .floorId=${floorId}
               .roomId=${this._roomId}
@@ -513,6 +586,7 @@ clearTimeout(this.cleanTimer);
               .explode=${explode}
               .keepRoof=${c?.roof_fade === false}
               .plain=${c?.plain === true}
+              .surroundings=${c?.surroundings !== false}
               .hideRoof=${c?.roof === false || rooms.length > 0}
               .quality=${this._config?.quality ?? "auto"}
               ?showStats=${this._config?.stats ?? false}
@@ -525,6 +599,7 @@ clearTimeout(this.cleanTimer);
               .petsOn=${this._config?.pets !== false}
               .ghostOn=${this._config?.ghost !== false}
               .buttons=${this._config?.buttons?.map((b, i) => ({ id: `card_${i}`, ...b })) ?? null}
+              .deviceActions=${this._config?.device_actions ?? null}
               .heatMode=${heat}
               .theme=${this._config?.theme ?? "neon"}
               .zoomStyle=${this._config?.zoom_style ?? null}
@@ -560,8 +635,9 @@ clearTimeout(this.cleanTimer);
               .cameraWall=${this._cameraWall && !tt}
               @camera-wall-close=${() => (this._cameraWall = false)}
               @camera-wall-open=${() => (this._cameraWall = true)}
-              .clean=${this._clean}
-              .cleanButton=${eye}
+              .clean=${this._clean || phone}
+              .cleanButton=${eye && !phone}
+              @status-change=${() => phone && setTimeout(() => (this.shadowRoot?.querySelector("fp3d-phone-shell") as Fp3dPhoneShell | null)?.requestUpdate(), 0)}
               @clean-toggle=${() => {
                 this._clean = !this._clean;
                 if (!this._clean) this.armClean();
@@ -571,7 +647,8 @@ clearTimeout(this.cleanTimer);
               .weatherEntityId=${c?.weather_entity ?? null}
               .dimmed=${this._night}
               .autoOrbit=${this._orbit}
-              .startView=${c?.start_view ?? null}
+              @idle-return=${(e: Event) => this.returnHome(e)}
+              .startView=${this.startView(c)}
               style=${tt ? `--fp3d-bottom-inset: ${bar ? "calc(52px + var(--fp3d-tt-h))" : "var(--fp3d-tt-h)"}` : bar ? "--fp3d-bottom-inset: 52px" : ""}
               @room-tap=${(e: CustomEvent<{ floorId: string; roomId: string | null }>) => {
                 // in the house view (or on another floor) a tap first opens the whole floor; the floor as it is now,
@@ -600,7 +677,7 @@ clearTimeout(this.cleanTimer);
           ? html`<fp3d-room-bar
               class="fp3d-card-room-bar"
               style="bottom:${bar ? 54 : 8}px"
-              .hass=${this.hass}
+              .hass=${this.shownHass}
               .building=${this.shownBuilding(b)}
               .floorId=${floorId}
               .roomId=${this._roomId}
@@ -616,22 +693,60 @@ clearTimeout(this.cleanTimer);
               }}
             ></fp3d-room-bar>`
           : nothing}
-        ${this._roomId && b && this._config?.room_panel !== false && !this._walking
+        ${this._roomId && b && this._config?.room_panel !== false && !this._walking && !(phone && this._phoneMode === "check")
           ? html`<fp3d-room-panel
               ?walk=${this._config?.walk !== false}
               @walk-here=${() => this.view3d()?.walkHere()}
               @camera-look=${(e: CustomEvent<{ entity: string }>) => this.view3d()?.lookThrough(e.detail.entity)}
               class="fp3d-card-panel"
-              .hass=${this.tt.hass(this.hass)}
-              ?readOnly=${tt}
+              ?collapsible=${phone}
+              .hass=${this.tt.hass(this.shownHass)}
+              ?readOnly=${tt || c?.view_only === true}
               .room=${b.floors.flatMap((f) => zonesOf(f)).find((r) => r.id === this._roomId) ?? null}
               .floor=${b.floors.find((f) => zonesOf(f).some((r) => r.id === this._roomId)) ?? null}
               .building=${b}
-              .confirmEntities=${confirmEntities(this.hass, b.floors)}
+              .confirmEntities=${confirmEntities(this.hass, b.floors, b.settings.roof?.windows)}
               .sheets=${this._roomId ? (this.view3d()?.roomSheets(this._roomId) ?? null) : null}
-              @sheet-open=${(e: CustomEvent<{ id: string }>) => this._roomId && this.view3d()?.openRoomSheet(this._roomId, e.detail.id)}
+              @sheet-open=${(e: CustomEvent<{ id: string }>) => this.openSheet(e.detail.id)}
               @close=${() => (this._roomId = null)}
             ></fp3d-room-panel>`
+          : nothing}
+        ${phone && b
+          ? html`<fp3d-phone-shell
+              .hass=${this.shownHass}
+              .building=${b}
+              .view=${() => this.view3d() as unknown as PhoneView | null}
+              .floorId=${this._floorId ?? null}
+              .roomId=${this._roomId}
+              .solo=${this._solo ?? c?.phone_solo === true}
+              .hide=${c?.phone_hide ?? []}
+              .start=${c?.phone_start}
+              .places=${c?.phone_places}
+              @phone-link=${(e: CustomEvent<string>) => haNavigate(e.detail)}
+              .extras=${[
+                ...(c?.camera_wall ? [{ id: "cams", icon: "📷", label: t("cameras_short"), pressed: this._cameraWall }] : []),
+                ...(c?.dashboard ? [{ id: "dash", icon: "⌂", label: c.dashboard_label || c.dashboard }] : []),
+              ]}
+              .watts=${(w: number) => formatPower(this.hass, w)}
+              @phone-mode=${(e: CustomEvent<NowMode>) => (this._phoneMode = e.detail)}
+              @phone-room=${(e: CustomEvent<{ floorId: string | null; roomId: string | null }>) => {
+                if (!this.allowed(e.detail.roomId)) return;
+                this._floorId = b.floors.length > 1 || e.detail.roomId ? e.detail.floorId : null;
+                this._roomId = e.detail.roomId;
+              }}
+              @phone-solo=${(e: CustomEvent<boolean>) => {
+                this._solo = e.detail;
+                try {
+                  localStorage.setItem("neonplan3d.phone_solo", this._solo ? "1" : "0");
+                } catch {
+                  // not remembered
+                }
+              }}
+              @phone-more=${(e: CustomEvent<string>) => {
+                if (e.detail === "cams") this._cameraWall = !this._cameraWall;
+                else if (e.detail === "dash" && c?.dashboard) haNavigate(c.dashboard);
+              }}
+            ></fp3d-phone-shell>`
           : nothing}
         ${bar && b
           ? html`<div class="fp3d-card-controls">
@@ -667,12 +782,13 @@ clearTimeout(this.cleanTimer);
             </div>`
           : nothing}
         ${this.tt.session ? html`<fp3d-time-bar .session=${this.tt.session}></fp3d-time-bar>` : nothing}
-        ${c?.fullscreen_button && !this._clean && !(this._roomId && c.room_panel !== false)
+        ${/* in full screen the button stays, whatever the card hides by itself: it is the way back (#1261) */ ""}
+        ${c?.fullscreen_button && (!this._clean || this._fullscreen) && (!phone || this._fullscreen) && !(this._roomId && c.room_panel !== false)
           ? html`<button class="fp3d-card-full" title=${t(this._fullscreen ? "fullscreen_exit" : "fullscreen")} aria-label=${t(this._fullscreen ? "fullscreen_exit" : "fullscreen")} @click=${() => this.toggleFullscreen()}>
               ${this._fullscreen ? "✕" : "⛶"}
             </button>`
           : nothing}
-        ${c?.dashboard && !this._clean && !(this._roomId && c.room_panel !== false)
+        ${c?.dashboard && !this._clean && !phone && !(this._roomId && c.room_panel !== false)
           ? html`<button class="fp3d-card-full fp3d-card-dash ${c.fullscreen_button ? "fp3d-card-dash-2" : ""}" title=${c.dashboard_label || c.dashboard} aria-label=${c.dashboard_label || c.dashboard} @click=${() => this.openDashboard(c.dashboard!)}>
               ${c.dashboard_label ? html`<span>${c.dashboard_label}</span>` : "⌂"}
             </button>`
@@ -843,6 +959,16 @@ clearTimeout(this.cleanTimer);
         .fp3d-tt > * {
           --fp3d-tt-h: 100px;
         }
+      }
+      /* the phone view: the view's own things and an open room's panel stand above its bar */
+      .fp3d-phone fp3d-view3d {
+        --fp3d-bottom-inset: calc(72px + env(safe-area-inset-bottom, 0px));
+      }
+      /* above the bar, which is taller on a phone with a home indicator */
+      .fp3d-phone .fp3d-card-panel {
+        bottom: calc(70px + env(safe-area-inset-bottom, 0px));
+        height: auto;
+        max-height: calc(62% - 62px);
       }
     `,
   ];

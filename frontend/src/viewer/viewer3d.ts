@@ -18,20 +18,32 @@ import { buildFloorGeometry, SLAB, stairHoleParts, type FloorGeometry } from "./
 import { OrbitControls, type OrbitView } from "./controls.ts";
 import { makeFoldable, type FoldMasks } from "./fold.ts";
 import { CameraProjections, PROJECTION_LAYER, type ProjectionSurface, type ProjectorPose } from "./projection.ts";
-import { pushPackLive } from "./furniture.ts";
+import { pushPackLive, setFarFinish } from "./furniture.ts";
 import { bindValue, hasLiveParts, liveGroups, slotEntity, type PartBind } from "../live-parts.ts";
-import { packGlowCentre, packGlowCentres, pushAwning, pushCameraModel, pushPackGlow, pushPackRobot, pushPackLamp, pushPackMotion, pushPackSpin, screenRect, screenPictureSize, pushFridgeDoors, setLightLook, hasFixedColors } from "./furniture.ts";
+import { MIN_SIZE, packGlowCentre, packGlowCentres, pushAwning, pushCameraModel, pushPackGlow, pushPackRobot, pushPackLamp, pushPackMotion, pushPackSpin, screenRect, screenPictureSize, pushFridgeDoors, setLightLook, hasFixedColors } from "./furniture.ts";
 import { pushPipeTube, type PipeTube } from "./pipes.ts";
 import { pushGate } from "./outdoor.ts";
 import { pinKey } from "./pin-key.ts";
 // the walk through the house at eye height (lives with the viewer it drives)
-export { FloorMap, WalkCamera, type WalkState } from "./walk.ts";
+export type { WalkState } from "./walk.ts";
+/** The walk through the house and the floor map pets walk on: split off, loaded the first time they are needed. */
+export const loadWalk = (): Promise<typeof import("./walk.ts")> => import("./walk.ts");
+
+// Winter and Pool Pro parts: split off as well, loaded the first time a house has snow, lights, a firework or a pool.
+type WinterParts = typeof import("./winter.ts");
+type PoolParts = typeof import("./pool-water.ts");
+let winterParts: WinterParts | null = null;
+let poolParts: PoolParts | null = null;
+let winterLoad: Promise<WinterParts> | null = null;
+let poolLoad: Promise<PoolParts> | null = null;
+const loadWinter = (): Promise<WinterParts> => (winterLoad ??= import("./winter.ts").then((m) => (winterParts = m)));
+const loadPools = (): Promise<PoolParts> => (poolLoad ??= import("./pool-water.ts").then((m) => (poolParts = m)));
 
 /** three.js classes lent to the fun packs' bundle (so it carries no copy of three.js). */
 export const funLib = { Group, Mesh, MeshBasicMaterial, CanvasTexture, Color, PlaneGeometry, BufferGeometry: Geometry, Float32BufferAttribute, DoubleSide };
 
 export type { PipeTube };
-import { groundUnder, isCooktopZone, mountBase, packItem, packMotion, packSpinAxis, setPacks, type FurniturePack } from "../packs.ts";
+import { groundUnder, isCooktopZone, mountBase, packItem, packMotion, packSpinAxis, setPacks, setPlanItems, type FurniturePack } from "../packs.ts";
 import { withVehicles } from "../parking.ts";
 import { buildRoof, type RoofGeometry, type RoofWindowState } from "./roof.ts";
 import { SunFx } from "./sun-fx.ts";
@@ -41,9 +53,8 @@ import type { SunPath } from "../sun-path.ts";
 import { sunArcFrame, type SunArcFrame } from "./sun-arc.ts";
 import { GROUND, groundFace, groundFloor, roofFaces, roofWindowRoom, wallFaces } from "../solar.ts";
 import { buildSolarLive, solarLiveMaterial, writeSolarLevels, type SolarLive } from "./solar-live.ts";
-import { dotTexture, roofLightPoints, roofSnowGeometry } from "./snow.ts";
-import { Firework } from "./firework.ts";
-import { buildPools, disposePools, type PoolPiece } from "./pool-water.ts";
+import type { Firework } from "./firework.ts";
+import type { PoolPiece } from "./pool-water.ts";
 import { accentOnUniform, accentUniform, applyStyleUniforms, floorLevelUniform, LIT_ATTRIBUTE, makeMorphMask, makeStyleUniforms, MORPH_ATTRIBUTE, MORPH_MASK_GLSL, MORPH_POLY_MAX, morphMaskUniforms, parseAccent, lineBlending, setMorphDefine, STYLE_LOOK, themed, themeIndex, type Theme, type ThemeUniform } from "./theme.ts";
 import { styleById, type StyleDef } from "../looks.ts";
 import { hexColor, setNaturalPalette } from "./palette.ts";
@@ -52,7 +63,7 @@ export type { Theme } from "./theme.ts";
 import { ALWAYS, DEG, GeoBuffer, LineBuffer, pushPrism, triangulate } from "./geo.ts";
 import { buildLightSurface, lightColors, roomIndexAt, shadowed, spillLength, windowCast, type LightKind, type LightSource, type LightSurface, zoneOf } from "./lighting.ts";
 import { buildOpeningParts, CLOSED, lightCover, type OpeningState } from "./openings.ts";
-import { circlePath, cleaningPath, stepRobot, type RobotInfo, type RobotMotion } from "./robot.ts";
+import { circlePath, cleaningPath, crossesOutline, stepRobot, type RobotInfo, type RobotMotion } from "./robot.ts";
 import { decorDelay, lowEndDevice, petDelay, SLOW_KEY, SLOW_SAMPLES, SLOW_WARMUP_MS, slowFrames } from "./pace.ts";
 import { SkyLayer } from "./sky.ts";
 
@@ -100,6 +111,8 @@ export interface ViewerOptions {
   onFurnitureSelect?: (furnitureId: string | null) => void;
   onFurnitureMove?: (furnitureId: string, x: number, z: number) => void;
   onStats?: (stats: ViewerStats) => void;
+  /** "Auto" found the device slow while the view was turned and went to the tablet level by itself. */
+  onLevel?: (low: boolean) => void;
   /** Text for the floor labels in the house view, e.g. "5 rooms". */
   floorInfo?: (floor: Floor) => string;
 }
@@ -126,6 +139,8 @@ export interface DeviceMarker {
   /** Short state text, e.g. "60 %" or "21,5 °C". */
   text: string;
   active: boolean;
+  /** A motion, occupancy or presence sensor: while active its pin sends out waves instead of glowing like a lamp (#886). */
+  sense?: boolean;
   /** The text shows on the floor as well (a marker set to "always"); otherwise only in its room or while active. */
   full?: boolean;
   unavailable: boolean;
@@ -229,6 +244,9 @@ export interface FlowPiece {
   /** Shown only while a floor is opened (hidden in the house view). */
   floor?: boolean;
 }
+
+/** A dormer's cheeks stay in the floor view when they start no higher than this above the floor (m). */
+const CHEEK_FOOT = 0.6;
 
 /** A see-through surface over an area of a floor (floor coordinates): a module's tint on a room, soil under a lawn. */
 export interface PatchPiece {
@@ -543,6 +561,8 @@ export function isLowEnd(): boolean {
 
 /** This browser turned the view too slowly once on "Auto" (#952); also kept here when storage is blocked. */
 let slowHere = false;
+/** Viewers made so far: each tells the items of its own plan apart (see setPlanItems). */
+let viewers = 0;
 function measuredSlow(): boolean {
   if (slowHere) return true;
   try {
@@ -623,7 +643,7 @@ export class FloorplanViewer {
   private groundTexture: CanvasTexture | null = null;
   private devices: DeviceMarker[] = [];
   /** Device markers with the last written fields, so unchanged fields are not written again. */
-  private readonly devicePins = new Map<string, { el: HTMLButtonElement; icon: string; text: string; watt: string; label: string; active: boolean; unavailable: boolean; glow: string; caption: string }>();
+  private readonly devicePins = new Map<string, { el: HTMLButtonElement; icon: string; text: string; watt: string; label: string; active: boolean; sense: boolean; unavailable: boolean; glow: string; caption: string }>();
   private readonly ground: Mesh;
   private floors: FloorView[] = [];
   private building: Building | null = null;
@@ -661,7 +681,7 @@ export class FloorplanViewer {
   private roof: {
     group: Group;
     /** low: the lowest point of the part's roof body above its base (the eaves). */
-    parts: { group: Group; floorId: string; rideId: string; base: number; low: number; lift: boolean; win: Group | null; cheeks: Mesh | null; attic: boolean }[];
+    parts: { group: Group; floorId: string; rideId: string; base: number; low: number; lift: boolean; win: Group | null; cheeks: Group | null; cheekFoot: number; attic: boolean }[];
     /** Roof windows over rooms of a lower floor: they follow that floor (#482). */
     below: { floorId: string; win: Group }[];
     solid: MeshBasicMaterial;
@@ -675,6 +695,12 @@ export class FloorplanViewer {
     winLines: LineBasicMaterial;
     winGlass: MeshBasicMaterial;
     roofWinGlass: MeshBasicMaterial;
+    /** A dormer's front and cheeks: solid, or glass where they face the camera like the outer walls (#1431). */
+    cheekMask: FoldMasks;
+    cheekSolid: MeshBasicMaterial;
+    cheekGlass: MeshBasicMaterial;
+    /** The direction each fold bucket of the cheeks faces (plan x, z). */
+    cheekDirs: Vec2[];
   } | null = null;
   /** The hologram's anchor: a point on the solar field (building coordinates) and the field's normal. */
   private anchors: { p: [number, number, number]; n: [number, number, number]; floorId: string; size: number; roof: boolean; views: "house" | "all" | "floor"; room?: string | null; near?: number }[] = [];
@@ -782,7 +808,7 @@ export class FloorplanViewer {
   /** The parts outside the shader (background, ground, pattern, light, lines) show the near style. */
   private nearOn = false;
   /** This view's palette (natural materials, cut tops, facade): set before it builds anything, as views share the palette module. */
-  private palette = { natural: false, cutTop: null as number | null, facade: null as number | null };
+  private palette = { natural: false, cutTop: null as number | null, facade: null as number | null, roof: null as number | null };
   private sun: SunState | null = null;
   private weather: WeatherView | null = null;
   /** Rain streaks and snow flakes over the plot, the sun or moon disc in the sky. */
@@ -806,6 +832,7 @@ export class FloorplanViewer {
   private firework: Firework | null = null;
   private fireworkTimer: ReturnType<typeof setTimeout> | undefined;
   private fireworkAt = 0;
+  private fireworkWanted = false;
   private weatherLast = 0;
   /** Heatmap colour per room id (null: normal floors). */
   private roomTint: Map<string, [number, number, number]> | null = null;
@@ -965,10 +992,14 @@ export class FloorplanViewer {
     }
   }
 
+  private readonly planSource = `v${++viewers}`;
+
   setBuilding(building: Building): void {
     const first = this.building === null;
     this.lastWake = performance.now();
     this.building = building;
+    // this bundle's own copy of the items the plan carries itself
+    setPlanItems(this.planSource, building.settings.items);
     this.controls.rightClickBack = !!building.settings.right_click_back;
     this.placeRealSky();
     // this bundle's own copy of the ground (outdoor areas, earth around cellars)
@@ -1081,7 +1112,7 @@ export class FloorplanViewer {
       seen.add(key);
       let pin = this.devicePins.get(key);
       if (!pin) {
-        pin = { el: this.makeDevicePin(d.id, d.furnitureId), icon: "", text: "", watt: "", label: "", active: false, unavailable: false, glow: "", caption: "" };
+        pin = { el: this.makeDevicePin(d.id, d.furnitureId), icon: "", text: "", watt: "", label: "", active: false, sense: false, unavailable: false, glow: "", caption: "" };
         this.devicePins.set(key, pin);
         this.labels.append(pin.el);
       }
@@ -1114,6 +1145,10 @@ export class FloorplanViewer {
       if (pin.active !== d.active) {
         pin.active = d.active;
         el.classList.toggle("fp3d-dev-on", d.active);
+      }
+      if (pin.sense !== !!d.sense) {
+        pin.sense = !!d.sense;
+        el.classList.toggle("fp3d-dev-sense", !!d.sense);
       }
       if (pin.unavailable !== d.unavailable) {
         pin.unavailable = d.unavailable;
@@ -1184,20 +1219,30 @@ export class FloorplanViewer {
     if (sig(list) === sig(this.pools)) return;
     this.pools = list;
     this.poolActive = list.some((p) => p.flow);
+    if (list.length && !poolParts) {
+      void loadPools().then(() => {
+        if (this.disposed || this.pools !== list) return;
+        for (const fv of this.floors) this.buildPoolWater(fv);
+        this.invalidate();
+      });
+      return;
+    }
     for (const fv of this.floors) this.buildPoolWater(fv);
     this.invalidate();
   }
 
   private buildPoolWater(fv: FloorView): void {
     this.usePalette();
+    const parts = poolParts;
+    if (!parts) return;
     if (fv.poolGroup) {
-      disposePools(fv.poolGroup);
+      parts.disposePools(fv.poolGroup);
       fv.group.remove(fv.poolGroup);
       fv.poolGroup = undefined;
     }
     const mine = this.pools.filter((p) => p.floorId === fv.floor.id);
     if (!mine.length) return;
-    fv.poolGroup = buildPools(mine, this.flowTime);
+    fv.poolGroup = parts.buildPools(mine, this.flowTime);
     fv.group.add(fv.poolGroup);
   }
 
@@ -1306,8 +1351,7 @@ export class FloorplanViewer {
     const l = Math.round(Math.max(0, Math.min(1, level)) * 10) / 10;
     if (l === this.roofSnow) return;
     this.roofSnow = l;
-    this.buildRoofMesh();
-    this.invalidate();
+    this.buildRoofWinter();
   }
 
   /** Winter: the fairy lights along the eaves; the roof is built again only when they change. */
@@ -1315,12 +1359,26 @@ export class FloorplanViewer {
     if (mode === this.roofLights && outline === this.roofOutline) return;
     this.roofLights = mode;
     this.roofOutline = outline;
+    this.buildRoofWinter();
+  }
+
+  /** The roof again with its snow and lights; the first time loads the winter parts and builds it once they are there. */
+  private buildRoofWinter(): void {
+    if ((this.roofSnow > 0 || this.roofLights !== "off") && !winterParts) {
+      void loadWinter().then(() => {
+        if (this.disposed) return;
+        this.buildRoofMesh();
+        this.invalidate();
+      });
+      return;
+    }
     this.buildRoofMesh();
     this.invalidate();
   }
 
   /** Winter: the New Year's firework over the house, on or off. */
   setFirework(on: boolean): void {
+    this.fireworkWanted = on;
     if (on === !!this.firework) return;
     if (!on) {
       this.scene.remove(this.firework!.points);
@@ -1328,12 +1386,18 @@ export class FloorplanViewer {
       this.firework = null;
       return;
     }
+    if (!winterParts) {
+      void loadWinter().then(() => {
+        if (!this.disposed && this.fireworkWanted) this.setFirework(true);
+      });
+      return;
+    }
     const pts = (this.building?.floors ?? []).flatMap((f) => f.rooms.flatMap((r) => r.points));
     if (!pts.length) return;
     const top = Math.max(...(this.building?.floors ?? []).map((f) => f.elevation + f.height));
     const xs = pts.map((q) => q[0]);
     const zs = pts.map((q) => q[1]);
-    this.firework = new Firework({ x0: Math.min(...xs), z0: Math.min(...zs), x1: Math.max(...xs), z1: Math.max(...zs), top });
+    this.firework = new winterParts.Firework({ x0: Math.min(...xs), z0: Math.min(...zs), x1: Math.max(...xs), z1: Math.max(...zs), top });
     this.scene.add(this.firework.points);
     this.fireworkAt = performance.now();
     this.invalidate();
@@ -1641,7 +1705,7 @@ export class FloorplanViewer {
   private dual<T>(build: () => T): T {
     const near = this.zoomStyle;
     if (!near?.natural) return build();
-    setNaturalPalette(true, { cutTop: near.cutDark ? 0x34373d : null, facade: hexColor(this.building?.settings.facade_color) });
+    setNaturalPalette(true, { cutTop: near.cutDark ? 0x34373d : null, facade: hexColor(this.building?.settings.facade_color), roof: hexColor(this.building?.settings.roof_color) });
     setLightLook(true);
     let nat: T;
     try {
@@ -1649,7 +1713,14 @@ export class FloorplanViewer {
     } finally {
       this.usePalette();
     }
-    const own = build();
+    // own-colour parts that follow a finish take it in the far build too, or they lag behind the blend (#1250)
+    setFarFinish(true);
+    let own: T;
+    try {
+      own = build();
+    } finally {
+      setFarFinish(false);
+    }
     pairColors(own, nat);
     return own;
   }
@@ -1755,8 +1826,13 @@ export class FloorplanViewer {
     if (key === this.styleKey) return;
     this.styleKey = key;
     this.style = style;
-    const next = { natural: !!style.natural, cutTop: style.natural && style.cutDark ? 0x34373d : null, facade: style.natural ? hexColor(this.building?.settings.facade_color) : null };
-    const rebuild = next.natural !== this.palette.natural || next.cutTop !== this.palette.cutTop || next.facade !== this.palette.facade;
+    const next = {
+      natural: !!style.natural,
+      cutTop: style.natural && style.cutDark ? 0x34373d : null,
+      facade: style.natural ? hexColor(this.building?.settings.facade_color) : null,
+      roof: style.natural ? hexColor(this.building?.settings.roof_color) : null,
+    };
+    const rebuild = next.natural !== this.palette.natural || next.cutTop !== this.palette.cutTop || next.facade !== this.palette.facade || next.roof !== this.palette.roof;
     this.palette = next;
     this.usePalette();
     const lightBefore = this.lightLookOn;
@@ -1788,9 +1864,25 @@ export class FloorplanViewer {
     this.invalidate();
   }
 
+  /**
+   * The palette for the live parts of furniture (a cupboard door, a drawer). They are drawn with plain vertex colours,
+   * outside the look's shader, so the homely styles' navy-to-grey rule never reaches them: built in the far neon
+   * palette under a zoom style, kitchen fronts stayed dark blue while the house around them was homely (#1259).
+   * A door is looked at from close up, so it takes the near look there.
+   */
+  private useLivePalette(): void {
+    const near = this.zoomStyle;
+    if (!near?.natural) {
+      this.usePalette();
+      return;
+    }
+    setNaturalPalette(true, { cutTop: near.cutDark ? 0x34373d : null, facade: hexColor(this.building?.settings.facade_color), roof: hexColor(this.building?.settings.roof_color) });
+    setLightLook(true);
+  }
+
   /** Puts this view's palette and light look in place: several views on a page share the palette module. */
   private usePalette(): void {
-    setNaturalPalette(this.palette.natural, { cutTop: this.palette.cutTop, facade: this.palette.facade });
+    setNaturalPalette(this.palette.natural, { cutTop: this.palette.cutTop, facade: this.palette.facade, roof: this.palette.roof });
     setLightLook(this.lightLookOn);
   }
 
@@ -2113,7 +2205,9 @@ export class FloorplanViewer {
     const on = !!b && !!sun && b.settings.sun_shadow !== false && !this.options.safeFx;
     const north = (b?.settings.north ?? 0) * DEG;
     const cloud = this.weather?.cloud ?? 0;
-    const shade = on && !this.lowQuality && sun.elevation > 1 && cloud < 0.9 && !this.roomTint;
+    // the house's shadow lies outside on the ground, so coloured floors (a heatmap, a warning) leave it alone:
+    // a card with `heatmap:` showed no shadow at all while the panel beside it did (#1196)
+    const shade = on && !this.lowQuality && sun.elevation > 1 && cloud < 0.9;
     const sig = shade ? `${sun.elevation.toFixed(1)},${sun.azimuth.toFixed(1)},${north},${cloud.toFixed(1)},${this.theme},${this.roofGeos.length},${surroundKey(b)}` : "";
     if (sig !== this.shadowSig) {
       this.shadowSig = sig;
@@ -2618,6 +2712,7 @@ export class FloorplanViewer {
   }
 
   dispose(): void {
+    setPlanItems(this.planSource, null);
     this.sky.dispose();
     this.projections.dispose();
     this.disposed = true;
@@ -3095,11 +3190,12 @@ export class FloorplanViewer {
   private makeMaterials(mask: FoldMasks): FloorMaterials {
     return {
       // a floor is never cyan of its own: an own accent colour turned the heatmap's cool rooms into it (#558)
-      floor: themed(new MeshBasicMaterial({ vertexColors: true }), this.themeUniform, false, false),
+      // FP3D_FLOOR: the homely styles read the floor's material from its `tile` attribute (#1466)
+      floor: Object.assign(themed(new MeshBasicMaterial({ vertexColors: true }), this.themeUniform, false, false), { defines: { FP3D_FLOOR: "" } }),
       pattern: patternMaterial(this.patternTexture, this.themeUniform),
       // the walls sit a hair behind their glowing edges in depth: lines lying on a wall's top or face no longer
       // flicker in and out at corners and joints as the view turns (#417)
-      wall: themed(makeFoldable(new MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }), mask, "solid"), this.themeUniform),
+      wall: Object.assign(themed(makeFoldable(new MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }), mask, "solid"), this.themeUniform), { defines: { FP3D_WALL: "" } }),
       glassWall: makeFoldable(new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }), mask, "glass"),
       // result = floor colour * vertex colour (white leaves the floor untouched)
       shadow: new MeshBasicMaterial({
@@ -3168,7 +3264,10 @@ export class FloorplanViewer {
   }
 
   private rebuild(): void {
-    if (this.palette.natural) this.palette.facade = hexColor(this.building?.settings.facade_color);
+    if (this.palette.natural) {
+      this.palette.facade = hexColor(this.building?.settings.facade_color);
+      this.palette.roof = hexColor(this.building?.settings.roof_color);
+    }
     this.usePalette();
     const previous = new Map(this.floors.map((f) => [f.floor.id, { y: f.y, o: f.o }]));
     const previousOpenings = new Map(this.floors.map((f) => [f.floor.id, f.openings]));
@@ -3464,6 +3563,8 @@ export class FloorplanViewer {
       this.roof.winLines.dispose();
       this.roof.winGlass.dispose();
       this.roof.roofWinGlass.dispose();
+      this.roof.cheekSolid.dispose();
+      this.roof.cheekGlass.dispose();
       this.scene.remove(this.roof.wins);
       this.scene.remove(this.roof.group);
       this.roof = null;
@@ -3488,6 +3589,12 @@ export class FloorplanViewer {
     const winGlass = themed(new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.35, side: DoubleSide, forceSinglePass: true, depthWrite: false }), this.themeUniform);
     const roofWinGlass = themed(new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.35, side: DoubleSide, forceSinglePass: true, depthWrite: false }), this.themeUniform);
     const winLines = themed(new LineBasicMaterial({ vertexColors: true, transparent: true, blending: lineBlending(this.theme), depthWrite: false }), this.themeUniform, true);
+    // a dormer's front and cheeks are walls of the room below it: where they face the camera they turn into glass like
+    // the outer walls, so its window shows the room (#1431)
+    const cheekMask: FoldMasks = { standing: { value: 0xffff }, glass: { value: 0 } };
+    const cheekSolid = themed(makeFoldable(new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }), cheekMask, "solid"), this.themeUniform);
+    const cheekGlass = makeFoldable(new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true }), cheekMask, "glass");
+    const cheekDirs = geos.find((g) => g.cheekDirs)?.cheekDirs ?? [];
     const below: { floorId: string; win: Group }[] = [];
     const parts = geos.map((geo) => {
       const part = new Group();
@@ -3507,12 +3614,15 @@ export class FloorplanViewer {
         writeSolarLevels(overlay, this.solarLevels);
       }
       // winter: snow on the faces of this part
-      if (this.roofSnow > 0) {
+      const winter = winterParts;
+      if (winter && this.roofSnow > 0) {
+        const sectionCount = new Set([...faces.values()].map((face) => face.section)).size;
         const mine = [...faces.values()].filter((face) => (face.section ? geo.sections?.includes(face.section) : geo === geos[0]));
-        const snow = roofSnowGeometry(mine, geo.floor.elevation + geo.base);
+        // (each face against all the roof's faces: nothing under a dormer, nothing inside the main roof)
+        const snow = winter.roofSnowGeometry(mine, geo.floor.elevation + geo.base, sectionCount > 1 ? [...faces.values()] : []);
         if (snow) {
           this.snowMat ??= new MeshBasicMaterial({ color: 0xf1f5ff, transparent: true, side: DoubleSide, forceSinglePass: true, depthWrite: false });
-          this.snowMat.opacity = 0.85 * this.roofSnow;
+          this.snowMat.opacity = 0.85 * this.roofSnow * this.roofShown();
           const mesh = new Mesh(snow, this.snowMat);
           // under the living solar overlay (render order 9): the modules and their figures stay readable in the snow (#1031)
           mesh.renderOrder = 8;
@@ -3520,16 +3630,19 @@ export class FloorplanViewer {
         }
       }
       // winter: the fairy lights along the eaves of this part, riding with it
-      if (this.roofLights !== "off") {
+      if (winter && this.roofLights !== "off") {
         const mine = [...faces.values()].filter((face) => (face.section ? geo.sections?.includes(face.section) : geo === geos[0]));
-        const bulbs = roofLightPoints(mine, geo.floor.elevation + geo.base, this.roofLights === "color", this.roofOutline);
+        // (against all the roof's faces: a dormer and the roof it sits on are one part, and the dormer's edges inside
+        // that roof stayed lit – each face is only left out for its own section's edges, #1315)
+        const bulbs = winter.roofLightPoints(mine, geo.floor.elevation + geo.base, this.roofLights === "color", this.roofOutline, [...faces.values()]);
         if (bulbs) {
           const g = new BufferGeometry();
           g.setAttribute("position", new Float32BufferAttribute(bulbs.positions, 3));
           g.setAttribute("color", new Float32BufferAttribute(bulbs.colors, 3));
-          this.lightsMat ??= new PointsMaterial({ size: 0.24, vertexColors: true, sizeAttenuation: true, map: dotTexture(), alphaTest: 0.35, transparent: true });
+          this.lightsMat ??= new PointsMaterial({ size: 0.24, vertexColors: true, sizeAttenuation: true, map: winter.dotTexture(), alphaTest: 0.35, transparent: true });
           // a soft glow round each bulb, added over what lies behind
-          this.lightsHalo ??= new PointsMaterial({ size: 0.8, vertexColors: true, transparent: true, opacity: 0.4, depthWrite: false, blending: AdditiveBlending, sizeAttenuation: true, map: dotTexture() });
+          this.lightsHalo ??= new PointsMaterial({ size: 0.8, vertexColors: true, transparent: true, opacity: 0.4, depthWrite: false, blending: AdditiveBlending, sizeAttenuation: true, map: winter.dotTexture() });
+          this.fadeRoofLights();
           const pts = new Points(g, this.lightsMat);
           const halo = new Points(g, this.lightsHalo);
           pts.renderOrder = 10;
@@ -3551,10 +3664,19 @@ export class FloorplanViewer {
         wins.add(win);
       }
       // a dormer's cheeks: their own mesh, so the house view can lift them with the roof and the floor view keep them
-      let cheeks: Mesh | null = null;
+      let cheeks: Group | null = null;
+      let cheekFoot = 0;
       if (geo.cheeks?.count) {
-        cheeks = new Mesh(geo.cheeks.geometry(), winSolid);
+        const body = geo.cheeks.geometry();
+        const glassy = new Mesh(body, cheekGlass);
+        // after everything opaque, so the room shows through
+        glassy.renderOrder = 6;
+        cheeks = new Group();
+        cheeks.add(new Mesh(body, cheekSolid), glassy);
         wins.add(cheeks);
+        // how far above the floor they start: a bay's walls stand on it, a dormer's hang high up on the slope
+        body.computeBoundingBox();
+        cheekFoot = geo.base + (body.boundingBox?.min.y ?? 0);
       }
       for (const [floorId, w] of geo.winBelow ?? []) {
         if (!w.solid.count && !w.glass.count) continue;
@@ -3571,12 +3693,12 @@ export class FloorplanViewer {
         const y = c.geometry.boundingBox?.min.y;
         if (y !== undefined && Number.isFinite(y)) low = Math.min(low, y);
       }
-      return { group: part, floorId: geo.floor.id, rideId: roofRider(this.building!, geo.floor, geo.sections ?? []), base: geo.base, low: Number.isFinite(low) ? low : 0, lift: geo.lift !== false, win, cheeks, attic: !!geo.attic };
+      return { group: part, floorId: geo.floor.id, rideId: roofRider(this.building!, geo.floor, geo.sections ?? []), base: geo.base, low: Number.isFinite(low) ? low : 0, lift: geo.lift !== false, win, cheeks, cheekFoot, attic: !!geo.attic };
     });
     group.renderOrder = 8;
     this.scene.add(group);
     this.scene.add(wins);
-    this.roof = { group, parts, below, solid, lines, glass, live, lives, wins, winSolid, winLines, winGlass, roofWinGlass };
+    this.roof = { group, parts, below, solid, lines, glass, live, lives, wins, winSolid, winLines, winGlass, roofWinGlass, cheekMask, cheekSolid, cheekGlass, cheekDirs };
     this.placeRoof();
   }
 
@@ -3622,8 +3744,10 @@ export class FloorplanViewer {
       // the room below while the roof was lifted, #1167); in the floor view they stay as the room's walls
       if (part.cheeks) {
         part.cheeks.position.y = house ? part.group.position.y : fv.floor.elevation + ride.y + part.base + gap;
-        // (only an attic's: over a floor with its own ceiling they stood in its rooms or floated over it, #1167)
-        part.cheeks.visible = fv.group.visible && fv.o > 0.5 && this.wallMode !== "cut" && (house ? this.roofO > ROOF_OPACITY * 0.6 : part.attic);
+        // (only an attic's: over a floor with its own ceiling they stood in its rooms or floated over it, #1167 –
+        // and only where they stand on the floor like walls: a dormer high up on the slope left its cheeks hanging
+        // over the bed as slanting triangles once the slope around them was gone, #1315)
+        part.cheeks.visible = fv.group.visible && fv.o > 0.5 && this.wallMode !== "cut" && (house ? this.roofO > ROOF_OPACITY * 0.6 : part.attic && part.cheekFoot <= CHEEK_FOOT);
       }
     }
     // windows in a slope over a lower floor: with that floor, wherever it glides
@@ -3639,7 +3763,29 @@ export class FloorplanViewer {
     roof.glass.opacity = this.roofO * 0.28;
     roof.roofWinGlass.opacity = this.roofO * 0.35;
     roof.live.opacity = this.roofO;
+    // the snow and the fairy lights on it go with the roof: close to the house the roof fades, and they stayed
+    // hanging in the air in its shape (#1315)
+    if (this.snowMat) this.snowMat.opacity = 0.85 * this.roofSnow * this.roofShown();
+    this.fadeRoofLights();
     return this.roofO !== before && this.roofO !== target;
+  }
+
+  /** How much of the roof shows (0 faded … 1 fully there). */
+  private roofShown(): number {
+    return Math.max(0, Math.min(1, this.roofO / ROOF_OPACITY));
+  }
+
+  /** The fairy lights as visible as the roof they hang on (gone with it). */
+  private fadeRoofLights(): void {
+    const k = this.roofShown();
+    if (this.lightsMat) {
+      this.lightsMat.opacity = k;
+      this.lightsMat.visible = k > 0.05;
+    }
+    if (this.lightsHalo) {
+      this.lightsHalo.opacity = 0.4 * k;
+      this.lightsHalo.visible = k > 0.05;
+    }
   }
 
   /**
@@ -4150,12 +4296,17 @@ export class FloorplanViewer {
         // outside – a camera of a sunken floor (a basement half in the ground) no longer reaches down to that floor's
         // level outdoors (#802); a camera just inside an outer wall starts on the ground in front of it
         // (outside on the surface seen from above: a terrace drawn on the lawn, not the lawn under it, #1115)
-        const groundAt = (x: number, z: number) => y + (inRoom(x, z) ? 0 : outdoorSurface(fv.floor, x, z));
+        const surfaceAt = (x: number, z: number) => y + (inRoom(x, z) ? 0 : outdoorSurface(fv.floor, x, z));
+        // a camera at the edge of a floor that stands high above the ground it looks at (on the wall or railing of a
+        // terrace over the drive): its wedge lies on that ground from the foot of the edge on – from the floor's level
+        // it fell down the edge as a curtain (#1167, #1115)
+        const ahead = dome ? null : surfaceAt(d.x + dir[0] * 0.5, d.z + dir[1] * 0.5);
+        const dropped = ahead !== null && ahead < surfaceAt(d.x, d.z) - 0.4;
+        const groundAt = dropped ? (x: number, z: number) => (inRoom(x, z) ? ahead : surfaceAt(x, z)) : surfaceAt;
         // in rings about half a metre apart, each point on the ground beneath it: from the camera to its far edge in
         // one piece, the wedge ran under a terrace higher than the lawn and only a patch of it showed (#1115)
         const rings = Math.min(10, Math.max(1, Math.ceil(reach / 0.5)));
-        const fade = (k: number) => (k < rings ? new Color(near.r * (1 - k / rings), near.g * (1 - k / rings), near.b * (1 - k / rings)) : far);
-        const baseY = Math.max(groundAt(d.x, d.z), dome ? -Infinity : groundAt(d.x + dir[0] * 0.3, d.z + dir[1] * 0.3));
+        const baseY = dropped ? ahead : Math.max(groundAt(d.x, d.z), dome ? -Infinity : groundAt(d.x + dir[0] * 0.3, d.z + dir[1] * 0.3));
         // the wedge ends at the edge of the ground the camera looks along: where the ground drops away more than 40 cm
         // (a terrace above the drive), it no longer runs down the step and on across the lower ground (#1167)
         // measured from the ground right in front of the wall a camera hangs on (a raised floor over its lawn is no
@@ -4164,29 +4315,76 @@ export class FloorplanViewer {
         const edgeAt = (t: number, limit: number): number => {
           const rx = dir[0] * Math.cos(t) - dir[1] * Math.sin(t);
           const rz = dir[1] * Math.cos(t) + dir[0] * Math.sin(t);
-          for (let r = 0.1; r < limit; r += r < 0.5 ? 0.1 : 0.25) if (groundAt(d.x + rx * r, d.z + rz * r) < edgeY - 0.4) return r;
+          const low = (r: number) => groundAt(d.x + rx * r, d.z + rz * r) < edgeY - 0.4;
+          let last = 0;
+          for (let r = 0.1; r < limit; last = r, r += r < 0.5 ? 0.1 : 0.25) {
+            if (!low(r)) continue;
+            // the last spot still on the upper ground: ending on the first one below it, the wedge's rim hung down
+            // the step as a curtain along the whole edge (#1167)
+            let [hi, lo] = [last, r];
+            for (let i = 0; i < 6; i++) {
+              const mid = (hi + lo) / 2;
+              if (low(mid)) lo = mid;
+              else hi = mid;
+            }
+            return Math.max(0, hi - 0.01);
+          }
           return limit;
         };
         const reaches = Array.from({ length: n + 1 }, (_, i) => {
           const t = -half + (2 * half * i) / n;
           return edgeAt(t, reachAt(t));
         });
-        const at = (i: number, k: number) => {
+        // a corner of the wedge: where it lies, how far out (in rings, for its fading) and the ground under it
+        type Corner = { x: number; z: number; k: number; y: number };
+        const corner = (x: number, z: number, k: number, y = groundAt(x, z)): Corner => ({ x, z, k, y });
+        const at = (i: number, k: number): Corner => {
           const t = -half + (2 * half * i) / n;
           const r = (reaches[i] * k) / rings;
-          const x = d.x + (dir[0] * Math.cos(t) - dir[1] * Math.sin(t)) * r;
-          const z = d.z + (dir[1] * Math.cos(t) + dir[0] * Math.sin(t)) * r;
-          return [x, groundAt(x, z), z];
+          return corner(d.x + (dir[0] * Math.cos(t) - dir[1] * Math.sin(t)) * r, d.z + (dir[1] * Math.cos(t) + dir[0] * Math.sin(t)) * r, k);
         };
-        const apex = [d.x, baseY, d.z];
+        const fadeAt = (k: number) => (k < rings ? new Color(near.r * (1 - k / rings), near.g * (1 - k / rings), near.b * (1 - k / rings)) : far);
+        // a piece of the wedge over a small step (a terrace a few centimetres above the lawn, a path beside a bed) is
+        // cut along that step, each part flat on its own ground: in one piece it ran slanting through the edge and
+        // showed as a jagged pale strip along it (#1115). Sloping ground has no step and stays in one piece.
+        const piece = (poly: Corner[], depth = 0): void => {
+          const lo = Math.min(...poly.map((c) => c.y));
+          const hi = Math.max(...poly.map((c) => c.y));
+          if (hi - lo > 0.015 && depth < 3) {
+            const up = (c: Corner) => c.y > (hi + lo) / 2;
+            const high: Corner[] = [];
+            const low: Corner[] = [];
+            let cuts = 0;
+            let step = false;
+            poly.forEach((a, i) => {
+              const b = poly[(i + 1) % poly.length];
+              (up(a) ? high : low).push(a);
+              if (up(a) === up(b)) return;
+              cuts++;
+              let [p, q] = [a, b];
+              for (let j = 0; j < 7; j++) {
+                const m = corner((p.x + q.x) / 2, (p.z + q.z) / 2, (p.k + q.k) / 2);
+                if (up(m) === up(a)) p = m;
+                else q = m;
+              }
+              if (Math.abs(p.y - q.y) > 0.01) step = true;
+              (up(a) ? high : low).push(p);
+              (up(a) ? low : high).push(q);
+            });
+            if (cuts === 2 && step) {
+              piece(high, depth + 1);
+              piece(low, depth + 1);
+              return;
+            }
+          }
+          const pos = (c: Corner) => [c.x, c.y, c.z];
+          for (let i = 1; i < poly.length - 1; i++) cones.tri(pos(poly[0]), pos(poly[i]), pos(poly[i + 1]), fadeAt(poly[0].k), fadeAt(poly[i].k), fadeAt(poly[i + 1].k));
+        };
+        const apex = corner(d.x, d.z, 0, baseY);
         const start = cones.count;
         for (let i = 0; i < n; i++) {
-          cones.tri(apex, at(i + 1, 1), at(i, 1), near, fade(1), fade(1));
-          for (let k = 1; k < rings; k++) {
-            const [a, b, c, e] = [at(i + 1, k), at(i + 1, k + 1), at(i, k + 1), at(i, k)];
-            cones.tri(a, b, c, fade(k), fade(k + 1), fade(k + 1));
-            cones.tri(a, c, e, fade(k), fade(k + 1), fade(k));
-          }
+          piece([apex, at(i + 1, 1), at(i, 1)]);
+          for (let k = 1; k < rings; k++) piece([at(i + 1, k), at(i + 1, k + 1), at(i, k + 1), at(i, k)]);
         }
         coneTris.push({ id: d.id, start, end: cones.count });
         continue;
@@ -4297,8 +4495,8 @@ export class FloorplanViewer {
       const P = (x: number, y: number, z: number) => [f.x + x * c - z * s, y, f.z + x * s + z * c];
       if (st.faces) {
         // a state on the item itself: a glowing plate on its top (a half of it for a bed's side or a bunk)
-        const w = Math.max(0.05, f.w) * (f.mirror ? -1 : 1);
-        const d = Math.max(0.05, f.d);
+        const w = Math.max(MIN_SIZE, f.w) * (f.mirror ? -1 : 1);
+        const d = Math.max(MIN_SIZE, f.d);
         const h = Math.max(0.005, f.h);
         const base = mountBase(fv.floor, f);
         for (const face of st.faces) {
@@ -4508,6 +4706,25 @@ export class FloorplanViewer {
               const [bx, bz] = corners[(i + 1) % 4];
               buf.tri(ring(ax, az, 0), ring(bx, bz, 0), ring(bx, bz, out), col, col, dark);
               buf.tri(ring(ax, az, 0), ring(bx, bz, out), ring(ax, az, out), col, dark, dark);
+            }
+            continue;
+          }
+          if (face.part === "all" && packItem(f.type)?.mount === "wall" && h >= d * 3) {
+            // a flat pack item on the wall (a towel radiator, a mirror): its top is a narrow strip, so it glows on the
+            // wall behind it, all over, with a soft halo round it – like a radiator on the wall (#1311)
+            const col = new Color(...face.color.map((v) => Math.min(1, v * (0.3 + 0.5 * face.level))) as [number, number, number]);
+            const dark = new Color(0, 0, 0);
+            const hw = Math.abs(w) / 2;
+            const zb = -d / 2 + 0.004;
+            const g = 0.1 + 0.08 * face.level;
+            const inner = [P(-hw, base, zb), P(hw, base, zb), P(hw, base + h, zb), P(-hw, base + h, zb)];
+            const outer = [P(-hw - g, base - g, zb), P(hw + g, base - g, zb), P(hw + g, base + h + g, zb), P(-hw - g, base + h + g, zb)];
+            buf.tri(inner[0], inner[1], inner[2], col);
+            buf.tri(inner[0], inner[2], inner[3], col);
+            for (let i = 0; i < 4; i++) {
+              const j = (i + 1) % 4;
+              buf.tri(inner[i], outer[i], outer[j], col, dark, dark);
+              buf.tri(inner[i], outer[j], inner[j], col, dark, col);
             }
             continue;
           }
@@ -5545,8 +5762,9 @@ export class FloorplanViewer {
         });
         r.motion.path = path2;
         r.motion.next = best;
-        // a robot reported in another room appears there instead of driving through the walls
-        if (info.room && !pointInPolygon(r.motion.pos, info.room)) r.motion.pos = [path2[best][0], path2[best][1]];
+        // a robot reported in another room appears there instead of driving through the walls – and so does one whose
+        // straight way to the first lane would cross a wall of its own room (a U- or L-shaped room; idea: bscholer, #1210)
+        if (info.room && (!pointInPolygon(r.motion.pos, info.room) || crossesOutline(info.room, r.motion.pos, path2[best]))) r.motion.pos = [path2[best][0], path2[best][1]];
       }
       r.led.color.setHex(ROBOT_LED[info.mode]);
     }
@@ -5695,7 +5913,7 @@ export class FloorplanViewer {
         for (const key of liveGroups(item.parts).keys()) {
           const id = `${f.id}|${key}`;
           seen.add(id);
-          const sig = [f.x, f.z, f.rotation, f.w, f.d, f.h, f.mirror ? 1 : 0, base, fv.floor.id, this.style.id, f.finish ? JSON.stringify(f.finish) : ""].join("|");
+          const sig = [f.x, f.z, f.rotation, f.w, f.d, f.h, f.mirror ? 1 : 0, base, fv.floor.id, this.style.id, this.zoomStyle?.id ?? "", f.finish ? JSON.stringify(f.finish) : ""].join("|");
           let live = this.packLive.get(id);
           if (live && live.sig !== sig) {
             live.group.removeFromParent();
@@ -5706,10 +5924,11 @@ export class FloorplanViewer {
             live = undefined;
           }
           if (!live) {
-            this.usePalette();
+            this.useLivePalette();
             const buf = new GeoBuffer();
             const lines = new LineBuffer();
             const made = pushPackLive(buf, item, f.w, f.d, f.h, key, f, lines);
+            this.usePalette();
             if (!made) continue;
             const tinted = made.bind.kind === "blink" || made.bind.kind === "glow";
             this.spinMat ??= new MeshBasicMaterial({ vertexColors: true, side: DoubleSide });
@@ -6067,7 +6286,9 @@ export class FloorplanViewer {
   focus(floorId: string, x: number, z: number, y: number, entityId: string | null, view?: { radius?: number; phi?: number; theta?: number }): void {
     const fv = this.floorMap.get(floorId);
     if (!fv) return;
-    this.controls.flyTo({ target: new Vector3(x, fv.floor.elevation + fv.ty + y, z), radius: view?.radius ?? 5.5, phi: view?.phi ?? 0.78, ...(view?.theta !== undefined ? { theta: view.theta } : {}) }, 900);
+    // an upright picture (a phone) shows less to the sides: step back until as much width is in view as on a square one
+    const back = 1 / Math.min(1, Math.max(0.5, this.camera.aspect || 1));
+    this.controls.flyTo({ target: new Vector3(x, fv.floor.elevation + fv.ty + y, z), radius: (view?.radius ?? 5.5) * back, phi: view?.phi ?? 0.78, ...(view?.theta !== undefined ? { theta: view.theta } : {}) }, 900);
     if (entityId) {
       this.flashes.set(entityId, performance.now() + 2400);
       const pin = this.host.querySelector<HTMLElement>(`.fp3d-dev[data-entity="${CSS.escape(entityId)}"]`);
@@ -6134,8 +6355,9 @@ export class FloorplanViewer {
     if (this.soundActive) this.animateSound(now);
     this.updateWalls();
     if (this.projections.active) this.updateProjections();
-    // the house's shadow belongs to the whole house
-    this.sunFx.showShadow(this.floorId === null && this.shadowSig !== "");
+    // the house's shadow belongs to the whole house – a house of one floor is whole with that floor shown, which is
+    // how a dashboard card always shows it (#1196)
+    this.sunFx.showShadow((this.floorId === null || this.building?.floors.length === 1) && this.shadowSig !== "");
     this.placeFog();
     if (this.firework) {
       this.firework.step((now - this.fireworkAt) / 1000);
@@ -6253,6 +6475,15 @@ export class FloorplanViewer {
       });
       fv.mask.standing.value = cut ? 0 : 0xffff;
       fv.mask.glass.value = glass;
+    }
+    // a dormer's front and cheeks: glass by the same rule as the outer walls (#1431)
+    const roof = this.roof;
+    if (roof) {
+      let glass = 0;
+      roof.cheekDirs.forEach((n, b) => {
+        if (this.wallMode !== "cut" && (n[0] * dx) / l + (n[1] * dz) / l >= 0.25) glass |= 1 << b;
+      });
+      roof.cheekMask.glass.value = glass;
     }
   }
 
@@ -6475,7 +6706,12 @@ export class FloorplanViewer {
     } catch {
       // nothing remembered: it is measured again next time
     }
-    setTimeout(() => !this.disposed && this.setQuality(w.quality), 0);
+    setTimeout(() => {
+      if (this.disposed) return;
+      this.setQuality(w.quality);
+      // the card around the view paces its own work by the level, so it has to hear of the change
+      this.options.onLevel?.(this.low);
+    }, 0);
   }
 
   private reportStats(now: number, busy: string[]): void {
@@ -6914,6 +7150,8 @@ function makeGroundTexture(): CanvasTexture {
 }
 
 export { furnitureFront, furniturePreview, type FrontPicture, type PreviewItem } from "./preview.ts";
+// the pictures above know a plan's own items only when told (the editor's wall view)
+export { setPlanItems };
 
 export function createViewer(host: HTMLElement, options?: ViewerOptions): FloorplanViewer {
   return new FloorplanViewer(host, options);
@@ -7149,7 +7387,10 @@ function contactShadows(floor: Floor): Mesh | null {
     const a = -(f.rotation ?? 0) * DEG;
     const c = Math.cos(a);
     const sn = Math.sin(a);
-    const corner = (x: number, z: number): [number, number, number] => [f.x + x * c + z * sn, 0.008, f.z - x * sn + z * c];
+    // a piece below the floor (a retaining wall in the garden) takes its shadow down with it – set there by hand or
+    // standing by itself on ground lower than the floor (#1461)
+    const y = Math.min(0, mountBase(floor, f)) + 0.008;
+    const corner = (x: number, z: number): [number, number, number] => [f.x + x * c + z * sn, y, f.z - x * sn + z * c];
     const p = [corner(-hw, -hd), corner(hw, -hd), corner(hw, hd), corner(-hw, hd)];
     const u0 = round ? 0 : 0.5;
     const t = [

@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import contextlib
+from datetime import timedelta
 import hashlib
 import logging
 from pathlib import Path
-import random
 
 from aiohttp import web
 from homeassistant.components import frontend, panel_custom
@@ -18,6 +18,7 @@ from homeassistant.helpers.event import async_call_later, async_track_time_inter
 from homeassistant.helpers.http import KEY_HASS
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
+from homeassistant.util import dt as dt_util
 
 from .announce import async_setup_announce, async_unload_announce
 from .card_resource import (
@@ -39,7 +40,7 @@ from .const import (
     URL_BASE,
 )
 from .diagnostics_report import DiagnosticsReporter
-from .license import FIRST_CHECK_DELAY, REFRESH_INTERVAL, async_refresh_quietly
+from .license import REFRESH_INTERVAL, async_refresh_quietly, first_check_delay
 from .locate.service import DATA_LOCATE, LocateService
 from .storage import FloorplanData
 from .voice import async_remove_sentences, async_setup_voice, async_unload_voice
@@ -51,6 +52,8 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 PLATFORMS = ["sensor"]
 
 _STATIC_REGISTERED = f"{DOMAIN}_static_registered"
+# how often the end of trial packs is looked at
+EXPIRE_INTERVAL = timedelta(hours=1)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -133,7 +136,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await async_refresh_quietly(hass, data)
 
     entry.async_on_unload(async_track_time_interval(hass, _check, REFRESH_INTERVAL))
-    entry.async_on_unload(async_call_later(hass, random.uniform(*FIRST_CHECK_DELAY), _check))
+    entry.async_on_unload(async_call_later(hass, first_check_delay(data.license), _check))
+
+    # the packs of a free trial end at their "valid_until": looked at every hour, here only (no shop is asked)
+    async def _expire(_now) -> None:
+        await data.async_drop_expired(dt_util.utcnow())
+
+    entry.async_on_unload(async_track_time_interval(hass, _expire, EXPIRE_INTERVAL))
 
     # opt-in usage and error reports: inert (nothing is sent) unless the user switched them on
     reporter = DiagnosticsReporter(hass, data)

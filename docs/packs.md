@@ -72,8 +72,8 @@ dessen öffentlicher Schlüssel zusätzlich in `PACK_PUBLIC_KEYS` eingetragen un
   eine eigene Farbe für die Oberseite, `edges` zeichnet leuchtende Kanten (`true`: dezent blau,
   `"glow"`: cyan wie die Wände, `"faint"`: sehr zart).
 - `symbol` (optional, max. 40): Draufsicht im Plan aus `rect` (`fill` für gefüllt), `circle` (`r` als
-  Anteil der kleineren Seite) und `line` (`x1`, `z1`, `x2`, `z2`). Ohne Symbol zeichnet der Plan die
-  Teile von oben.
+  Anteil der kleineren Seite) und `line` (`x1`, `z1`, `x2`, `z2`; ab 4.0.6 zeichnet `"strong": true` sie
+  kräftig wie den Pfeil der eingebauten Treppe). Ohne Symbol zeichnet der Plan die Teile von oben.
 - `electric`: das Möbel lässt sich mit einem Schalter und Leistungssensor verknüpfen.
 - `mount`: wo das Möbel sitzt – `floor` (Standard), `surface` (auf dem Möbel darunter, z. B.
   Kaffeemaschine auf der Arbeitsplatte), `wall` (Unterkante bei `wall_y` Metern, z. B. Wallbox) oder

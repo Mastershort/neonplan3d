@@ -9,5 +9,21 @@
     "abort": {
       "single_instance_allowed": "NeonPlan 3D 已经设置好了。"
     }
+  },
+  "services": {
+    "reload_screens": {
+      "name": "重新加载屏幕",
+      "description": "让使用这些卡片模板的 NeonPlan 视图重新加载页面，例如在更新后让墙面平板加载新版本。未指定模板时，所有已打开的视图都会重新加载。",
+      "fields": {
+        "templates": {
+          "name": "卡片模板",
+          "description": "卡片模板的 ID，可在编辑器的“设置 → 卡片模板”中查看。留空则重新加载所有已打开的视图。"
+        },
+        "plan": {
+          "name": "平面图",
+          "description": "仅重新加载此平面图的视图。请输入平面图 ID，第一个平面图的 ID 为“main”。"
+        }
+      }
+    }
   }
 }

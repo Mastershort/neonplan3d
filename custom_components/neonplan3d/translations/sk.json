@@ -9,5 +9,91 @@
     "abort": {
       "single_instance_allowed": "NeonPlan 3D už je nastavený."
     }
+  },
+  "services": {
+    "ask": {
+      "name": "Spýtať sa domu",
+      "description": "Odovzdá vetu otvoreným zobrazeniam NeonPlan 3D. Veta „Ukáž obývačku“ zobrazí obývačku a na otázky ako „Čo je otvorené?“ odpovedajú nainštalované moduly. Odpovie prvé zobrazenie, ktoré vete porozumie.",
+      "fields": {
+        "text": {
+          "name": "Veta",
+          "description": "Povedz vlastnými slovami, čo sa má zobraziť alebo čo chceš zistiť."
+        },
+        "screen": {
+          "name": "Obrazovka",
+          "description": "Zareaguje iba zobrazenie s týmto názvom obrazovky. Názov nastavíš v nastaveniach zobrazenia alebo vo voľbe karty screen. Prázdne pole znamená všetky otvorené zobrazenia."
+        },
+        "speak": {
+          "name": "Prečítať nahlas",
+          "description": "Zobrazenie prečíta svoju odpoveď pomocou prevodu textu na reč v Assist. Pri vypnutí ju iba zobrazí."
+        }
+      }
+    },
+    "announce": {
+      "name": "Oznámenie",
+      "description": "Prehrá správu na reproduktoroch miestností pôdorysu. Vyžaduje modul Oznámenia. Miestnosť postupne použije vybraný reproduktor, reproduktor umiestnený v miestnosti, reproduktor z jej oblasti alebo predvolený reproduktor z nastavení modulu.",
+      "fields": {
+        "message": {
+          "name": "Správa",
+          "description": "Text, ktorý prečítajú reproduktory."
+        },
+        "rooms": {
+          "name": "Miestnosti",
+          "description": "Názvy miestností v pôdoryse alebo názvy ich oblastí v Home Assistante. Prázdne pole znamená všetky miestnosti, prípadne všetky miestnosti zvoleného podlažia."
+        },
+        "floor": {
+          "name": "Podlažie",
+          "description": "Názov podlažia v pôdoryse. Oznámenie zaznie iba v miestnostiach tohto podlažia."
+        },
+        "plan": {
+          "name": "Pôdorys",
+          "description": "Názov pôdorysu. Pri prázdnom poli sa prehľadajú všetky pôdorysy. Oznámenie bez určených miestností sa odošle do pôdorysov na pozemku."
+        },
+        "ignore_quiet": {
+          "name": "Ignorovať čas stíšenia",
+          "description": "Prehrá oznámenie aj v miestnostiach, kde práve platí čas stíšenia. Ak zadáš názov jedinej miestnosti, oznámenie v nej zaznie vždy."
+        },
+        "on_screens": {
+          "name": "Na obrazovkách NeonPlan",
+          "description": "Každá otvorená obrazovka NeonPlan vrátane nástenných tabletov správu prehrá aj zobrazí. Ak nezadáš miestnosti ani podlažie, správu prehrajú iba obrazovky."
+        },
+        "screens": {
+          "name": "Obrazovky",
+          "description": "Použijú sa iba obrazovky NeonPlan s týmito názvami. Názvy nastavíš v nastaveniach zobrazenia alebo vo voľbe karty screen."
+        }
+      }
+    },
+    "reload_screens": {
+      "name": "Znova načítať obrazovky",
+      "description": "Otvorené zobrazenia NeonPlan vytvorené z týchto šablón kariet znova načítajú stránku, aby napríklad nástenné tablety po aktualizácii používali novú verziu. Ak nezadáš šablónu, znova sa načítajú všetky otvorené zobrazenia.",
+      "fields": {
+        "templates": {
+          "name": "Šablóny kariet",
+          "description": "Identifikátory šablón kariet z editora v časti Nastavenia → Šablóny kariet. Prázdne pole znamená všetky otvorené zobrazenia."
+        },
+        "plan": {
+          "name": "Pôdorys",
+          "description": "Použijú sa iba zobrazenia tohto pôdorysu. Zadaj jeho identifikátor, pre prvý pôdorys použi „main“."
+        }
+      }
+    },
+    "set_style": {
+      "name": "Nastaviť štýl",
+      "description": "Otvorené obrazovky NeonPlan použijú zvolený štýl, napríklad Neón, Útulný alebo Útulný večer. Ak nezadáš obrazovky, štýl sa použije vo všetkých otvorených zobrazeniach. Hodnota reset obnoví vlastné nastavenie obrazovky.",
+      "fields": {
+        "style": {
+          "name": "Štýl",
+          "description": "Názov alebo identifikátor štýlu (neon, blueprint, day, focus, synth, cozy, evening, winter, model, pastel, warm). Použi reset na obnovenie vlastného nastavenia."
+        },
+        "screens": {
+          "name": "Obrazovky",
+          "description": "Použijú sa iba obrazovky NeonPlan s týmito názvami. Názvy nastavíš v nastaveniach zobrazenia alebo vo voľbe karty screen. Prázdne pole znamená všetky otvorené zobrazenia."
+        },
+        "minutes": {
+          "name": "Minúty",
+          "description": "Po tomto čase sa obnoví vlastné nastavenie obrazovky. Pri prázdnom poli zostane štýl až do ďalšej zmeny."
+        }
+      }
+    }
   }
 }

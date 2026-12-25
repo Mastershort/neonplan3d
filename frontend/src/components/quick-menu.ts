@@ -195,7 +195,7 @@ export class Fp3dQuickMenu extends LitElement {
           @click=${() => (moving ? this.cover(st, "stop") : this.ask() && this.cover(st, closed > 50 ? "open" : "close"))}
         >
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4h16M5 4v15M19 4v15M7 8h10M7 12h10M7 16h10" /></svg>
-          <b>${pos !== null ? `${pos} %` : stateText(this.hass, st)}</b>
+          <b>${pos !== null ? `${Math.round(pos)} %` : stateText(this.hass, st)}</b>
         </button>
       </div>
       ${setPos
@@ -219,7 +219,7 @@ export class Fp3dQuickMenu extends LitElement {
     const raw = (shown: number) => (this.slatInvert ? 100 - shown : shown);
     if (features & COVER_SET_TILT && tilt !== null)
       return html`<label class="qm-tilt"
-        ><span>${this.t("cover_tilt")} · ${tilt} %</span>
+        ><span>${this.t("cover_tilt")} · ${Math.round(tilt)} %</span>
         <input
           class="qm-slider"
           type="range"

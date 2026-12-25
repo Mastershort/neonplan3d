@@ -235,7 +235,8 @@
               const packs = await previewPacks();
               const known = new Set(packs.flatMap((p) => p.items.map((it) => `pack:${p.id}:${it.id}`)));
               const shown = structuredClone(building);
-              for (const f of shown.floors) f.furniture = f.furniture.filter((m) => !m.type.startsWith("pack:") || known.has(m.type));
+              // (items the plan carries itself, "pack:plan:…", need no pack)
+              for (const f of shown.floors) f.furniture = f.furniture.filter((m) => !m.type.startsWith("pack:") || m.type.startsWith("pack:plan:") || known.has(m.type));
               return { building: shown, revision };
             }
             case "neonplan3d/building/save":

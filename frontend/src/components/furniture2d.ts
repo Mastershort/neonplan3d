@@ -258,7 +258,7 @@ function packSymbol(item: PackItem, w: number, d: number): Part[] {
         ? rect((s.x - s.w / 2) * w, (s.z - s.d / 2) * d, (s.x + s.w / 2) * w, (s.z + s.d / 2) * d, s.fill ? "fp3d-sym-fill" : "")
         : s.shape === "circle"
           ? circle(s.x * w, s.z * d, s.r * Math.min(w, d))
-          : line(s.x1 * w, s.z1 * d, s.x2 * w, s.z2 * d),
+          : line(s.x1 * w, s.z1 * d, s.x2 * w, s.z2 * d, s.strong ? "fp3d-sym-strong" : ""),
     );
   }
   return item.parts

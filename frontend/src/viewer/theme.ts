@@ -198,8 +198,13 @@ float fp3dStyleLight(vec3 n) {
   if (uStAO > 0.0 && abs(n.y) < 0.5 && uFloorY > -999.0) k *= 1.0 - uStAO * (1.0 - smoothstep(0.0, 0.45, vFp3dWorld.y - uFloorY));
   return k;
 }
+#ifdef FP3D_FLOOR
+varying vec2 vFp3dFloorTile;
+#endif
 // floors get their structure from the position alone: planks, tile joints or a fine grain (colours are linear here),
-// faded out where a pixel covers more than a few centimetres, so nothing shimmers from afar
+// faded out where a pixel covers more than a few centimetres, so nothing shimmers from afar. A room's floor takes
+// the structure of its material; from the colour it changed with an own floor colour (#1466). Other level faces
+// (a terrace) still go by their colour
 float fp3dStyleFloor(vec3 c, vec3 n) {
   if (uStFloors <= 0.0 || uFloorY < -999.0 || n.y < 0.9 || abs(vFp3dWorld.y - uFloorY) > 0.03) return 1.0;
   vec2 p = vFp3dWorld.xz;
@@ -207,8 +212,19 @@ float fp3dStyleFloor(vec3 c, vec3 n) {
   if (fade <= 0.0) return 1.0;
   float mx = max(c.r, max(c.g, c.b));
   float sat = mx > 0.0 ? (mx - min(c.r, min(c.g, c.b))) / mx : 0.0;
+  bool planks = c.r - c.b > 0.16 && sat > 0.2;
+  bool joints = !planks && sat < 0.12 && mx > 0.6;
+  #ifdef FP3D_FLOOR
+  if (fract(vFp3dFloorTile.x) > 0.0005) {
+    // the pattern atlas cell: wood, oak, tiles / carpet, stone, concrete
+    float col = floor(vFp3dFloorTile.x);
+    bool top = vFp3dFloorTile.y < 0.5;
+    planks = top && col < 1.5;
+    joints = top ? col > 1.5 : (col > 0.5 && col < 1.5);
+  }
+  #endif
   float k;
-  if (c.r - c.b > 0.16 && sat > 0.2) {
+  if (planks) {
     float w = 0.19;
     float L = 1.4;
     float row = floor(p.x / w);
@@ -219,7 +235,7 @@ float fp3dStyleFloor(vec3 c, vec3 n) {
     float seam = smoothstep(0.0, 0.006, min(fx, w - fx)) * smoothstep(0.0, 0.006, min(fz, L - fz));
     float grain = 0.965 + 0.035 * sin(p.y * 38.0 + seed * 25.0 + sin(p.x * 11.0 + seed * 6.0) * 2.5);
     k = (0.9 + 0.17 * seed) * grain * mix(0.78, 1.0, seam);
-  } else if (sat < 0.12 && mx > 0.6) {
+  } else if (joints) {
     float s = 0.6;
     vec2 f = fract(p / s) * s;
     float seam = smoothstep(0.0, 0.006, min(min(f.x, s - f.x), min(f.y, s - f.y)));
@@ -243,8 +259,14 @@ vec3 fp3dThemedAs(vec3 c, bool line, bool accent, int look) {
       // a lit lamp shines: no shading, no evening dimming – brighter than the walls it lights (#1071)
       if (vFp3dLit > 0.5) return c;
       #endif
-      // neon leftovers the natural palette does not reach (dark navy lamp bodies, small devices) turn neutral grey
-      vec3 cc = (mx < 0.2 && c.b > c.r * 2.0 && c.b > c.g * 1.5) ? vec3(0.32 + dot(c, vec3(0.3, 0.59, 0.11)) * 1.4) : c;
+      // neon leftovers the natural palette does not reach (dark navy lamp bodies, small devices) turn neutral grey –
+      // not on the walls: they have no leftovers, and a wall painted dark blue turned grey, or grey where it is shaded (#1306).
+      // The leftovers all have at least as much green as red: a violet (an own finish, #1429) is no leftover
+      #ifdef FP3D_WALL
+      vec3 cc = c;
+      #else
+      vec3 cc = (mx < 0.2 && c.b > c.r * 2.0 && c.b > c.g * 1.5 && c.g >= c.r) ? vec3(0.32 + dot(c, vec3(0.3, 0.59, 0.11)) * 1.4) : c;
+      #endif
       cc *= fp3dStyleLight(n) * fp3dStyleFloor(cc, n);
       // evening: the house dims warm, lit lamps and screens keep their glow
       if (uStDim > 0.0 && !signal) cc *= mix(vec3(1.0), vec3(0.62, 0.52, 0.42), uStDim) * (1.0 - 0.75 * uStDim);
@@ -295,10 +317,10 @@ export function themed<T extends Material>(material: T, uniform: ThemeUniform, l
     shader.uniforms.uMorph = uniform.morph ?? NO_MORPH;
     Object.assign(shader.uniforms, morphMaskUniforms(uniform));
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", `#include <common>\nvarying vec3 vFp3dWorld;\n#ifdef FP3D_MORPH\nattribute vec3 ${MORPH_ATTRIBUTE};\nvarying vec3 vFp3dColor2;\n#endif\n#ifdef FP3D_LIT\nattribute float ${LIT_ATTRIBUTE};\nvarying float vFp3dLit;\n#endif`)
+      .replace("#include <common>", `#include <common>\nvarying vec3 vFp3dWorld;\n#ifdef FP3D_MORPH\nattribute vec3 ${MORPH_ATTRIBUTE};\nvarying vec3 vFp3dColor2;\n#endif\n#ifdef FP3D_LIT\nattribute float ${LIT_ATTRIBUTE};\nvarying float vFp3dLit;\n#endif\n#ifdef FP3D_FLOOR\nattribute vec2 tile;\nvarying vec2 vFp3dFloorTile;\n#endif`)
       .replace(
         "#include <project_vertex>",
-        `#include <project_vertex>\nvFp3dWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#ifdef FP3D_MORPH\nvFp3dColor2 = ${MORPH_ATTRIBUTE};\n#endif\n#ifdef FP3D_LIT\nvFp3dLit = ${LIT_ATTRIBUTE};\n#endif`,
+        `#include <project_vertex>\nvFp3dWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#ifdef FP3D_MORPH\nvFp3dColor2 = ${MORPH_ATTRIBUTE};\n#endif\n#ifdef FP3D_LIT\nvFp3dLit = ${LIT_ATTRIBUTE};\n#endif\n#ifdef FP3D_FLOOR\nvFp3dFloorTile = tile;\n#endif`,
       );
     // the zoom style: the far look from the neon colours, the near style from the natural ones, blended by uMorph
     // (a uniform: the GPU takes one branch for the whole frame, both only while the blend runs)

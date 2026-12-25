@@ -21,7 +21,7 @@ import { mountBase, packItem, type PackItem } from "../packs.ts";
 import { fitParts } from "../pack-scale.ts";
 import { pushOutdoor } from "./outdoor.ts";
 import { pushSurroundings } from "./surroundings.ts";
-import type { PlacedSurroundings } from "../surroundings.ts";
+import { hull, type PlacedSurroundings } from "../surroundings.ts";
 import { pushModules } from "./roof.ts";
 import type { RoofFace } from "../solar.ts";
 import { cutAbove, cutLinesAbove, FURN_OFFSET, ALWAYS, CAP_OFFSET, CUT_OFFSET, EDGE_BASE, EDGE_CUT, EDGE_SOFT, EDGE_TOP, GeoBuffer, LineBuffer, LOWER_OFFSET, pushPrism, triangulate } from "./geo.ts";
@@ -39,6 +39,13 @@ export const NEON = palette({
 }, { floor: 0xd9d3c9, slab: 0xc9c3b9, wall: 0xf0ede8, get wallTop() { return cutTopColor() ?? 0xf7f5f1; }, edge: 0x37e0ff, edgeSoft: 0x5b7cff });
 
 /** Floor tint and pattern tile (column, row in the pattern atlas) per floor material. */
+/**
+ * Added to the atlas column of a room floor's `tile`: tells a room's floor from the other level faces of the floor
+ * mesh (terraces, slab sides), which carry the default tile. Far inside the atlas cell's margin, so the neon pattern
+ * does not move.
+ */
+export const ROOM_TILE_MARK = 0.002;
+
 export const FLOOR_LOOK: Record<string, { color: number; tile: [number, number] }> = palette({
   wood: { color: 0x111a2e, tile: [0, 0] },
   oak: { color: 0x131b2d, tile: [1, 0] },
@@ -292,7 +299,11 @@ export function buildFloorGeometry(
     if (room.points.length < 3) continue;
     const poly = ccw(room.points);
     const look = FLOOR_LOOK[room.floor_material] ?? FLOOR_LOOK.wood;
-    const top = new Color(look.color);
+    // the homely styles: the room's own floor colour over its material's pattern
+    const tint = (naturalPalette() ? hexColor(room.floor_color) : null) ?? look.color;
+    const top = new Color(tint);
+    // marked as a room's floor: the homely styles take its structure from the material, not from the colour (#1466)
+    const roomTile: [number, number] = [look.tile[0] + ROOM_TILE_MARK, look.tile[1]];
     // an opening snapped to the room's edge is still cut, a few millimetres in from it
     // an opening across a room line is cut in every room it covers: here, the part inside this room (#353)
     // the openings are clipped one by one and only then merged: an opening joined with the stairs' own hole before
@@ -314,9 +325,9 @@ export function buildFloorGeometry(
       const a = all[i];
       const b = all[j];
       const c = all[l];
-      floorBuf.tri([a[0], 0, a[1]], [c[0], 0, c[1]], [b[0], 0, b[1]], top, top, top, [a[0], a[1], c[0], c[1], b[0], b[1]], ALWAYS, look.tile);
+      floorBuf.tri([a[0], 0, a[1]], [c[0], 0, c[1]], [b[0], 0, b[1]], top, top, top, [a[0], a[1], c[0], c[1], b[0], b[1]], ALWAYS, roomTile);
     }
-    roomTris.push({ roomId: room.id, start, end: floorBuf.count, color: look.color });
+    roomTris.push({ roomId: room.id, start, end: floorBuf.count, color: tint });
     const slab = new Color(NEON.slab);
     const sides = (ring: Vec2[]) => {
       for (let i = 0; i < ring.length; i++) {
@@ -701,7 +712,7 @@ export function buildFloorGeometry(
   // ---------------------------------------------------------------- furniture and shadows
   const shadow = buildShadow(outline.edges, floor.rooms, spans);
   const waterBuf = new GeoBuffer();
-  pushOutdoor(wallBuf, lines, floor, waterBuf);
+  pushOutdoor(wallBuf, lines, floor, waterBuf, floorBuf);
   if (surroundings) pushSurroundings(wallBuf, lines, surroundings, groundLevel(floor) + surroundings.y);
   for (const s of solar) pushModules(wallBuf, lines, s.face, s.field, floor.elevation);
 
@@ -720,8 +731,9 @@ export function buildFloorGeometry(
       base = at.y;
     }
     pushFurniture(wallBuf, lines, shadow, f, base);
-    // a wardrobe or a stair reaching above the cut height is cut with the walls, so it hides nothing behind it
-    if (base + f.h > cut + 0.05) {
+    // a wardrobe or a stair reaching above the cut height is cut with the walls, so it hides nothing behind it –
+    // unless the piece is set to stay whole
+    if (base + f.h > cut + 0.05 && !f.uncut) {
       cutAbove(wallBuf, start, cut, FURN_OFFSET);
       cutLinesAbove(lines, l0, cut, FURN_OFFSET);
     }
@@ -1025,8 +1037,19 @@ export function packStairHole(f: Furniture, item: PackItem): Vec2[][] {
   const s = Math.sin(a);
   const mx = f.mirror ? -1 : 1;
   const tf = (lx: number, lz: number): Vec2 => [f.x + mx * lx * c - lz * s, f.z + mx * lx * s + lz * c];
+  // an item that says what it cuts: its own outlines, stretched with it and placed like its parts
+  if (item.holes?.length) return item.holes.map((h) => ccw(h.map(([x, z]) => tf((x * f.w) / item.size[0], (z * f.d) / item.size[1]))));
   const grow = 0.01;
   const out: Vec2[][] = [];
+  // winder treads (parts set at an angle, one after the other) open the floor together: the outline around them,
+  // kept inside the stair's footprint, instead of a fan of their rectangles with points and gaps along the edge (#1487)
+  const footprint = ccw(furnitureFootprint(f));
+  let fan: Vec2[] = [];
+  const closeFan = () => {
+    const ring = fan.length ? clipConvex(ccw(hull(fan)), footprint) : [];
+    if (ring.length >= 3) out.push(ring);
+    fan = [];
+  };
   for (const p of fitParts(item, f.w, f.d, f.h)) {
     // a loft's footprint takes in its top rectangle as well
     const tx = p.tx ?? p.x;
@@ -1038,16 +1061,32 @@ export function packStairHole(f: Furniture, item: PackItem): Vec2[][] {
     const z0 = Math.min(p.z - p.d / 2, tz - td / 2) * f.d - grow;
     const z1 = Math.max(p.z + p.d / 2, tz + td / 2) * f.d + grow;
     if (x1 - x0 < 0.03 || z1 - z0 < 0.03) continue;
-    // a turned part turns around its own centre, as the model draws it
+    // a turned part turns around its own centre, as the model draws it: in the item's own size, stretched with the
+    // item afterwards (a part that keeps its measure turns as it is), so a resized winder stair's opening follows its
+    // treads instead of a jagged outline beside them (#1487, the model since #1462)
     const cx = p.x * f.w;
     const cz = p.z * f.d;
     const r = p.rot ? (p.rot * Math.PI) / 180 : 0;
     const rc = Math.cos(r);
     const rs = Math.sin(r);
-    const turn = (x: number, z: number): Vec2 => (r ? tf(cx + (x - cx) * rc - (z - cz) * rs, cz + (x - cx) * rs + (z - cz) * rc) : tf(x, z));
+    const kx = p.fix ? 1 : item.size[0] / f.w;
+    const kz = p.fix ? 1 : item.size[1] / f.d;
+    const turn = (x: number, z: number): Vec2 => {
+      if (!r) return tf(x, z);
+      const dx = (x - cx) * kx;
+      const dz = (z - cz) * kz;
+      return tf(cx + (dx * rc - dz * rs) / kx, cz + (dx * rs + dz * rc) / kz);
+    };
     const ring = [turn(x0, z0), turn(x1, z0), turn(x1, z1), turn(x0, z1)];
+    // turned off the item's axes (not by a multiple of 90°): a winder tread
+    if (Math.abs(Math.sin(2 * r)) > 1e-3) {
+      fan.push(...ring);
+      continue;
+    }
+    closeFan();
     out.push(f.mirror ? ring.reverse() : ring);
   }
+  closeFan();
   return out.length ? out : [furnitureFootprint(f)];
 }
 

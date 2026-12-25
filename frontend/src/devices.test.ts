@@ -13,9 +13,9 @@ test("a lamp switched by a relay takes colour and brightness from its colour ent
   // the bulb unavailable: the relay's own (plain) glow
   assert.deepEqual(lightGlow(relay as never, { ...bulb, state: "unavailable" } as never)!.color, [1, 0.71, 0.28]);
 });
-import { chargerStatus, slatTilt, slatsInverted, coverTiltButtons, isPulseDrive, isRelevant, apOnline, fanSpeed, climateModeGlow, cooktopLevel, onlyColor, fixedGlowColor, colorCapable, appColor, carLocked, areaEntities, otherAreaEntities, roomClimateSensors, roomClimateValue, unassignedEntities, autoPlace, entityName, fridgeDoors, furnitureEntities, groupByDevice, isActive, kindOf, lightGlow, openingEntities, openingState, powerSensorsOf, primaryEntities, roomPanelEntities, windowPosition, confirmEntities, robotRoom, robotRoomSensor, roomKey, vacuumCleaning } from "./devices.ts";
+import { chargerStatus, displayOn, meteredSwitch, waterHeating, slatTilt, slatsInverted, coverTiltButtons, isPulseDrive, isRelevant, apOnline, fanSpeed, climateModeGlow, cooktopLevel, onlyColor, fixedGlowColor, colorCapable, appColor, carLocked, areaEntities, otherAreaEntities, roomClimateSensors, roomClimateValue, unassignedEntities, autoPlace, entityName, fridgeDoors, furnitureEntities, groupByDevice, isActive, kindOf, lightGlow, openingEntities, openingOpen, openingState, powerSensorsOf, primaryEntities, roomPanelEntities, windowPosition, confirmEntities, robotRoom, robotRoomAcross, robotRoomSensor, roomKey, sensesPresence, vacuumCleaning } from "./devices.ts";
 import type { Floor, Opening, Room } from "./model.ts";
-import { centroid, newFloor, pointInPolygon } from "./model.ts";
+import { centroid, newFloor, outdoorZones, pointInPolygon } from "./model.ts";
 import type { HomeAssistant } from "./types.ts";
 
 /** Opening state without the "sensed" flag (tested on its own below). */
@@ -97,6 +97,31 @@ test("kinds, active states and light glow", () => {
   assert.equal(lightGlow(hass.states["light.stehlampe"]), null);
 });
 
+test("a smart plug with a power sensor: the watts light displays and water heaters, not the plug (#1233)", () => {
+  const plug = (id: string, state = "on") => ({ entity_id: id, state, attributes: {}, last_changed: "", last_updated: "" });
+  // only a switch or input_boolean beside a power reading counts as metered
+  assert.equal(meteredSwitch("switch.mikrowelle", 1.2), true);
+  assert.equal(meteredSwitch("input_boolean.pumpe", 0), true);
+  assert.equal(meteredSwitch("switch.mikrowelle", null), false);
+  assert.equal(meteredSwitch("media_player.receiver", 40), false);
+  assert.equal(meteredSwitch(null, 40), false);
+  // a built-in microwave, an AV receiver, a water pump, an integrated dishwasher: their display follows the watts
+  const sw = plug("switch.receiver");
+  assert.equal(displayOn(sw, true, false), false);
+  assert.equal(displayOn(sw, true, true), true);
+  // without a power sensor nothing changes: the plug lights it
+  assert.equal(displayOn(sw, false, false), true);
+  assert.equal(displayOn(plug("switch.receiver", "off"), false, false), false);
+  // a hot water tank on a metered plug: on with 2 W standby is neither heating nor on, 2 kW heats
+  assert.deepEqual(waterHeating(plug("switch.boiler"), 2, 30), { heating: false, on: false });
+  assert.deepEqual(waterHeating(plug("switch.boiler"), 2000, 30), { heating: true, on: true });
+  // without a power sensor the plug heats as before; a water_heater entity keeps its own action and state
+  assert.deepEqual(waterHeating(plug("switch.boiler"), null, 30), { heating: true, on: true });
+  assert.deepEqual(waterHeating({ ...plug("water_heater.boiler", "eco"), attributes: { hvac_action: "idle" } }, 2, 30), { heating: false, on: true });
+  assert.deepEqual(waterHeating({ ...plug("water_heater.boiler", "eco"), attributes: { hvac_action: "heating" } }, 2, 30), { heating: true, on: true });
+  assert.deepEqual(waterHeating(undefined, 500, 30), { heating: true, on: true });
+});
+
 const room: Room = { id: "r", name: "R", area_id: null, points: [[0, 0], [5, 0], [5, 4], [0, 4]], floor_material: "wood" };
 
 test("automatic placement keeps devices inside the room, apart, and off the room label", () => {
@@ -154,6 +179,25 @@ test("doors and windows get blinds and contacts of their room's area, or the one
   assert.deepEqual(links.get("d"), { cover: null, contact: "binary_sensor.tuer", tilt: null, contact2: null, tilt2: null, position: null, positionInverted: false, tiltAngle: null, tiltMax: null, tiltOffset: null, tiltInvert: false, shut: false, lock: null });
 });
 
+test("a heating valve that reports \"opening\" is no window contact; a window sensor of that class still is (#1339)", () => {
+  const add = (hass: HomeAssistant, id: string, name: string) => {
+    hass.entities![id] = { entity_id: id, area_id: "wohnen" };
+    hass.states[id] = { entity_id: id, state: "on", attributes: { device_class: "opening", friendly_name: name } };
+  };
+  const hass = hassWith();
+  add(hass, "binary_sensor.wohnen_stellantrieb", "Wohnen Stellantrieb");
+  const win = (id: string): Opening => ({ id, room_id: "r", edge: 0, offset: 1, width: 1, type: "window", sill: 0.9, height: 1.3, hinge: "left", leaves: 1, swing: "in", cover: "none", contact: null, contact2: null, tilt: null });
+  const floor: Floor = { ...newFloor("f", "F", 0), rooms: [{ ...room, area_id: "wohnen" }], openings: [win("w")] };
+  assert.equal(openingEntities(hass, [floor]).get("w")?.contact, null);
+  // a real window sensor of the same class is taken, also one in a room named after the heating
+  const both = hassWith();
+  add(both, "binary_sensor.wohnen_stellantrieb", "Wohnen Stellantrieb");
+  add(both, "binary_sensor.heizungsraum_fenster", "Heizungsraum Fenster");
+  assert.equal(openingEntities(both, [floor]).get("w")?.contact, "binary_sensor.heizungsraum_fenster");
+  // chosen by hand, the actuator still works
+  assert.equal(openingEntities(hass, [{ ...floor, openings: [{ ...win("w"), contact: "binary_sensor.wohnen_stellantrieb" }] }]).get("w")?.contact, "binary_sensor.wohnen_stellantrieb");
+});
+
 test("a position sensor drives the blind live, as a percentage or a fraction", () => {
   const hass = hassWith();
   hass.states["cover.rollo"] = { entity_id: "cover.rollo", state: "closing", attributes: { current_position: 100 } };
@@ -178,6 +222,37 @@ test("opening states: open, tilted and blind position", () => {
   assert.deepEqual(stateOf(hass, { cover: null, contact: "binary_sensor.k", tilt: null }), { open: 1, open2: 0, tilt: 0, tilt2: 0, cover: null });
   assert.deepEqual(stateOf(hass, { cover: "cover.p", contact: "binary_sensor.k", tilt: "binary_sensor.t" }), { open: 0, open2: 0, tilt: 1, tilt2: 0, cover: 0.75 });
   assert.deepEqual(stateOf(hass, { cover: "cover.rollo", contact: null, tilt: null }), { open: 0, open2: 0, tilt: 0, tilt2: 0, cover: 0 });
+});
+
+test("a garage door counts as open when its cover is up, not when it is down (#1261)", () => {
+  const hass = hassWith();
+  const add = (id: string, state: string, attributes: Record<string, unknown>) => {
+    hass.entities![id] = { entity_id: id, area_id: "wohnen" };
+    hass.states[id] = { entity_id: id, state, attributes };
+  };
+  add("cover.tor", "closed", { device_class: "garage" });
+  const e = { cover: "cover.tor", contact: null, tilt: null };
+  // a closed garage door: "cover" is fully down, so it is NOT one of the open doors
+  assert.equal(openingState(hass, e, "garage").cover, 1);
+  assert.equal(openingOpen(openingState(hass, e, "garage"), "garage"), false);
+  hass.states["cover.tor"] = { entity_id: "cover.tor", state: "open", attributes: { device_class: "garage" } };
+  assert.equal(openingOpen(openingState(hass, e, "garage"), "garage"), true);
+  hass.states["cover.tor"] = { entity_id: "cover.tor", state: "open", attributes: { device_class: "garage", current_position: 40 } };
+  assert.equal(openingOpen(openingState(hass, e, "garage"), "garage"), true);
+  // a contact instead of a cover: "off" (closed) is not open, "on" is
+  add("binary_sensor.tor", "off", { device_class: "garage_door" });
+  const c = { cover: null, contact: "binary_sensor.tor", tilt: null };
+  assert.equal(openingOpen(openingState(hass, c, "garage"), "garage"), false);
+  hass.states["binary_sensor.tor"] = { entity_id: "binary_sensor.tor", state: "on", attributes: { device_class: "garage_door" } };
+  assert.equal(openingOpen(openingState(hass, c, "garage"), "garage"), true);
+  // without any sensor a garage door counts as closed, as the 3D view draws it
+  assert.equal(openingOpen(openingState(hass, { cover: null, contact: null, tilt: null }, "garage"), "garage"), false);
+  // a window keeps its own reading: open by its contact, a tilted one is not "open"
+  add("binary_sensor.fenster", "on", { device_class: "window" });
+  const w = { cover: null, contact: "binary_sensor.fenster", tilt: null };
+  assert.equal(openingOpen(openingState(hass, w, "window"), "window"), true);
+  hass.states["binary_sensor.fenster"] = { entity_id: "binary_sensor.fenster", state: "off", attributes: { device_class: "window" } };
+  assert.equal(openingOpen(openingState(hass, w, "window"), "window"), false);
 });
 
 test("garage doors use garage covers and contacts; door leaves follow their contact or stand half open", () => {
@@ -324,6 +399,22 @@ test("the room panel shows what the plan shows in the room, plus picked entities
   // the rest of the area is offered, not shown
   assert.ok(more.includes("sensor.temp"));
   assert.ok(!more.includes("light.decke"));
+});
+
+test("a garden drawn around the house leaves the house's devices to its rooms (#1332)", () => {
+  const hass = hassWith();
+  const floor: Floor = {
+    ...newFloor("f", "F", 0),
+    rooms: [{ ...room, area_id: "wohnen" }],
+    outdoor: [{ id: "g", type: "lawn", name: "Garten", area_id: "garten", points: [[-20, -20], [30, -20], [30, 30], [-20, 30]] }] as Floor["outdoor"],
+    placements: [
+      { entity_id: "cover.rollo", x: 1, z: 1, y: null, mount: null },
+      { entity_id: "light.decke", x: -10, z: -10, y: null, mount: null },
+    ],
+  };
+  const garden = outdoorZones(floor)[0];
+  assert.deepEqual(roomPanelEntities(hass, floor, garden).shown, ["light.decke"]);
+  assert.deepEqual(roomPanelEntities(hass, floor, floor.rooms[0]).shown, ["cover.rollo"]);
 });
 
 test("window handles with three states, HomematicIP window_state and plain contacts", () => {
@@ -505,6 +596,15 @@ test("room climate skips device temperatures, honours a chosen sensor and placed
   // a chosen sensor wins, "none" shows no value
   assert.deepEqual(roomClimateSensors(hass, floor, { ...room, climate: { temperature: "sensor.flur_temp" } }, "temperature"), ["sensor.flur_temp"]);
   assert.equal(roomClimateValue(hass, floor, { ...room, climate: { temperature: "none" } }, "temperature"), null);
+  // a set point KNX gives as a sensor of the area is no room temperature (#1433); chosen by hand it still counts
+  for (const [id, name] of [["sensor.hwr_sollwert", "Sollwerttemperatur HWR"], ["sensor.hwr_setpoint", "HWR Setpoint"], ["sensor.hwr_target_temperature", "HWR"]]) {
+    (hass.entities as Record<string, unknown>)[id] = { entity_id: id, device_id: "thermo" };
+    hass.states[id] = temp(id, "23", name);
+  }
+  floor.placements = [];
+  assert.deepEqual(roomClimateSensors(hass, floor, room, "temperature"), ["sensor.hwr_temperatur"]);
+  assert.equal(roomClimateValue(hass, floor, { ...room, climate: { temperature: "sensor.hwr_sollwert" } }, "temperature"), 23);
+  floor.placements = [{ entity_id: "sensor.flur_temp", x: 1, z: 1, y: null }];
   // entities without an area can be placed from their own list; other areas are listed by name
   assert.deepEqual(unassignedEntities(hass), ["light.gruppe", "sensor.flur_temp"]);
   assert.deepEqual(otherAreaEntities(hass, "kueche").map((a) => a.name), ["HWR"]);
@@ -556,6 +656,25 @@ test("a window marked 'ask first' puts its blind on the confirm list", () => {
   assert.equal(confirmEntities(hass, [floor]).has("cover.rollo"), false);
   floor.openings = [o("w1", { confirm: true })];
   assert.equal(confirmEntities(hass, [floor]).has("cover.rollo"), true);
+});
+
+test("motion, occupancy and presence sensors send out waves; a door contact or a switch does not (#886)", () => {
+  const st = (entity_id: string, device_class?: string) => ({ entity_id, attributes: device_class ? { device_class } : {} });
+  for (const dc of ["motion", "occupancy", "presence"]) assert.equal(sensesPresence(st("binary_sensor.flur", dc)), true, dc);
+  assert.equal(sensesPresence(st("binary_sensor.tuer", "door")), false);
+  assert.equal(sensesPresence(st("binary_sensor.flur")), false);
+  assert.equal(sensesPresence(st("sensor.flur_motion", "motion")), false);
+  assert.equal(sensesPresence(undefined), false);
+});
+
+test("a roof window marked 'ask first' puts its blind on the confirm list (#1425)", () => {
+  const hass = hassWith();
+  const w = { id: "rw", face: "s0", u: 1, v: 1, cover: "cover.dachrollo", window: "cover.dachfenster" };
+  assert.equal(confirmEntities(hass, [], [w]).has("cover.dachrollo"), false);
+  const out = confirmEntities(hass, [], [{ ...w, confirm: true }]);
+  assert.equal(out.has("cover.dachrollo"), true);
+  // the window motor is not the blind: it switches as before
+  assert.equal(out.has("cover.dachfenster"), false);
 });
 
 test("an access point is online, offline or unknown by what its status entity says (D582)", () => {
@@ -662,6 +781,10 @@ test("the central menu switches a floor's lights and blinds, not its garage door
   assert.deepEqual(favoriteCall("scene.party"), ["scene", "turn_on"]);
   assert.deepEqual(favoriteCall("button.klingel"), ["button", "press"]);
   assert.deepEqual(favoriteCall("switch.bewaesserung"), ["homeassistant", "toggle"]);
+  // a blind linked to its window by hand, in no area of the room: on the blinds page too (#1361)
+  hass.states["cover.iria"] = st("cover.iria", "open", { device_class: "shutter" }) as never;
+  floor.openings = [{ id: "w1", type: "window", room_id: "r", edge: 0, offset: 1, width: 1, height: 1.2, sill: 0.9, cover: "cover.iria" } as never];
+  assert.deepEqual(floorControls(hass, floor).covers.sort(), ["cover.iria", "cover.rollo"]);
 });
 
 test("own buttons call a service or fire the DOM event browser_mod listens for (D143)", async () => {
@@ -1017,4 +1140,21 @@ test("a charger's status: whole words, so not_charging or charger_free is no cha
   assert.deepEqual(c("Available"), { charging: false, plugged: false });
   assert.deepEqual(c("SuspendedEV"), { charging: false, plugged: true });
   assert.deepEqual(c("charge complete"), { charging: false, plugged: true });
+});
+
+test("a robot with maps of several floors cleans on the floor of the room it reports (#1132)", () => {
+  const up = { id: "up", rooms: [{ id: "u1", name: "Bad", area_id: null }, { id: "u2", name: "Schlafzimmer", area_id: null }] };
+  const down = { id: "down", rooms: [{ id: "d1", name: "Büro", area_id: null }, { id: "d2", name: "Bad unten", area_id: null }] };
+  const at = (room: string) => ({ states: { "sensor.r": { state: room, attributes: {} }, "vacuum.r": { state: "cleaning", attributes: {} } }, areas: {} }) as unknown as HomeAssistant;
+  const find = (room: string, skip?: Set<string>) => robotRoomAcross(at(room), [up, down], "up", "vacuum.r", "sensor.r", skip);
+  // a room of the other floor
+  assert.deepEqual([find("Büro")?.floor.id, find("Büro")?.room.id], ["down", "d1"]);
+  // the dock's floor first
+  assert.deepEqual([find("Schlafzimmer")?.floor.id, find("Schlafzimmer")?.room.id], ["up", "u2"]);
+  // the room named exactly so on the other floor wins over one merely named alike on the dock's floor
+  assert.deepEqual([find("Bad unten")?.floor.id, find("Bad unten")?.room.id], ["down", "d2"]);
+  assert.deepEqual([find("Bad")?.floor.id, find("Bad")?.room.id], ["up", "u1"]);
+  // a floor with a dock of its own for this vacuum is left to that dock; no such room: none
+  assert.equal(find("Büro", new Set(["down"])), null);
+  assert.equal(find("Garage"), null);
 });

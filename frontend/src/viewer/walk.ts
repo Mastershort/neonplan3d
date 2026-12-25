@@ -239,24 +239,30 @@ export class FloorMap {
     }
     const big = [...this.rooms].sort((p, q) => area(q) - area(p))[0];
     const c = big ? this.freeNear(centroid(big.points)) : ([0, 0] as Vec2);
-    return { p: c, yaw: this.openYaw(c) };
+    return { p: c, yaw: this.openYaw(c, null, big && pointInPolygon(c, big.points) ? big.points : null) };
   }
 
-  /** How far one sees from p in a direction before a wall (up to max metres). */
-  sight(p: Vec2, yaw: number, max = 9): number {
+  /**
+   * How far one sees from p in a direction before a wall (up to max metres). With `within` the look ends where it
+   * leaves that outline: a start that looks across its room, not out of it through a terrace door.
+   */
+  sight(p: Vec2, yaw: number, max = 9, within: Vec2[] | null = null): number {
     const dx = Math.cos(yaw);
     const dz = Math.sin(yaw);
-    for (let d = 0.2; d < max; d += 0.15) if (this.blocked([p[0] + dx * d, p[1] + dz * d], 0.05)) return d;
+    for (let d = 0.2; d < max; d += 0.15) {
+      const q: Vec2 = [p[0] + dx * d, p[1] + dz * d];
+      if (this.blocked(q, 0.05) || (within && !pointInPolygon(q, within))) return d;
+    }
     return max;
   }
 
   /** The direction with the widest view from p (a wish direction counts a little more). */
-  openYaw(p: Vec2, wish: number | null = null): number {
+  openYaw(p: Vec2, wish: number | null = null, within: Vec2[] | null = null): number {
     let best = wish ?? 0;
     let score = -1;
     for (let i = 0; i < 24; i++) {
       const yaw = (i / 24) * Math.PI * 2;
-      let s = this.sight(p, yaw);
+      let s = this.sight(p, yaw, 9, within);
       if (wish !== null) {
         let d = Math.abs(yaw - wish) % (Math.PI * 2);
         if (d > Math.PI) d = Math.PI * 2 - d;

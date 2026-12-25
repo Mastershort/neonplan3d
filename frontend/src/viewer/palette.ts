@@ -5,15 +5,18 @@
 let natural = false;
 let cutTop: number | null = null;
 let facade: number | null = null;
+let roof: number | null = null;
 
-/** Natural materials on or off; dark cut wall tops (an architect's section model) and the facade colour with them. Returns whether anything changed. */
-export function setNaturalPalette(on: boolean, opts: { cutTop?: number | null; facade?: number | null } = {}): boolean {
+/** Natural materials on or off; dark cut wall tops (an architect's section model), the facade and roof colour with them. Returns whether anything changed. */
+export function setNaturalPalette(on: boolean, opts: { cutTop?: number | null; facade?: number | null; roof?: number | null } = {}): boolean {
   const c = on ? (opts.cutTop ?? null) : null;
   const f = on ? (opts.facade ?? null) : null;
-  const changed = on !== natural || c !== cutTop || f !== facade;
+  const r = on ? (opts.roof ?? null) : null;
+  const changed = on !== natural || c !== cutTop || f !== facade || r !== roof;
   natural = on;
   cutTop = c;
   facade = f;
+  roof = r;
   return changed;
 }
 
@@ -29,6 +32,11 @@ export function cutTopColor(): number | null {
 /** The outside of the house in the natural palette (null = the walls' colour). */
 export function facadeColor(): number | null {
   return facade;
+}
+
+/** The roof in the natural palette (null = slate grey). */
+export function roofColor(): number | null {
+  return roof;
 }
 
 /** A colour table that answers from its natural twin while natural materials are on. */

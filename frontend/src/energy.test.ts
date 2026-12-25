@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { deviceSensors, energySummary, fieldPowers, findConsumers, flowColor, FLOW_COLORS, flowSegments, gridPoint, hubPoint, inverterToGrid, meterPosition, powerSensorFor, proposeEnergySensors, readPower, solarCurvePath, solarDayFromStats } from "./energy.ts";
+import { deviceSensors, energySummary, fieldPowers, findConsumers, flowColor, FLOW_COLORS, flowSegments, gridPoint, hubPoint, inverterToGrid, meterPosition, powerSensorFor, proposeEnergySensors, readPower, solarCurvePath, solarDayFromStats, fetchSolarRows } from "./energy.ts";
 import { proposeField, roofFaces } from "./solar.ts";
 import type { Building, Room } from "./model.ts";
 import { emptyBuilding, newFloor } from "./model.ts";
@@ -363,6 +363,28 @@ test("two lights on one device each take their own meter: PowerCalc's by its nam
   assert.equal(powerSensorFor(hass, "light.buero"), "sensor.buero_power_x");
 });
 
+test("PowerCalc meters named after the lights' names go to their own light, a light without one gets none (#743)", () => {
+  const named = (id: string, state: string, name: string) => ({ ...st(id, state), attributes: { ...st(id, state).attributes, friendly_name: name } });
+  const meter = (id: string, name: string) => ({ ...power(id, "5"), attributes: { ...power(id, "5").attributes, friendly_name: name } });
+  const reg = (id: string) => ({ entity_id: id, device_id: "act" });
+  const ids = ["light.dg_bad_decke", "light.ug_flur_decke", "light.eg_flur_decke", "sensor.licht_dg_bad_decke_power", "sensor.pc_ug_flur"];
+  const hass = hassWith(
+    [
+      named("light.dg_bad_decke", "on", "DG Bad Decke"),
+      named("light.ug_flur_decke", "on", "UG Flur Decke"),
+      named("light.eg_flur_decke", "on", "EG Flur Decke"),
+      meter("sensor.licht_dg_bad_decke_power", "Licht DG Bad Decke power"),
+      meter("sensor.pc_ug_flur", "Licht UG Flur Decke power"),
+    ],
+    Object.fromEntries(ids.map((id) => [id, reg(id)])),
+  );
+  // by the entity id inside the meter's id, and by the light's name inside the meter's name
+  assert.equal(powerSensorFor(hass, "light.dg_bad_decke"), "sensor.licht_dg_bad_decke_power");
+  assert.equal(powerSensorFor(hass, "light.ug_flur_decke"), "sensor.pc_ug_flur");
+  // no meter of its own: not the bathroom's
+  assert.equal(powerSensorFor(hass, "light.eg_flur_decke"), null);
+});
+
 test("a cable hub set by hand wins over the meter cabinet, but only when switched on (#841)", () => {
   const b = house();
   const furn = (id: string, type: string, x: number, z: number, extra: Record<string, unknown> = {}) => ({ id, type, x, z, rotation: 0, w: 0.5, d: 0.2, h: 0.65, variant: null, ...extra }) as Building["floors"][0]["furniture"][0];
@@ -416,4 +438,12 @@ test("PV from the strings when the plant's sensor tells nothing or reads 0 while
   assert.equal(pvWithStrings(900, 1200), 900);
   assert.equal(pvWithStrings(0, 20), 0);
   assert.equal(pvWithStrings(450, null), 450);
+});
+
+test("today's solar statistics are asked for in watts: a plant measured in kW showed 0 kWh and a peak of 8 W (#1376)", async () => {
+  let asked: Record<string, unknown> = {};
+  const hass = { callWS: async (m: Record<string, unknown>) => ((asked = m), { "sensor.pv": [] }) };
+  await fetchSolarRows(hass as never, ["sensor.pv"]);
+  assert.deepEqual(asked.units, { power: "W" });
+  assert.equal(asked.period, "5minute");
 });

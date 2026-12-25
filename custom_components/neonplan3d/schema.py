@@ -7,9 +7,12 @@ so saving keeps working after a frontend update until Home Assistant restarts wi
 from __future__ import annotations
 
 import math
+import re
 from typing import Any
 
 import voluptuous as vol
+
+from .packs import MAX_PLAN_ITEMS, PLAN_ITEM_SCHEMA, mesh_budget
 
 MAX_FLOORS = 20
 MAX_ROOMS = 200
@@ -95,6 +98,8 @@ ROOM_SCHEMA = vol.Schema(
             None, vol.All([vol.Any(None, vol.All(str, vol.Length(max=16)))], vol.Length(max=MAX_POINTS))
         ),
         vol.Optional("wall_color"): vol.Any(None, vol.All(str, vol.Length(max=16))),
+        # colour of the room's floor over its material (homely styles, None = the material's own)
+        vol.Optional("floor_color"): vol.Any(None, vol.All(str, vol.Length(max=16))),
         # thickness of the wall on each edge in m (None = the building's exterior / interior thickness)
         vol.Optional("wall_thickness"): vol.All(
             [vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0.02, max=1.5)))],
@@ -321,6 +326,8 @@ FURNITURE_SCHEMA = vol.Schema(
         vol.Optional("fan"): vol.Any(None, vol.All(str, vol.Length(max=255))),
         # mirrored left-right
         vol.Optional("mirror", default=False): bool,
+        # stays whole in the cut view (a tall piece is not cut off with the walls)
+        vol.Optional("uncut"): bool,
         # awning: the fabric's fall (degrees), the valance, a position sensor, its run time and the other direction
         vol.Optional("awning_pitch", default=None): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0, max=80))),
         vol.Optional("awning_valance", default=True): bool,
@@ -349,6 +356,7 @@ FURNITURE_SCHEMA = vol.Schema(
         # a neon sign: its own text and the colour of its tubes
         vol.Optional("sign_text"): vol.Any(None, vol.All(str, vol.Length(max=80))),
         vol.Optional("sign_color"): vol.Any(None, vol.Match(r"^#[0-9a-fA-F]{6}$")),
+        vol.Optional("sign_entity"): vol.Any(None, vol.All(str, vol.Length(max=255))),
         vol.Optional("bin_lid"): vol.Any(None, vol.Match(r"^#[0-9a-fA-F]{6}$")),
         vol.Optional("bin_source"): vol.Any(None, vol.All(str, vol.Length(max=255))),
         vol.Optional("bin_match"): vol.Any(None, vol.All(str, vol.Length(max=120))),
@@ -833,7 +841,7 @@ FLOOR_SCHEMA = vol.Schema(
 )
 
 
-# the styles' text settings: the house's plan for day, evening and night, a helper entity, the facade colour
+# the styles' text settings: the house's plan for day, evening and night, a helper entity, the facade and roof colour
 _STYLE_TEXTS: dict[Any, Any] = {
     vol.Optional(key): vol.Any(None, vol.All(str, vol.Length(max=64)))
     for key in (
@@ -845,6 +853,7 @@ _STYLE_TEXTS: dict[Any, Any] = {
         "style_night_at",
         "style_entity",
         "facade_color",
+        "roof_color",
     )
 }
 
@@ -864,6 +873,7 @@ SURROUNDINGS_SCHEMA = vol.Schema(
         vol.Optional("hide"): vol.All([vol.All(int, vol.Range(min=0))], vol.Length(max=3000)),
         vol.Optional("show"): vol.All([vol.All(int, vol.Range(min=0))], vol.Length(max=3000)),
         vol.Optional("flat"): bool,
+        vol.Optional("roofs"): bool,
         vol.Optional("y"): vol.All(vol.Coerce(float), vol.Range(min=-30, max=30)),
         vol.Required("buildings"): vol.All(
             [
@@ -895,6 +905,20 @@ SURROUNDINGS_SCHEMA = vol.Schema(
         vol.Required("trees"): vol.All([_POINT], vol.Length(max=3000)),
     }
 )
+
+
+def _plan_items(items: dict[str, Any]) -> dict[str, Any]:
+    """Check the items a plan carries itself; each is kept under its own id, without the format's empty defaults."""
+    out = {}
+    for key, raw in items.items():
+        item = mesh_budget(PLAN_ITEM_SCHEMA(raw))
+        if item["id"] != key:
+            raise vol.Invalid("a plan item is kept under its own id")
+        # hundreds of parts: what a part does not do (no outline, no glow, no screen) need not be stored with each
+        item["parts"] = [{k: v for k, v in part.items() if v is not False} for part in item["parts"]]
+        out[key] = item
+    return out
+
 
 SETTINGS_SCHEMA = vol.Schema(
     {
@@ -1043,6 +1067,8 @@ SETTINGS_SCHEMA = vol.Schema(
                     vol.Optional("hold", default=None): vol.Any(
                         None, vol.All(vol.Coerce(float), vol.Range(min=10, max=600))
                     ),
+                    vol.Optional("idle_return", default=False): bool,
+                    vol.Optional("idle_orbit", default=False): bool,
                 },
                 extra=vol.ALLOW_EXTRA,
             ),
@@ -1112,6 +1138,9 @@ SETTINGS_SCHEMA = vol.Schema(
         ),
         # what a module keeps for this room or the whole house (its settings), by the module's id
         vol.Optional("mods"): _MODULE_DATA,
+        # items the plan carries itself (made by a module), by id: furniture of the type "pack:plan:<id>" is drawn
+        # from them on every device, with or without the module
+        vol.Optional("items"): vol.Any(None, vol.All(dict, vol.Length(max=MAX_PLAN_ITEMS), _plan_items)),
     },
     extra=vol.ALLOW_EXTRA,
 )
@@ -1205,7 +1234,7 @@ def empty_building() -> dict:
 
 
 def image_ids(building: dict) -> set[str]:
-    """Return the ids of all images a building refers to: floor backgrounds and screen pictures."""
+    """Return the ids of all images a building refers to: floor backgrounds, screen pictures, frame photos."""
     ids = {floor["background"]["image_id"] for floor in building.get("floors", []) if floor.get("background")}
     for floor in building.get("floors", []):
         for item in floor.get("furniture", []):
@@ -1213,4 +1242,34 @@ def image_ids(building: dict) -> set[str]:
                 # a URL or a camera ("camera:<entity>") is no stored image
                 if not rule["image"].startswith(("http://", "https://", "camera:")):
                     ids.add(rule["image"])
+            # a digital picture frame's stored photos (ids among its sources, next to URLs): left out here they
+            # were cleared away as unused at the next start and the frame stayed grey (#1327)
+            for source in (item.get("frame_source") or "").split(","):
+                if source.strip().startswith("pic_"):
+                    ids.add(source.strip())
+            # ... and what a module keeps with the item: the picture frames module holds its photos there, not in
+            # frame_source, so 4.0.3 still cleared them away
+            ids |= _stored_pictures(item.get("mods"))
+        for area in floor.get("outdoor", []):
+            ids |= _stored_pictures(area.get("mods"))
+    ids |= _stored_pictures((building.get("settings") or {}).get("mods"))
     return ids
+
+
+_PICTURE_ID = re.compile(r"^pic_[A-Za-z0-9]{4,40}$")
+
+
+def _stored_pictures(value: Any, depth: int = 0) -> set[str]:
+    """Return the ids of stored pictures ("pic_…") anywhere in what a module keeps (also in a list as text)."""
+    if depth > 6:
+        return set()
+    if isinstance(value, str):
+        return {part.strip() for part in value.split(",") if _PICTURE_ID.match(part.strip())}
+    if isinstance(value, dict):
+        value = list(value.values())
+    if isinstance(value, list):
+        found: set[str] = set()
+        for entry in value:
+            found |= _stored_pictures(entry, depth + 1)
+        return found
+    return set()

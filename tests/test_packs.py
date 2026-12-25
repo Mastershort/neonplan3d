@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import copy
+from datetime import UTC, datetime
 import json
 from types import SimpleNamespace
 
@@ -293,6 +294,29 @@ def test_studio_key_signs_studio_furniture_only(monkeypatch: pytest.MonkeyPatch)
         assert err.value.code == "bad_signature"
 
 
+def test_poly_parts_are_accepted_with_their_outline() -> None:
+    """A poly (4.0.7): 3 to 24 points inside its box, pushed along an axis; a point outside or too few are refused."""
+    private, keys = _key()
+    shaped = copy.deepcopy(PAYLOAD)
+    box = {"x": 0, "z": 0.2, "w": 1, "d": 0.6, "y": 0, "h": 0.5, "color": "wood"}
+    shaped["items"][0]["parts"] = [
+        {"shape": "poly", **box, "pts": [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5]], "edges": True},
+        {"shape": "poly", "axis": "z", **box, "pts": [[-0.5, -0.5], [0.5, 0], [0.5, 0.5], [-0.5, 0]]},
+    ]
+    payload = packs.verify_pack(_sign(private, keys, shaped), keys)
+    assert payload["items"][0]["parts"][0]["pts"] == [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5]]
+    assert payload["items"][0]["parts"][1]["axis"] == "z"
+    for pts in (
+        [[-0.5, -0.5], [0.6, -0.5], [-0.5, 0.5]],
+        [[-0.5, -0.5], [0.5, -0.5]],
+        [[0, 0, 0], [0.1, 0, 0], [0, 0.1, 0]],
+    ):
+        bad = copy.deepcopy(shaped)
+        bad["items"][0]["parts"][0]["pts"] = pts
+        with pytest.raises(packs.PackError):
+            packs.verify_pack(_sign(private, keys, bad), keys)
+
+
 def test_a_newer_part_shape_asks_for_an_update() -> None:
     """An unknown value of a newer pack asks for an update (voluptuous and Probatio); other faults stay errors."""
     item = copy.deepcopy(PAYLOAD["items"][0])
@@ -352,3 +376,72 @@ def test_a_module_pack_needs_no_furniture_and_its_code_is_served_apart() -> None
     slim = _without_code({**clean, "source": clean})
     assert "code" not in slim["module"] and "code" not in slim["source"]["module"]
     assert slim["module"]["api"] == 1
+
+
+def test_trial_packs_carry_their_end_and_bought_packs_none() -> None:
+    """4.1: a trial pack's signed payload names its end; past it the pack is refused. Packs without an end (every
+    bought pack) are not touched by any of it."""
+    private, keys = _key()
+    now = datetime(2026, 12, 4, 12, tzinfo=UTC)
+    plain = packs.verify_pack(_sign(private, keys, PAYLOAD), keys, now=now)
+    assert "valid_until" not in plain and "preview" not in plain
+    assert packs.valid_until(plain) is None and not packs.expired(plain, datetime(2999, 1, 1, tzinfo=UTC))
+
+    text = _sign(private, keys, {**PAYLOAD, "valid_until": "2026-12-11T21:00:00Z", "preview": True})
+    trial = packs.verify_pack(text, keys, now=now)
+    end = datetime(2026, 12, 11, 21, tzinfo=UTC)
+    assert trial["valid_until"] == "2026-12-11T21:00:00Z" and trial["preview"] is True
+    assert packs.valid_until(trial) == end
+    assert not packs.expired(trial, now) and packs.expired(trial, end)
+    with pytest.raises(packs.PackError) as err:
+        packs.verify_pack(text, keys, now=datetime(2026, 12, 12, tzinfo=UTC))
+    assert err.value.code == "expired"
+    # tools check no time; a time without a zone counts as UTC, null as no end
+    assert packs.verify_pack(text, keys)["valid_until"] == "2026-12-11T21:00:00Z"
+    naive = packs.verify_pack(_sign(private, keys, {**PAYLOAD, "valid_until": "2026-12-11T21:00:00"}), keys)
+    assert packs.valid_until(naive) == end
+    assert packs.valid_until(packs.verify_pack(_sign(private, keys, {**PAYLOAD, "valid_until": None}), keys)) is None
+
+
+def test_a_broken_end_or_preview_flag_is_refused() -> None:
+    private, keys = _key()
+    for bad in ({"valid_until": "soon"}, {"valid_until": 1765486800}, {"preview": "yes"}):
+        with pytest.raises(packs.PackError) as err:
+            packs.verify_pack(_sign(private, keys, {**PAYLOAD, **bad}), keys)
+        assert err.value.code == "invalid_content", bad
+
+
+def test_mesh_parts_are_accepted_with_whole_points_and_triangles() -> None:
+    """A mesh (4.3): 16-bit points and triangles as base64; broken data and too many triangles are refused."""
+    import base64
+    import struct
+
+    def words(*numbers: int) -> str:
+        return base64.b64encode(struct.pack(f"<{len(numbers)}H", *numbers)).decode()
+
+    private, keys = _key()
+    box = {"shape": "mesh", "x": 0, "z": 0, "w": 1, "d": 1, "y": 0, "h": 1, "color": "#aa5533"}
+    points = words(0, 0, 0, 65535, 0, 0, 0, 65535, 0, 0, 0, 65535)
+    faces = words(0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3)
+
+    def pack(parts: list[dict]) -> dict:
+        shaped = copy.deepcopy(PAYLOAD)
+        shaped["items"][0]["parts"] = parts
+        return packs.verify_pack(_sign(private, keys, shaped), keys)
+
+    payload = pack([{**box, "mesh": {"v": points, "i": faces}, "edges": True}])
+    assert payload["items"][0]["parts"][0]["mesh"] == {"v": points, "i": faces}
+    many = words(*([0, 1, 2] * 7000))
+    for parts in (
+        [box],
+        [{**box, "mesh": {"v": points}}],
+        [{**box, "mesh": {"v": points, "i": faces, "more": 1}}],
+        [{**box, "mesh": {"v": "###", "i": faces}}],
+        [{**box, "mesh": {"v": points, "i": words(0, 1)}}],
+        [{**box, "mesh": {"v": words(0, 0, 0, 1), "i": faces}}],
+        [{**box, "mesh": {"v": points, "i": words(0, 1, 4)}}],
+        [{**box, "mesh": {"v": points, "i": many}}, {**box, "mesh": {"v": points, "i": many}}],
+    ):
+        with pytest.raises(packs.PackError):
+            pack(parts)
+    assert len(pack([{**box, "mesh": {"v": points, "i": many}}])["items"][0]["parts"]) == 1

@@ -3,6 +3,7 @@
 import type * as TimeTravelBundle from "./timetravel/entry.ts";
 import type { StartOptions, TimeTravelSession } from "./timetravel/types.ts";
 import type { HomeAssistant } from "./types.ts";
+import { moduleTimeTravel, modulesLoading } from "./modules.ts";
 
 /** Content hash of the time travel bundle, set by the build (see build.mjs). */
 declare const __FP3D_TIMETRAVEL_HASH__: string;
@@ -38,11 +39,32 @@ export class TimeTravel {
     if (this.active) return;
     this.starting = true;
     this.host.requestUpdate();
+    const full: StartOptions = { ...opts, onChange: () => this.host.requestUpdate(), onExit: () => this.stop() };
+    // a module that brings the time travel goes first (one still loading is waited for); when it fails to start,
+    // the host's own bundle takes over
+    void modulesLoading().then(() => {
+      if (!this.starting) return;
+      const fromModule = moduleTimeTravel();
+      if (fromModule) {
+        try {
+          this.session = fromModule.startTimeTravel(full);
+          this.starting = false;
+          this.host.requestUpdate();
+          return;
+        } catch (err) {
+          console.warn("NeonPlan 3D: the time travel module failed to start, the built-in one takes over", err);
+        }
+      }
+      this.startBuiltIn(full);
+    });
+  }
+
+  private startBuiltIn(full: StartOptions): void {
     loadTimeTravel().then(
       (m) => {
         if (!this.starting) return;
         this.starting = false;
-        this.session = m.startTimeTravel({ ...opts, onChange: () => this.host.requestUpdate(), onExit: () => this.stop() });
+        this.session = m.startTimeTravel(full);
         this.host.requestUpdate();
       },
       (err: unknown) => {

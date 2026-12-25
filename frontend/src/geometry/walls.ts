@@ -313,6 +313,36 @@ export function generateWalls(rooms: readonly Room[], options: WallOptions, free
     }
   }
 
+  // … and the interior walls going on in the same line follow it to the same side: with only the first stretch moved,
+  // the wall jumped by half its thickness at the next junction – a corner that is not there, in plain view where the
+  // rooms beside it are open to each other (#1326). Where both ends ask for different sides a wall stays in the middle
+  const shifted = new Map<Draft, 1 | -1>();
+  for (const d of drafts) if (!d.exterior && !d.free && d.left + d.right > 0 && (d.left === 0 || d.right === 0)) shifted.set(d, d.left === 0 ? -1 : 1);
+  for (let again = true; again; ) {
+    again = false;
+    for (const d of drafts) {
+      if (d.exterior || d.free || shifted.has(d) || d.left !== d.right || d.left <= 0) continue;
+      const asked = new Set<1 | -1>();
+      for (const node of [d.a, d.b]) {
+        // the walls going on in line at this end: one of them moved, and none standing in the middle beside it
+        const inLine = drafts.filter((e) => e !== d && !e.free && (e.a === node || e.b === node) && Math.abs(cross(dir(d), dir(e))) <= 1e-6);
+        if (inLine.length !== 1 || inLine[0].exterior) continue;
+        const side = shifted.get(inLine[0]);
+        if (!side) continue;
+        // the same side in the plan: the other way round when the two run against each other
+        const along = dir(d)[0] * dir(inLine[0])[0] + dir(d)[1] * dir(inLine[0])[1];
+        asked.add(along > 0 ? side : (-side as 1 | -1));
+      }
+      if (asked.size !== 1) continue;
+      const t = d.left + d.right;
+      const side = [...asked][0];
+      d.left = side === 1 ? t : 0;
+      d.right = side === 1 ? 0 : t;
+      shifted.set(d, side);
+      again = true;
+    }
+  }
+
   // free walls: interior walls of the room they stand in (the same room on both sides)
   freeWalls.forEach((w, i) => {
     const [ia, ib] = freeIds[i];
@@ -523,11 +553,8 @@ export function pointOnRoomEdge(room: Room, edge: number, offset: number): Vec2 
   return add(p, mul(d, offset));
 }
 
-/**
- * A free wall drawn as an outer wall: rooms on one side only, the other side open. Returns the side of the
- * rooms as seen along a -> b (true = left), or null for a wall with rooms on both sides or on neither.
- */
-export function freeWallRoomLeft(wall: Pick<Wall, "a" | "b" | "left" | "right">, rooms: readonly Room[]): boolean | null {
+/** How many of three points just beside a free wall lie in a room, on its left and on its right (as drawn a -> b). */
+function freeWallSides(wall: Pick<Wall, "a" | "b" | "left" | "right">, rooms: readonly Room[]): { left: number; right: number } {
   const d = sub(wall.b, wall.a);
   const n = leftNormal(unit(d));
   const inRoom = (p: Vec2) => rooms.some((r) => r.points.length >= 3 && pointInPolygon(p, r.points));
@@ -538,9 +565,30 @@ export function freeWallRoomLeft(wall: Pick<Wall, "a" | "b" | "left" | "right">,
     if (inRoom(add(p, mul(n, wall.left + 0.2)))) left++;
     if (inRoom(sub(p, mul(n, wall.right + 0.2)))) right++;
   }
+  return { left, right };
+}
+
+/**
+ * A free wall drawn as an outer wall: rooms on one side only, the other side open. Returns the side of the
+ * rooms as seen along a -> b (true = left), or null for a wall with rooms on both sides or on neither.
+ */
+export function freeWallRoomLeft(wall: Pick<Wall, "a" | "b" | "left" | "right">, rooms: readonly Room[]): boolean | null {
+  const { left, right } = freeWallSides(wall, rooms);
   if (left >= 2 && right === 0) return true;
   if (right >= 2 && left === 0) return false;
   return null;
+}
+
+/**
+ * An opening in a free wall drawn as an outer wall: whether its room side is the other one than the wall's left as
+ * drawn. 3D takes the side with the rooms as "inside" (#542); the plan and the camera spot must agree with it, or a
+ * door in a wall drawn from left to right along the house's front swings and hangs the other way round (#1225).
+ */
+export function freeOpeningTurned(o: Pick<Opening, "wall">, rooms: readonly Room[], free: readonly FreeWall[], interior: number): boolean {
+  const w = o.wall ? free.find((x) => x.id === o.wall) : undefined;
+  if (!w || Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]) < 0.05) return false;
+  const half = (w.thickness ?? interior) / 2;
+  return freeWallRoomLeft({ a: w.a, b: w.b, left: half, right: half }, rooms) === false;
 }
 
 /**
@@ -566,6 +614,22 @@ export function locateOpening(walls: readonly Wall[], o: Pick<Opening, "wall" | 
   if (!wall) return null;
   const p = pointOnRoomEdge(host.room, 0, o.offset);
   return { wall, s: dot(sub(p, wall.a), unit(sub(wall.b, wall.a))) };
+}
+
+/**
+ * Whether an opening leads outside: it sits in an outer wall, not between two rooms (#1440, #1439). In a free wall
+ * only rooms on both sides make it an inner one; a free wall drawn along the house's outside (#542) or a garden wall
+ * leads outside. One that cannot be placed counts as outside, as before.
+ */
+export function openingLeadsOutside(walls: readonly Wall[], o: Pick<Opening, "room_id" | "edge" | "wall" | "offset">, rooms: readonly Room[], free: readonly FreeWall[]): boolean {
+  if (o.wall) {
+    const w = walls.find((x) => x.free === o.wall);
+    if (!w) return true;
+    const { left, right } = freeWallSides(w, rooms);
+    return !(left >= 2 && right >= 2);
+  }
+  const host = openingHost(o, rooms, free);
+  return (host && locateOpening(walls, o, host)?.wall.exterior) ?? true;
 }
 
 /**

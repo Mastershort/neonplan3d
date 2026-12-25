@@ -265,6 +265,10 @@ def location_like(
         return True
     if "latitude" in attrs or "longitude" in attrs:
         return True
+    # a reading with a unit or a state class is a meter, whatever its name: "Standort" is also a site's name
+    # (a grid sensor "my_home_standort_leistung" in W is no place)
+    if attrs.get("unit_of_measurement") or attrs.get("state_class"):
+        return False
     return bool(_LOCATION_NAME.search(f"{entity_id} {attrs.get('friendly_name') or ''} {translation_key or ''}"))
 
 

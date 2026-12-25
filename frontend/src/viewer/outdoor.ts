@@ -6,7 +6,7 @@
 
 import { Color } from "three";
 import type { Floor, GateSpan, OutdoorArea, OutdoorType, Vec2 } from "../model.ts";
-import { areaGround, bounds, centroid, gateSpans, groundDrop, isAxisRect, OUTDOOR_TOP, outdoorStanding, pointInPolygon, poolFloorY, poolRimY, poolSunken, poolWaterY, signedArea } from "../model.ts";
+import { areaGround, bounds, centroid, gateSpans, groundDrop, isAxisRect, OUTDOOR_TOP, outdoorGround, outdoorStanding, pointInPolygon, poolFloorY, poolRimY, poolSunken, poolWaterY, signedArea } from "../model.ts";
 import { ALWAYS, type GeoBuffer, type LineBuffer, pushPrism, shade, triangulate } from "./geo.ts";
 import { palette } from "./palette.ts";
 
@@ -31,24 +31,52 @@ const LOOKS: Record<OutdoorType, Look> = palette({
   balcony: { color: 0x1d2238, side: 0x161a2c, edge: 0x5b7cff, edgeAlpha: 0.5 },
 }, { lawn: { color: 0x86b26f, side: 0x6f9a5b, edge: 0x3de0a0, edgeAlpha: 0.08 }, terrace: { color: 0xcfc8bc, side: 0xb9b2a6, edge: 0x5b7cff, edgeAlpha: 0.1 }, path: { color: 0xc4bdb1, side: 0xaea79b, edge: 0x5b7cff, edgeAlpha: 0.08 }, driveway: { color: 0xadaaa5, side: 0x99968f, edge: 0x5b7cff, edgeAlpha: 0.08 }, pool: { color: 0x5fb3d9, side: 0xd9e2e8, edge: 0x37e0ff, edgeAlpha: 0.3 }, bed: { color: 0x6c5646, side: 0x5a4739, edge: 0x3de0a0, edgeAlpha: 0.1 }, wild: { color: 0x8ba86f, side: 0x77945c, edge: 0x9ad24f, edgeAlpha: 0.08 }, hedge: { color: 0x4d7d44, side: 0x3f6a38, edge: 0x3de0a0, edgeAlpha: 0.15 }, fence: { color: 0xd8d3cb, side: 0xc8c2b9, edge: 0x5b7cff, edgeAlpha: 0.2 }, pergola: { color: 0xb08a64, side: 0x9c7853, edge: 0x5b7cff, edgeAlpha: 0.2 }, balcony: { color: 0xd8d3cb, side: 0xc4beb5, edge: 0x5b7cff, edgeAlpha: 0.25 } });
 
-/** Whether an edge runs along a room's outline on this floor (a balcony needs no railing at the house wall). */
-function againstWall(floor: Floor, p: Vec2, q: Vec2): boolean {
-  const mid: Vec2 = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+/** Whether an area lies on a room's floor somewhere: a corner of one inside the other. */
+function onRoom(floor: Floor, poly: Vec2[]): boolean {
+  return floor.rooms.some((r) => r.points.length >= 3 && (poly.some((p) => pointInPolygon(p, r.points)) || r.points.some((p) => pointInPolygon(p, poly))));
+}
+
+/** Whether a point lies within 40 cm of a parallel edge of an outline. */
+function nearParallelEdge(points: Vec2[], x: number, z: number, dx: number, dz: number, len: number): boolean {
+  return points.some((a, i) => {
+    const b = points[(i + 1) % points.length];
+    const ex = b[0] - a[0];
+    const ez = b[1] - a[1];
+    const el = Math.hypot(ex, ez) || 1;
+    if (Math.abs((dx * ez - dz * ex) / (len * el)) > 0.05) return false;
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * ex + (z - a[1]) * ez) / (el * el)));
+    return Math.hypot(a[0] + ex * t - x, a[1] + ez * t - z) < 0.4;
+  });
+}
+
+/**
+ * Whether a balcony edge leans on the house: most of it runs along a room's outline on this floor or lies inside a
+ * room, or along or inside a terrace or pergola (a covered patio behind a deck, #1393). Such an edge gets no railing,
+ * so the doors behind it stay open to view (#253). Checked along the whole edge, not only at its middle: a balcony
+ * often spans two rooms or a room and a patio.
+ */
+function againstWall(floor: Floor, self: OutdoorArea, p: Vec2, q: Vec2): boolean {
   const dx = q[0] - p[0];
   const dz = q[1] - p[1];
   const len = Math.hypot(dx, dz) || 1;
-  return floor.rooms.some((r) =>
-    r.points.some((a, i) => {
-      const b = r.points[(i + 1) % r.points.length];
-      const ex = b[0] - a[0];
-      const ez = b[1] - a[1];
-      const el = Math.hypot(ex, ez) || 1;
-      // parallel, and the edge's middle within 40 cm of the room's edge
-      if (Math.abs((dx * ez - dz * ex) / (len * el)) > 0.05) return false;
-      const t = Math.max(0, Math.min(1, ((mid[0] - a[0]) * ex + (mid[1] - a[1]) * ez) / (el * el)));
-      return Math.hypot(a[0] + ex * t - mid[0], a[1] + ez * t - mid[1]) < 0.4;
-    }),
-  );
+  // a terrace the balcony stands on (its middle inside) is no neighbour: every edge would lie in it
+  const mid = centroid(self.points);
+  const outlines = [
+    ...floor.rooms.filter((r) => r.points.length >= 3).map((r) => r.points),
+    ...(floor.outdoor ?? [])
+      .filter((o) => o !== self && (o.type === "terrace" || o.type === "pergola") && o.points.length >= 3 && !pointInPolygon(mid, o.points))
+      .map((o) => o.points),
+  ];
+  if (!outlines.length) return false;
+  const steps = Math.max(4, Math.min(60, Math.round(len / 0.1)));
+  let leaning = 0;
+  for (let k = 0; k <= steps; k++) {
+    const t = (k + 0.5) / (steps + 1);
+    const x = p[0] + dx * t;
+    const z = p[1] + dz * t;
+    if (outlines.some((o) => nearParallelEdge(o, x, z, dx, dz, len) || pointInPolygon([x, z], o))) leaning++;
+  }
+  return leaning / (steps + 1) >= 0.6;
 }
 
 const GATE_SIDE = 0x31467d;
@@ -179,8 +207,14 @@ function pushBeam(buf: GeoBuffer, p: Vec2, q: Vec2, w: number, y0: number, y1: n
   quad([b(y0, 1), b(y0, -1), b(y1, -1), b(y1, 1)], sideC);
 }
 
-/** `water`: a pool's water surface goes there (drawn see-through, so the basin shows below it); without it into `buf`. */
-export function pushOutdoor(buf: GeoBuffer, lines: LineBuffer, floor: Floor, water?: GeoBuffer): void {
+/**
+ * `water`: a pool's water surface goes there (drawn see-through, so the basin shows below it); without it into `buf`.
+ * `floors`: the buffer of the rooms' floors. A flat area lying on a room's floor at about its level (a lawn in a
+ * garden that is also drawn as a room) puts its top there once more: the floors are drawn with a depth bias of their
+ * own, and from a distance that bias put the room's floor over a lawn lying only millimetres above it – the garden
+ * turned to paving in the house view and went green again close up (#1336).
+ */
+export function pushOutdoor(buf: GeoBuffer, lines: LineBuffer, floor: Floor, water?: GeoBuffer, floors?: GeoBuffer): void {
   const areas = floor.outdoor ?? [];
   areas.forEach((a, index) => {
     if (a.points.length < 3) return;
@@ -376,7 +410,7 @@ export function pushOutdoor(buf: GeoBuffer, lines: LineBuffer, floor: Floor, wat
         for (let i = 0; i < poly.length; i++) {
           const p = poly[i];
           const q = poly[(i + 1) % poly.length];
-          if (againstWall(floor, p, q)) continue;
+          if (againstWall(floor, a, p, q)) continue;
           const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
           const y0 = g + look.top;
           lines.seg([p[0], y0 + rail, p[1]], [q[0], y0 + rail, q[1]], top, ALWAYS);
@@ -397,7 +431,27 @@ export function pushOutdoor(buf: GeoBuffer, lines: LineBuffer, floor: Floor, wat
         // the block reaches down to the lowest point; patches marked "cut" inside it become holes
         const topAt = (x: number, z: number) => groundAt(x, z) + look.top;
         const holes = outdoorHoles(areas, index);
-        pushPrism(buf, poly, lowest, a.slope ? topAt : g + look.top, look.side, look.color, { aoFrom: lowest, holes });
+        // a hedge, fence or pergola on falling ground: its block reaches down to the lowest ground under it (the lawn's
+        // slope, a bed below), two centimetres into it – standing on its own level alone, its underside showed (#1262)
+        // one lifted by hand (a height offset above the ground: a screen on posts, a hedge in a raised trough) keeps
+        // its underside where it was put instead of growing into a solid block down to the ground (#1303)
+        const foot = outdoorStanding(a.type) && !((a.offset ?? 0) > 0)
+          ? Math.min(lowest, ...poly.map(([x, z]) => outdoorGround(floor, x, z) - 0.02))
+          : lowest;
+        // lifted above the ground (a deck on posts) it can be seen from below – from a basement window, walking under
+        // it – so it gets an underside; lying on the ground it needs none (#1490)
+        pushPrism(buf, poly, foot, a.slope ? topAt : g + look.top, look.side, look.color, { aoFrom: lowest, holes, bottom: (a.offset ?? 0) > 0 });
+        const top = g + look.top;
+        if (floors && !outdoorStanding(a.type) && !a.slope && top > -0.02 && top < 0.2 && onRoom(floor, poly)) {
+          const all = [...poly, ...holes.flat()];
+          const c = new Color(look.color);
+          for (const [i, j, k] of triangulate(poly, holes)) {
+            const p = all[i];
+            const q = all[j];
+            const r = all[k];
+            floors.tri([p[0], top + 0.0005, p[1]], [r[0], top + 0.0005, r[1]], [q[0], top + 0.0005, q[1]], c, c, c, undefined, ALWAYS);
+          }
+        }
         outline((x, z) => topAt(x, z) + 0.004);
         if (a.type === "hedge") outline((x, z) => groundAt(x, z) + 0.004);
         if (a.outline !== false) {

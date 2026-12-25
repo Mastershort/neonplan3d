@@ -33,7 +33,7 @@ from homeassistant.loader import async_get_integration
 
 from .const import DOMAIN, STORAGE_KEY_DIAGNOSTICS, STORAGE_VERSION
 from .license import RETRY_WAITS, user_agent
-from .packs import KNOWN_FEATURES
+from .packs import KNOWN_FEATURES, module_sha
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -128,7 +128,7 @@ def merge_client(clients: list[dict[str, Any]], raw: Mapping[str, Any]) -> list[
     MAX_CLIENTS), views summed, frame rates averaged over their samples."""
     new = clean_client(raw)
     key = (new["device"], new["browser"], new["os"])
-    out = [dict(c, views=dict(c.get("views", {}))) for c in clients]
+    out: list[dict[str, Any]] = [{**c, "views": dict(c.get("views", {}))} for c in clients]
     match = next((c for c in out if (c["device"], c["browser"], c["os"]) == key), None)
     if match is None:
         if len(out) < MAX_CLIENTS:
@@ -207,6 +207,20 @@ def pro_features(packs: Iterable[Mapping[str, Any]]) -> list[str]:
     return sorted({f for p in packs for f in p.get("features") or [] if f in KNOWN_FEATURES})
 
 
+def module_states(packs: Iterable[Mapping[str, Any]]) -> list[str]:
+    """The Mastershort packs that carry a module, each as "<id>.r<release>.ok" when an admin approved its code, else
+    ".wait" (a Pro add-on moving into a module keeps its old code until nearly every installation runs the module)."""
+    out = set()
+    for p in packs:
+        pid = str(p.get("id") or "")
+        sha = module_sha(dict(p))
+        if not pid.startswith("mastershort.") or sha is None:
+            continue
+        state = "ok" if p.get("approved") == sha else "wait"
+        out.add(f"{pid}.r{int(p.get('release') or 1)}.{state}")
+    return sorted(out)
+
+
 def build_payload(
     state: Mapping[str, Any],
     *,
@@ -230,6 +244,7 @@ def build_payload(
         "lang": (lang or "en").split("-")[0][:5].lower(),
         "packs": pack_ids(packs),
         "pro": pro_features(packs),
+        "modules": module_states(packs),
         "plan": plan_counts(building),
         "clients": clients if kind == "daily" else [],
         "errors": [dict(e) for e in state.get("errors") or []],

@@ -10,6 +10,37 @@ import { lightGlow } from "./devices.ts";
 /** The sign's own colour when none is chosen: hot pink. */
 export const SIGN_DEFAULT = "#ff3fb4";
 
+/**
+ * A sign's text with the value of its entity: where the text says {}, else behind the text; the value alone without a
+ * text. Without a value the text as it is (a {} in it goes).
+ */
+export function signText(text: string | null | undefined, value: string | null): string {
+  const t = String(text ?? "").trim();
+  if (value === null) return t.replace(/\s*\{\}/g, "");
+  if (t.includes("{}")) return t.replace(/\{\}/g, value);
+  return t ? `${t} ${value}` : value;
+}
+
+/**
+ * An entity's state as a sign shows it: a number with the decimals set in Home Assistant, else its own (a price of
+ * 1.759 keeps three, at most three), in the user's number format, with its unit; other states as they are.
+ */
+export function signValue(state: string | null | undefined, unit: string | null | undefined, precision: number | null | undefined, locale: string | undefined): string | null {
+  const raw = String(state ?? "").trim();
+  if (!raw || raw === "unavailable" || raw === "unknown") return null;
+  const v = Number(raw);
+  if (!Number.isFinite(v)) return raw.slice(0, 40);
+  const own = Math.min(3, (raw.split(".")[1] ?? "").length);
+  const digits = typeof precision === "number" ? Math.max(0, Math.min(6, precision)) : own;
+  let text: string;
+  try {
+    text = v.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  } catch {
+    text = v.toFixed(digits);
+  }
+  return unit ? `${text} ${unit}` : text;
+}
+
 /** The lines of a sign's text: split with | or a line break, at most two lines of 40 characters. */
 export function signLines(text: string | null | undefined): string[] {
   const lines = String(text ?? "")

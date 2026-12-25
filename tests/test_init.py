@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import json
 from pathlib import Path
 
 from homeassistant import config_entries
@@ -567,3 +568,55 @@ async def test_frontend_files_are_served_without_caching(hass: HomeAssistant, ha
     assert loader.status == 200
     assert 'const tag = "neonplan3d-card";' in await loader.text()
     assert not (Path(hass.config.path("www")) / "neonplan3d").exists()
+
+
+async def test_a_plan_can_be_saved_in_pieces(hass: HomeAssistant, hass_ws_client) -> None:
+    """A plan larger than one websocket message arrives as pieces of its JSON text (#1482)."""
+    await _setup(hass)
+    client = await hass_ws_client(hass)
+    building = copy.deepcopy(BUILDING)
+    building["floors"][0]["rooms"][0]["name"] = "In pieces"
+    text = json.dumps(building)
+    cut = [text[: len(text) // 3], text[len(text) // 3 : 2 * len(text) // 3], text[2 * len(text) // 3 :]]
+    for index, chunk in enumerate(cut):
+        await client.send_json_auto_id(
+            {
+                "type": "neonplan3d/building/save_part",
+                "upload": "u1",
+                "index": index,
+                "total": 3,
+                "chunk": chunk,
+                "base_revision": 0,
+            }
+        )
+        got = await client.receive_json()
+        assert got["success"]
+    assert got["result"]["revision"] == 1
+    await client.send_json_auto_id({"type": "neonplan3d/building/get"})
+    stored = await client.receive_json()
+    assert stored["result"]["building"]["floors"][0]["rooms"][0]["name"] == "In pieces"
+
+    # the same checks as a whole save: an older base revision is refused, a broken plan too, a piece out of order too
+    for index, chunk in enumerate(cut):
+        await client.send_json_auto_id(
+            {
+                "type": "neonplan3d/building/save_part",
+                "upload": "u2",
+                "index": index,
+                "total": 3,
+                "chunk": chunk,
+                "base_revision": 0,
+            }
+        )
+        stale = await client.receive_json()
+    assert stale["error"]["code"] == "stale_plan"
+    await client.send_json_auto_id(
+        {"type": "neonplan3d/building/save_part", "upload": "u3", "index": 0, "total": 1, "chunk": text[:-20]}
+    )
+    assert (await client.receive_json())["error"]["code"] == "invalid_format"
+    await client.send_json_auto_id(
+        {"type": "neonplan3d/building/save_part", "upload": "u4", "index": 1, "total": 3, "chunk": cut[1]}
+    )
+    assert (await client.receive_json())["error"]["code"] == "upload_out_of_order"
+    await client.send_json_auto_id({"type": "neonplan3d/building/get"})
+    assert (await client.receive_json())["result"]["revision"] == 1

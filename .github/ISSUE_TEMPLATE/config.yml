@@ -1,16 +1,13 @@
 blank_issues_enabled: false
 contact_links:
-  - name: 💡 Ideas and wishes (not as an issue) / Ideen und Wünsche (nicht als Issue)
-    url: https://github.com/Mastershort/neonplan3d/discussions/categories/ideas
-    about: Feature wishes go here, not into issues – vote with 👍 on what you want most. / Wünsche bitte hier statt als Issue – und mit 👍 abstimmen.
-  - name: 💬 Discord community
-    url: https://discord.gg/SSdVVFsev7
-    about: Chat, show your 3D home and help each other. / Austausch, dein 3D-Zuhause zeigen, gegenseitig helfen.
   - name: 💬 Questions & help / Fragen & Hilfe
-    url: https://github.com/Mastershort/neonplan3d/discussions/categories/q-a
-    about: How do I …? Ask the community. / Wie mache ich …? Frag die Community.
+    url: https://community.neonplan.app/c/help
+    about: How do I …? Ask in the NeonPlan Community forum – answers stay findable. / Wie mache ich …? Frag im Forum der NeonPlan Community.
+  - name: 💡 Ideas and wishes (not as an issue) / Ideen und Wünsche (nicht als Issue)
+    url: https://community.neonplan.app/c/ideas
+    about: Feature wishes go to the forum, not into issues – vote for what you want most. / Wünsche bitte ins Forum statt als Issue – und dort abstimmen.
   - name: 📖 Manual / Anleitung
-    url: https://mastershort.de/neonplan3d/anleitung/
+    url: https://neonplan.app/manual/
     about: The full manual in German and English. / Die komplette Anleitung auf Deutsch und Englisch.
   - name: 🛒 Shop, licence, packs / Shop, Lizenz, Packs
     url: https://mastershort.de/neonplan3d/

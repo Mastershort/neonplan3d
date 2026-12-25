@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Room } from "../model.ts";
 import { emptyBuilding, newFloor } from "../model.ts";
-import { doorPairs, locateRooms, roomAt } from "./graph.ts";
+import { doorLinks, doorPairs, locateRooms, roomAt } from "./graph.ts";
 
 function rect(id: string, name: string, x0: number): Room {
   return { id, name, area_id: `${id}_area`, points: [[x0, 0], [x0 + 4, 0], [x0 + 4, 3], [x0, 3]], floor_material: "wood" };
@@ -42,4 +42,21 @@ test("an outdoor area with an area is a room for locating, joined to the room wh
   assert.deepEqual(doorPairs(b), [["a", "t"]]);
   assert.equal(roomAt(b, "eg", 2, 5), "t");
   assert.equal(roomAt(b, "eg", 2, 1), "a");
+});
+
+test("every door between two rooms is listed with its contacts, so one open or unlinked door keeps the way open", () => {
+  const b = emptyBuilding();
+  const floor = { ...newFloor("eg", "EG", 0), rooms: [rect("a", "Wohnen", 0), rect("b", "Flur", 4)] };
+  floor.openings = [
+    { id: "d1", room_id: "a", edge: 1, offset: 0.8, width: 0.9, height: 2.0, type: "door", sill: 0, contact: "binary_sensor.tuer" } as never,
+    { id: "d2", room_id: "a", edge: 1, offset: 2.3, width: 0.9, height: 2.0, type: "door", sill: 0, contact_invert: true } as never,
+  ];
+  b.floors = [floor];
+  // the pairs stay one per room pair; the links one per door
+  assert.equal(doorPairs(b).length, 1);
+  const links = doorLinks(b, (o) => ({ contacts: o.contact ? [o.contact] : [], invert: !!o.contact_invert }));
+  assert.deepEqual(
+    links.map((l) => [[...l.rooms].sort().join("-"), l.contacts, l.invert]),
+    [["a-b", ["binary_sensor.tuer"], false], ["a-b", [], true]],
+  );
 });

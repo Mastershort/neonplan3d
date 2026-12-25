@@ -174,6 +174,18 @@ def test_places_stay_private() -> None:
     assert not location_like("light.kitchen", None)
 
 
+def test_a_meter_named_after_its_site_is_no_place() -> None:
+    # "Standort" is also the site (a Tesla or inverter names its grid sensor so): with a unit or a state
+    # class it is a meter and stays in the past; without, the name still keeps it private
+    power = {"friendly_name": "My Home Standort Leistung", "unit_of_measurement": "W", "state_class": "measurement"}
+    assert not location_like("sensor.my_home_standort_leistung", power)
+    assert not location_like("sensor.site_location_energy", {"state_class": "total_increasing"})
+    assert not location_like("sensor.standort_netz", {"unit_of_measurement": "kW"})
+    assert location_like("sensor.auto_standort", {"friendly_name": "Auto Standort"})
+    assert location_like("sensor.meter_x", {"unit_of_measurement": "W", "latitude": 52.1, "longitude": 9.3})
+    assert location_like("sensor.meter_y", {"unit_of_measurement": "W"}, translation_key="geocoded_location")
+
+
 def test_car_trackers_come_from_the_parking_spots() -> None:
     building = {
         "floors": [

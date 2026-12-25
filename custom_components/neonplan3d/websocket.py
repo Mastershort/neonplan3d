@@ -13,6 +13,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.loader import async_get_integration
+from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
 from . import license as lic
@@ -32,7 +33,7 @@ from .const import (
 from .diagnostics_report import DiagnosticsError, DiagnosticsReporter
 from .locate.recorder import ws_locate_rec
 from .locate.ws import COMMANDS as LOCATE_COMMANDS
-from .packs import MAX_PACK_SIZE, PackError, module_sha, parts_of, verify_pack
+from .packs import MAX_PACK_SIZE, PackError, expired, module_sha, parts_of, verify_pack
 from .schema import BUILDING_SCHEMA, IMAGE_DATA, empty_building
 from .screens import KINDS, screens_of
 from .storage import FloorplanData, PlanData, complete
@@ -64,6 +65,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     for command in (
         ws_get_building,
         ws_save_building,
+        ws_save_building_part,
         ws_subscribe_building,
         ws_get_image,
         ws_set_image,
@@ -90,6 +92,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_license_activate,
         ws_license_remove,
         ws_license_refresh,
+        ws_license_trial_start,
         ws_backup_export,
         ws_backup_import,
         ws_timetravel_history,
@@ -169,6 +172,73 @@ async def ws_save_building(
         connection.send_error(msg["id"], "stale_plan", text)
         return
     revision = await plan.async_save_building(msg["building"])
+    connection.send_result(msg["id"], {"revision": revision})
+
+
+# a plan sent in pieces: Home Assistant takes 4 MiB in one message, a large plan is more than that (#1482)
+SAVE_PART_MAX = 1_000_000  # characters in one piece
+SAVE_PARTS_MAX = 64
+_SAVE_PARTS = f"{DOMAIN}_save_parts"
+_UPLOAD_ID = vol.All(str, vol.Match(r"^[A-Za-z0-9_-]{1,40}$"))
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "neonplan3d/building/save_part",
+        vol.Required("upload"): _UPLOAD_ID,
+        vol.Required("index"): vol.All(vol.Coerce(int), vol.Range(min=0, max=SAVE_PARTS_MAX - 1)),
+        vol.Required("total"): vol.All(vol.Coerce(int), vol.Range(min=1, max=SAVE_PARTS_MAX)),
+        vol.Required("chunk"): vol.All(str, vol.Length(max=SAVE_PART_MAX)),
+        _PLAN: _PLAN_ID,
+        vol.Optional("base_revision"): vol.Coerce(int),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_save_building_part(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Take one piece of a plan's JSON text; with the last piece the plan is checked and saved like a whole one.
+
+    The pieces come in order over one connection and are kept only until the last one arrived. A connection has one
+    upload at a time: a new one drops what an abandoned one left behind.
+    """
+    if (plan := _plan(hass, connection, msg)) is None:
+        return
+    uploads: dict[int, dict[str, Any]] = hass.data.setdefault(_SAVE_PARTS, {})
+    key = id(connection)
+    held = uploads.get(key)
+    if msg["index"] == 0:
+        if len(uploads) > 4:
+            # connections that went away in the middle of an upload: their pieces are not kept for ever
+            uploads.clear()
+        held = uploads[key] = {"upload": msg["upload"], "total": msg["total"], "chunks": []}
+    if (
+        held is None
+        or held["upload"] != msg["upload"]
+        or held["total"] != msg["total"]
+        or len(held["chunks"]) != msg["index"]
+        or msg["index"] >= msg["total"]
+    ):
+        uploads.pop(key, None)
+        connection.send_error(msg["id"], "upload_out_of_order", "The pieces of the plan did not arrive in order.")
+        return
+    held["chunks"].append(msg["chunk"])
+    if len(held["chunks"]) < held["total"]:
+        connection.send_result(msg["id"], {"received": len(held["chunks"])})
+        return
+    uploads.pop(key, None)
+    try:
+        building = BUILDING_SCHEMA(json.loads("".join(held["chunks"])))
+    except (ValueError, vol.Invalid) as err:
+        connection.send_error(msg["id"], "invalid_format", f"The plan does not pass the check: {err}")
+        return
+    base = msg.get("base_revision")
+    if base is not None and base != plan.revision:
+        text = f"The plan was saved elsewhere meanwhile (revision {plan.revision})."
+        connection.send_error(msg["id"], "stale_plan", text)
+        return
+    revision = await plan.async_save_building(building)
     connection.send_result(msg["id"], {"revision": revision})
 
 
@@ -412,10 +482,14 @@ async def ws_plans_locate(hass: HomeAssistant, connection: websocket_api.ActiveC
 @websocket_api.websocket_command({vol.Required("type"): "neonplan3d/packs/list"})
 @callback
 def ws_packs_list(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """Return the imported furniture packs (every user needs them to see the furniture)."""
+    """Return the imported furniture packs (every user needs them to see the furniture). A trial pack whose time ran
+    out is left out and removed (the hourly check would remove it soon anyway)."""
     if (data := _data(hass, connection, msg)) is None:
         return
-    connection.send_result(msg["id"], {"packs": [_without_code(p) for p in data.packs]})
+    now = dt_util.utcnow()
+    if data.expired_packs(now):
+        hass.async_create_task(data.async_drop_expired(now))
+    connection.send_result(msg["id"], {"packs": [_without_code(p) for p in data.packs if not expired(p, now)]})
 
 
 def _without_code(pack: dict[str, Any]) -> dict[str, Any]:
@@ -451,6 +525,9 @@ def ws_modules_code(hass: HomeAssistant, connection: websocket_api.ActiveConnect
     if (data := _data(hass, connection, msg)) is None:
         return
     pack = next((p for p in data.packs if p["id"] == msg["pack_id"]), None)
+    if pack is not None and expired(pack, dt_util.utcnow()):
+        # a trial module whose time ran out does not run any more
+        pack = None
     module = pack.get("module") if pack else None
     if pack is None or not isinstance(module, dict) or not isinstance(module.get("code"), str):
         connection.send_error(msg["id"], "not_found", "no such module")
@@ -484,7 +561,7 @@ async def ws_packs_import(hass: HomeAssistant, connection: websocket_api.ActiveC
     if (data := _data(hass, connection, msg)) is None:
         return
     try:
-        payload = verify_pack(msg["pack"], instance=await lic.async_instance_fingerprint(hass))
+        payload = verify_pack(msg["pack"], instance=await lic.async_instance_fingerprint(hass), now=dt_util.utcnow())
     except PackError as err:
         connection.send_error(msg["id"], err.code, err.detail or err.code)
         return
@@ -542,6 +619,8 @@ async def ws_license_get(hass: HomeAssistant, connection: websocket_api.ActiveCo
     """The installation's fingerprint, the key's state and the catalog of bought packs."""
     if (data := _data(hass, connection, msg)) is None:
         return
+    # a trial that ended: its packs go now, not only with the next check
+    await data.async_drop_expired(dt_util.utcnow())
     connection.send_result(msg["id"], lic.status(data, await lic.async_instance_fingerprint(hass)))
 
 
@@ -575,6 +654,16 @@ async def ws_license_refresh(
 ) -> None:
     """Ask the shop again now (new purchases, updates of installed packs)."""
     await _license_call(hass, connection, msg, lambda data: lic.async_refresh(hass, data))
+
+
+@websocket_api.websocket_command({vol.Required("type"): "neonplan3d/license/trial_start"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_license_trial_start(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Start the free trial of all extensions for this key and installation and install what it brings."""
+    await _license_call(hass, connection, msg, lambda data: lic.async_start_trial(hass, data))
 
 
 @websocket_api.websocket_command({vol.Required("type"): "neonplan3d/previews/get"})
@@ -660,6 +749,7 @@ async def ws_backup_import(
         connection.send_error(msg["id"], "invalid_format", str(err))
         return
     instance = await lic.async_instance_fingerprint(hass)
+    now = dt_util.utcnow()
     packs: list[dict[str, Any]] = []
     skipped: list[dict[str, str]] = []
     for entry in msg["packs"]:
@@ -671,7 +761,7 @@ async def ws_backup_import(
             continue
         try:
             text = json.dumps({"payload": source, "signature": signature})
-            clean = verify_pack(text, instance=instance)
+            clean = verify_pack(text, instance=instance, now=now)
         except (PackError, TypeError, ValueError) as err:
             skipped.append({"id": name, "reason": getattr(err, "code", "bad_signature")})
             continue
@@ -801,6 +891,9 @@ def ws_diagnostics_client(hass: HomeAssistant, connection: websocket_api.ActiveC
         # what the view shows, for the card templates' overview of the open screens
         vol.Optional("view"): {
             vol.Optional("kind", default="panel"): vol.In(KINDS),
+            # the plan this view shows; a view of the main plan leaves it out. Without it here, a view of a second
+            # plan was turned away with "invalid_format" and tried again on every update, flooding the log (#1242)
+            vol.Optional("plan"): vol.Any(None, _PLAN_ID),
             vol.Optional("screen"): vol.Any(None, vol.All(str, vol.Length(max=60))),
             vol.Optional("template"): vol.Any(None, vol.All(str, vol.Length(max=60))),
             vol.Optional("device"): vol.Any(None, vol.All(str, vol.Length(max=80))),

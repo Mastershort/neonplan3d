@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { emptyBuilding, newFloor, ROOF_SHAPES, type Room, type RoofSection } from "./model.ts";
-import { onSection, sectionTurn, turnPoint, turnSectionAbout, coversIn, crossAsWing, cutHole, cutUnder, dormerHole, dormerHoles, dormerParent, sectionsCut, turnedDormer, floorOutline, lineOutside, sectionCovers, sectionEnds, sectionUV, wingJunction, wingSection, offsetPolygon, polygonBox, proposeDormer, ridgeHeight, roofRider, roofSectionsFromRooms, roofUnderAt, sectionFrame, sectionGeometry, sectionHeightAt, sectionOverhang, sectionPolygon, sectionProfile, wallTopUnder } from "./roof-sections.ts";
+import { emptyBuilding, newFloor, ROOF_SHAPES, type Room, type RoofSection, type Vec2 } from "./model.ts";
+import { onSection, sectionTurn, turnPoint, turnSectionAbout, coversIn, crossAsWing, cutHole, cutUnder, dormerHole, dormerHoles, dormerParent, sectionsCut, turnedDormer, floorOutline, lineOutside, sectionCovers, sectionEnds, sectionUV, wingJunction, wingSection, offsetPolygon, polygonBox, proposeDormer, ridgeHeight, roofRider, roofSectionsFromRooms, roofToSections, roofUnderAt, sectionFrame, sectionGeometry, sectionHeightAt, sectionOverhang, sectionPolygon, sectionProfile, wallTopUnder } from "./roof-sections.ts";
 import { buildRoof } from "./viewer/roof.ts";
 import { roofFaces } from "./solar.ts";
 
@@ -528,14 +528,28 @@ test("a cross gable at an angle on a bigger roof is cut by that roof like a wing
   assert.equal(dormerParent([main, bay], bay), main);
   assert.equal(turnedDormer([main, bay], bay), true);
   assert.equal(sectionsCut([main, bay], main, bay), true);
-  // square to the ridge (0° or 90°) it stays a dormer with its hole
+  // square to the ridge (0° or 90°) it is not turned, and meets the roof by its planes all the same (#1315)
   const square = { ...bay, rotation: 90 };
   assert.equal(turnedDormer([main, square], square), false);
-  assert.equal(sectionsCut([main, square], main, square), false);
+  assert.equal(sectionsCut([main, square], main, square), true);
+  // a flat roof on the slope still opens a hole in it
+  const flat = { ...square, shape: "flat" as const };
+  assert.equal(crossAsWing([main, flat], flat), false);
+  assert.equal(sectionsCut([main, flat], main, flat), false);
   // a dormer turned along with its turned roof is still a dormer (#634)
   const tp = section({ x1: 14, z1: 10, rotation: 25, pivot: [7, 5] });
   const td = proposeDormer(tp, "a", "d1");
   assert.equal(turnedDormer([tp, td], td), false);
+});
+
+test("a low roof beside a higher storey is no wing of the roof above it: it ends at the wall under that roof (#1280)", () => {
+  // the upper storey's roof begins at 5.2 m; the garage's roof beside it has its ridge at about 3.2 m
+  const upper = section({ id: "upper", x0: 1.2, z0: 0, x1: 12.7, z1: 7.4, axis: "z", eave_a: 5.2, eave_b: 5.2, pitch_a: 25, pitch_b: 25, base: 5.2 });
+  const garage = section({ id: "garage", x0: -0.2, z0: 1.2, x1: 1.2, z1: 7.4, axis: "x", eave_a: 1.66, eave_b: 1.66, pitch_a: 26.57, pitch_b: 26.57, base: 1.66 });
+  assert.equal(wingJunction([upper, garage], garage), null);
+  // as high as the roof's eave and above, it is a wing again
+  const high = { ...garage, eave_a: 4.5, eave_b: 4.5, base: 4.5 };
+  assert.ok(wingJunction([upper, high], high));
 });
 
 test("a turned wing is not joined at right angles: the other roof's planes cut it instead", () => {
@@ -590,9 +604,10 @@ test("a cross gable as high as a roof with a hipped end meets it like a wing, no
   assert.equal(dormerParent(sections, wing), main);
   assert.ok(crossAsWing(sections, wing), "as high as its roof: cut like a wing");
   assert.ok(sectionsCut(sections, main, wing));
-  // a real dormer, lower than the ridge, still opens a hole in the slope
+  // a real dormer, lower than the ridge, meets the slope the same way: in valleys, not by a hole of strips (#1315)
   const low = section({ id: "low", x0: 4, z0: 6, x1: 6, z1: 8, axis: "x", eave_a: 4, eave_b: 4, pitch_a: 35, pitch_b: 35, base: 2.75, dormer: true });
-  assert.ok(!crossAsWing([main, low], low));
+  assert.ok(crossAsWing([main, low], low));
+  assert.ok(sectionsCut([main, low], low, main));
   b.settings.roof = { type: "custom", pitch: 40, overhang: 0, sections };
   const height = (s: RoofSection, x: number, z: number) => {
     const fr = sectionFrame(s);
@@ -666,4 +681,88 @@ test("the single flat roof opens under its roof windows too (#1078)", () => {
   b.settings.roof.windows = [{ id: "w", face: face.key, u: 3, v: 2, w: 1, h: 1, cover: null, contact: null, tilt: null }];
   // the slab gains the opening's sides and is triangulated round it
   assert.ok(solid() > closed);
+});
+
+test("a roof that begins at a floor's own level sits on that floor: its rooms are the attic (#1199)", async () => {
+  const { sectionFloor } = await import("./roof-sections.ts");
+  const { emptyBuilding, newFloor } = await import("./model.ts");
+  const b = emptyBuilding();
+  const room = (id: string, x0: number, z0: number, x1: number, z1: number) => ({ id, name: id, area_id: null, points: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]] as [number, number][], floor_material: "wood" as const });
+  b.floors = [
+    { ...newFloor("eg", "EG", 0), height: 2.4, rooms: [room("a", 0, 0, 13, 9), room("g", 13, 0, 20, 6)] },
+    { ...newFloor("og", "OG", 2.6), height: 2.4, rooms: [room("b", 0, 0, 13, 9)] },
+  ];
+  assert.equal(sectionFloor(b, { base: 2.6, x0: -0.5, z0: -0.5, x1: 13.5, z1: 9.5 })?.id, "og");
+  // the garage roof beside it at the same height has no room of the upper floor under it
+  assert.equal(sectionFloor(b, { base: 2.6, x0: 13, z0: 0, x1: 20, z1: 6 })?.id, "eg");
+});
+
+test("a garage with an open shelter still gives an outline when open sides count as walls (#1390)", () => {
+  // 9 m wide at the back, 10 m at the front: the right side slants; the shelter at the back has walls on no outer side
+  const xr = (z: number) => 9 + z / 8.5;
+  const room = (id: string, points: Vec2[], wall_heights?: (number | null)[]): Room => ({ ...rect(id, 0, 0, 1, 1), points, wall_heights });
+  const rooms = [
+    room("shelter", [[0, 0], [9, 0], [xr(2.3), 2.3], [0, 2.3]], [0, 0, null, 0]),
+    room("a", [[0, 2.3], [5.5, 2.3], [5.5, 8.5], [0, 8.5]]),
+    room("b", [[5.5, 2.3], [xr(2.3), 2.3], [10, 8.5], [5.5, 8.5]]),
+  ];
+  assert.equal(floorOutline(rooms, [], 0.24, 0.12), null, "the walls alone do not close");
+  const outline = floorOutline(rooms, [], 0.24, 0.12, true)!;
+  assert.ok(outline, "an outline with the open sides");
+  assert.equal(outline.length, 4, "the slanted side stays one straight edge");
+  const box = polygonBox(outline);
+  near(box.z0, -0.24);
+  near(box.z1, 8.74);
+  assert.ok(box.x1 > 10.2 && box.x1 < 10.3);
+});
+
+test("a free-shaped flat roof covers its own edge: a wall face on it ends under the roof like the rest (#1389)", () => {
+  const b = emptyBuilding();
+  const pts: Vec2[] = [[-0.24, -0.24], [8.24, -0.24], [8.24, 6.24], [-0.24, 6.24]];
+  b.settings.roof = { type: "custom", pitch: 30, overhang: 0, sections: [{ id: "f", ...polygonBox(pts), points: pts, shape: "flat", axis: "x", eave_a: 2.5, eave_b: 2.5, pitch_a: 0, pitch_b: 0, base: 2.5, overhang: 0 }] };
+  const inside = roofUnderAt(b, 4, 3);
+  assert.ok(inside !== null);
+  // on every edge, and a rounding step beside it (the outline is kept in centimetres)
+  for (const [x, z] of [[8.24, 3], [-0.24, 3], [4, 6.24], [4, -0.24], [8.245, 3], [8.24, 6.24]]) assert.equal(roofUnderAt(b, x, z), inside, `at ${x}, ${z}`);
+  // clearly beside the roof: none
+  assert.equal(roofUnderAt(b, 8.4, 3), null);
+});
+
+test("walls under a flat or parapet roof reach up to its slab; under a sloped roof they end its thickness below (#1404)", () => {
+  // a floor 4.37 m high under roofs at 2.82 m (an annex roof drawn over a tall single storey)
+  const under = (shape: RoofSection["shape"]) => {
+    const sec = section({ shape, eave_a: 2.82, eave_b: 2.82, base: 2.82 });
+    return roofUnderAt({ settings: { roof: { type: "custom", overhang: 0, sections: [sec] } } }, 6, 0.01, 0);
+  };
+  // the flat and parapet slabs lie on the eave (2.82 … 3.07): no strip of air between wall top and roof
+  near(under("flat")!, 2.82);
+  near(under("parapet")!, 2.82);
+  // a gable's slab hangs below its slope: the wall at the eave ends the slab's thickness lower, as before
+  assert.ok(under("gable")! < 2.82 - 0.1);
+});
+
+test("an automatic roof turned into sections keeps the house's roof and its solar fields (#1484)", () => {
+  const house = () => {
+    const b = emptyBuilding();
+    b.floors = [{ ...newFloor("eg", "EG", 0), rooms: [rect("barn", 0, 0, 16, 10), rect("wing", 0, 10, 8, 20)] }];
+    b.settings.roof = { ...b.settings.roof, type: "gable", sections: [], solar: [{ id: "f1", face: "main:a" } as never, { id: "f2", face: "ground" } as never] };
+    return b;
+  };
+  const b = house();
+  let n = 0;
+  roofToSections(b, () => `r${++n}`);
+  assert.equal(b.settings.roof.type, "custom");
+  assert.ok((b.settings.roof.sections ?? []).length >= 1);
+  assert.deepEqual(b.settings.roof.solar!.map((f) => f.face), [`${b.settings.roof.sections![0].id}:a`, "ground"]);
+  // a flat roof becomes flat sections
+  const flat = house();
+  flat.settings.roof.type = "flat";
+  roofToSections(flat, () => `r${++n}`);
+  assert.ok(flat.settings.roof.sections!.every((x) => x.shape === "flat"));
+  // sections the plan already has are kept as they are, unless they are asked for anew
+  const kept = b.settings.roof.sections!.map((x) => x.id);
+  roofToSections(b, () => `r${++n}`);
+  assert.deepEqual(b.settings.roof.sections!.map((x) => x.id), kept);
+  roofToSections(b, () => `r${++n}`, true);
+  assert.notDeepEqual(b.settings.roof.sections!.map((x) => x.id), kept);
 });
