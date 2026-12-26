@@ -26,6 +26,13 @@ export const HOLD_DEFAULT = 30;
 export const HOLD_MIN = 10;
 export const HOLD_MAX = 600;
 
+/** Inactivity return / orbit settings from the live director (null when both are off). */
+export function directorIdle(s: DirectorSettings | null | undefined): { seconds: number; returnHome: boolean; orbit: boolean } | null {
+  if (!s || (!s.idle_return && !s.idle_orbit)) return null;
+  const seconds = Math.min(HOLD_MAX, Math.max(HOLD_MIN, s.hold ?? HOLD_DEFAULT));
+  return { seconds, returnHome: !!s.idle_return, orbit: !!s.idle_orbit };
+}
+
 /** Which shot wins when two come at once (higher first). */
 const PRIORITY: Record<ShotKind, number> = { alert: 3, doorbell: 2, trigger: 1.5, motion: 1, appliance: 0 };
 /** The same source again within this time is not shown again (ms). */

@@ -774,7 +774,7 @@ export class Floorplan3dPanel extends LitElement {
   }
 
   private view3d() {
-    return this.renderRoot.querySelector("fp3d-view3d") as (HTMLElement & { resetView(): void; lookThrough(entityId: string): void; historyEntities(): HistorySpec; proHint(f: Feature): void; currentView(): StartView | null; roomSheets(roomId: string): { id: string; icon: string; title: string }[]; openRoomSheet(roomId: string, id: string): void; walkHere(): void; nowInput(): NowInput | null; showNow(target: NowTarget): void }) | null;
+    return this.renderRoot.querySelector("fp3d-view3d") as (HTMLElement & { resetView(): void; touch(): void; lookThrough(entityId: string): void; historyEntities(): HistorySpec; proHint(f: Feature): void; currentView(): StartView | null; roomSheets(roomId: string): { id: string; icon: string; title: string }[]; openRoomSheet(roomId: string, id: string): void; walkHere(): void; nowInput(): NowInput | null; showNow(target: NowTarget): void }) | null;
   }
 
   /** Time travel on or off; without the Pro add-on its hint shows. `at`: a start moment from a link. */
@@ -831,8 +831,24 @@ export class Floorplan3dPanel extends LitElement {
     else this.view3d()?.resetView();
   }
 
+  private readonly onTouch = () => {
+    this.view3d()?.touch();
+  };
+
+  private onIdleReturn(e: Event): void {
+    if (this.tt.session?.playing) {
+      e.preventDefault();
+      return;
+    }
+    this.tt.stop();
+    this._roomId = null;
+    this._floorId = null;
+  }
+
   private readonly onKey = (e: KeyboardEvent) => {
-    if (e.key !== "Escape" || this._mode !== "view") return;
+    if (this._mode !== "view") return;
+    this.view3d()?.touch();
+    if (e.key !== "Escape") return;
     // Esc first leaves the time travel, then goes up a level
     if (this.tt.active) this.tt.stop();
     else this.back();
@@ -1475,7 +1491,7 @@ export class Floorplan3dPanel extends LitElement {
     // with the room bar the rooms live at the bottom: the top keeps only the floors (nothing at all with one floor)
     const roomChips = barMode === "off";
     return html`
-      ${this._clean || this.phoneOn || (!roomChips && b.floors.length < 2) ? nothing : html`<nav class="fp3d-nav ${this._navWrap ? "fp3d-nav-wrap" : ""}" @wheel=${this.onNavWheel}>
+      ${this._clean || this.phoneOn || (!roomChips && b.floors.length < 2) ? nothing : html`<nav class="fp3d-nav ${this._navWrap ? "fp3d-nav-wrap" : ""}" @pointerdown=${this.onTouch} @wheel=${this.onNavWheel}>
         ${b.floors.length > 1
           ? html`<button class="fp3d-chip" aria-pressed=${this._floorId === null} @click=${() => {
                 this._floorId = null;
@@ -1531,9 +1547,10 @@ export class Floorplan3dPanel extends LitElement {
           ${this._navWrap ? "\u2194" : "\u2261"}
         </button>
       </nav>`}
-      <div class="fp3d-stage-wrap ${this._roomId ? "fp3d-room-open" : ""} ${this._controlsRight ? "fp3d-side-right" : ""} ${tt ? "fp3d-tt" : ""} ${roomBar ? "fp3d-has-bar" : ""} ${now ? `fp3d-phone fp3d-now-${this._nowMode}` : ""}">
+      <div class="fp3d-stage-wrap ${this._roomId ? "fp3d-room-open" : ""} ${this._controlsRight ? "fp3d-side-right" : ""} ${tt ? "fp3d-tt" : ""} ${roomBar ? "fp3d-has-bar" : ""} ${now ? `fp3d-phone fp3d-now-${this._nowMode}` : ""}" @pointerdown=${this.onTouch} @wheel=${this.onTouch}>
         <fp3d-view3d
           class="fp3d-body"
+          @idle-return=${(e: Event) => this.onIdleReturn(e)}
           @walk-change=${(e: CustomEvent<{ walking: boolean }>) => (this._walking = e.detail.walking)}
           .pivotMark=${this._pinHover}
           .hass=${this.tt.hass(this.hass)}

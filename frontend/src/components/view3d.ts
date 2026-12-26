@@ -167,7 +167,7 @@ import { FRONTEND_VERSION } from "../building-controller.ts";
 import { answerAsk, subscribeAsk, type Ask, type ScreenAnnouncement, type ScreenReload, type ScreenStyle } from "../api.ts";
 import { pipePlanner } from "../pipe-planner.ts";
 import type { ClockPos } from "../card-config.ts";
-import { Director, HOLD_DEFAULT, directorAny, doorbellCamera, doorbellEntities, doorbellRang, triggerFired, type DirectorSettings, type Shot } from "../director.ts";
+import { Director, HOLD_DEFAULT, directorAny, directorIdle, doorbellCamera, doorbellEntities, doorbellRang, triggerFired, type DirectorSettings, type Shot } from "../director.ts";
 import type { HistorySpec, ReplayInfo } from "../timetravel/types.ts";
 import { sunPath, type SunPath } from "../sun-path.ts";
 import { hourCycle } from "../units.ts";
@@ -777,6 +777,9 @@ export class Fp3dView3d extends LitElement {
   /** Lab: the microphone probe ("?fp3d_mic=1" in the address). */
   private declare _micProbe: boolean;
   private directorTimer: ReturnType<typeof setTimeout> | undefined;
+  private directorIdleTimer: ReturnType<typeof setTimeout> | undefined;
+  private directorOrbit = false;
+  private directorIdleSig = "";
   private restTimer: ReturnType<typeof setTimeout> | undefined;
   private directorSrc: {
     registry: HomeAssistant["entities"];
@@ -1035,6 +1038,9 @@ export class Fp3dView3d extends LitElement {
     clearTimeout(this.sensorTimer);
     this.sensorTimer = undefined;
     clearTimeout(this.directorTimer);
+    clearTimeout(this.directorIdleTimer);
+    this.directorIdleTimer = undefined;
+    this.directorOrbit = false;
     clearTimeout(this.restTimer);
     clearTimeout(this.voiceTimer);
     this.directing.clear();
@@ -1054,8 +1060,9 @@ export class Fp3dView3d extends LitElement {
     this.observeStage();
     // the microphone probe lives in the voice bundle: it shows once that has loaded
     if (this._micProbe) loadVoice().catch(() => (this._micProbe = false));
-    // a touch means someone uses the screen: the director leaves them the view (a shot on screen stays)
-    const touched = () => this.directing.touch(Date.now());
+    // a touch means someone uses the screen: the director leaves them the view (a shot on screen stays),
+    // stops any idle orbit screensaver, and restarts the inactivity clock
+    const touched = () => this.touch();
     this.addEventListener("pointerdown", touched, { passive: true });
     this.addEventListener("wheel", touched, { passive: true });
     // the mouse wheel over a hologram card zooms the view like anywhere else on the stage (#239)
@@ -1151,13 +1158,15 @@ export class Fp3dView3d extends LitElement {
       this.viewer.setFloorStack(this.floorStack);
       this.viewer.setStats(this.showStats || diagnosticsActive());
       countView("3d");
-      this.viewer.setAutoOrbit(this.autoOrbit ? 0.06 : 0);
+      this.syncAutoOrbit();
       this.viewer.setKeepRoof(this.keepRoof);
       this.viewer.setHideRoof(this.roofHidden);
       this._low = this.viewer.low;
       this.viewer.setPacks([...getPacks()]);
       if (this.hass) void syncModules(this.hass, getPacks()).then(() => this.syncDevices(true));
       this.shownPacks = packsVersion();
+      this.syncDirectorIdle();
+      this.syncAutoOrbit();
       if (this.building) {
         this.shownStartView = JSON.stringify(this.startViewOf());
         this.viewer.setStartView(this.startViewOf());
@@ -1231,6 +1240,8 @@ export class Fp3dView3d extends LitElement {
     // packs arrive with the building (or after an import): the viewer rebuilds pack furniture
     if (this.shownPacks !== packsVersion()) {
       this.shownPacks = packsVersion();
+      this.syncDirectorIdle();
+      this.syncAutoOrbit();
       v.setPacks([...getPacks()]);
       if (this.hass) void syncModules(this.hass, getPacks()).then(() => this.syncDevices(true));
       // vehicles in parking spots come from packs too: look them up again now that the packs are here
@@ -1278,7 +1289,8 @@ export class Fp3dView3d extends LitElement {
     this.replayTicked = false;
     if (forced || changed.has("hass") || ticked) this.syncDevices(forced, ticked && (this.trail || this.detecting));
     if (changed.has("hass") || changed.has("director")) this.direct();
-    if (changed.has("autoOrbit")) v.setAutoOrbit(this.autoOrbit ? 0.06 : 0);
+    this.syncDirectorIdle();
+    if (changed.has("autoOrbit")) this.syncAutoOrbit();
     if (changed.has("_thumbs") || changed.has("_narrowStage")) v.setLabelInset(this._thumbs.length ? (this.narrowThumbs ? 136 : 184) : 0);
     // a phone shows no floor pictures: none are drawn and the floors' labels keep the whole width
     if (changed.has("clean") || changed.has("_narrowStage")) this.scheduleThumbs();
@@ -2861,6 +2873,68 @@ export class Fp3dView3d extends LitElement {
     if (this.alertJump) this.jumpTo(fresh[0]);
   }
 
+  /** Inactivity return / orbit settings from the live director while active on this screen. */
+  private directorIdleSettings(): { seconds: number; returnHome: boolean; orbit: boolean } | null {
+    if (!this.director || this.ro || !hasFeature("camera_cockpit")) return null;
+    return directorIdle(this.building?.settings.director);
+  }
+
+  private syncAutoOrbit(): void {
+    this.viewer?.setAutoOrbit(!this.directing.current && (this.autoOrbit || this.directorOrbit) ? 0.06 : 0);
+  }
+
+  private syncDirectorIdle(): void {
+    const idle = this.directorIdleSettings();
+    const sig = JSON.stringify(idle);
+    if (sig === this.directorIdleSig) return;
+    this.directorIdleSig = sig;
+    if (!idle) {
+      this.directorOrbit = false;
+      this.syncAutoOrbit();
+      clearTimeout(this.directorIdleTimer);
+      this.directorIdleTimer = undefined;
+      return;
+    }
+    this.armDirectorIdle();
+  }
+
+  private armDirectorIdle(): void {
+    clearTimeout(this.directorIdleTimer);
+    this.directorIdleTimer = undefined;
+    const idle = this.directorIdleSettings();
+    if (!idle || this.directing.current || this.directorOrbit) return;
+    this.directorIdleTimer = setTimeout(() => this.onDirectorIdle(), idle.seconds * 1000);
+  }
+
+  private onDirectorIdle(): void {
+    this.directorIdleTimer = undefined;
+    const idle = this.directorIdleSettings();
+    if (!idle || this.directing.current) return;
+    if (idle.returnHome) {
+      const ev = new CustomEvent("idle-return", { bubbles: true, composed: true, cancelable: true });
+      this.dispatchEvent(ev);
+      if (ev.defaultPrevented) {
+        this.armDirectorIdle();
+        return;
+      }
+      this.resetView();
+    }
+    if (idle.orbit) {
+      this.directorOrbit = true;
+      this.syncAutoOrbit();
+    }
+  }
+
+  /** Record user activity: keeps a live-director shot on screen, stops idle orbit, and restarts the idle clock. */
+  touch(): void {
+    this.directing.touch(Date.now());
+    if (this.directorOrbit) {
+      this.directorOrbit = false;
+      this.syncAutoOrbit();
+    }
+    this.armDirectorIdle();
+  }
+
   /** The live director's settings while it works on this screen (switched on here, Kamera-Cockpit, live, an event on). */
   private directorSettings(): DirectorSettings | null {
     const s = this.building?.settings.director;
@@ -2947,7 +3021,9 @@ export class Fp3dView3d extends LitElement {
     // where to go back to: where the view was before the first shot – and when someone is looking through a camera
     // by hand, where that look came from (the camera's own seat is no place to return to, #1348)
     if (!this.directorBack) this.directorBack = { floorId: this.floorId, roomId: this.roomId, view: this._through?.back ?? v.getView() };
-    v.setAutoOrbit(0);
+    clearTimeout(this.directorIdleTimer);
+    this.directorIdleTimer = undefined;
+    this.syncAutoOrbit();
     go();
     clearTimeout(this.directorTimer);
     const cur = this.directing.current;
@@ -2995,7 +3071,9 @@ export class Fp3dView3d extends LitElement {
       // the next shot came before the flight back began: the view is its now
       if (this.directing.current) return;
       this.viewer?.flyTo(back.view);
-      this.viewer?.setAutoOrbit(this.autoOrbit ? 0.06 : 0);
+      if (this.directorIdleSettings()?.orbit) this.directorOrbit = true;
+      this.syncAutoOrbit();
+      this.armDirectorIdle();
     }, 400);
     // the place to go back to is kept until the view has arrived there: a shot that comes while it still flies (a
     // motion sensor fires again) would else remember the camera's seat as "where the view was" and return to it (#1348)

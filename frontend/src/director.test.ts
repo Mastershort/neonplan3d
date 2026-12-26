@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Director, STOP_MS, triggerFired, doorbellCamera, doorbellEntities, doorbellRang, type Shot } from "./director.ts";
+import { Director, HOLD_DEFAULT, HOLD_MAX, HOLD_MIN, STOP_MS, directorIdle, triggerFired, doorbellCamera, doorbellEntities, doorbellRang, type Shot } from "./director.ts";
 import type { HassEntity, HomeAssistant } from "./types.ts";
 
 function st(entity_id: string, state: string, attributes: Record<string, unknown> = {}): HassEntity {
@@ -105,4 +105,14 @@ test("own triggers: an event's new stamp, or an entity going on or open (D615)",
   assert.equal(triggerFired(st("event.klingel2", "2026-10-17T09:00:00.000Z"), st("event.klingel2", "2026-10-17T10:00:00.000Z"), now), true);
   assert.equal(triggerFired(st("cover.garage", "unavailable"), st("cover.garage", "open"), now), false);
   assert.equal(triggerFired(undefined, st("cover.garage", "open"), now), false);
+});
+
+test("idle return and orbit settings: off by default, reuses hold seconds clamped within bounds", () => {
+  assert.equal(directorIdle(null), null);
+  assert.equal(directorIdle({}), null);
+  assert.equal(directorIdle({ idle_return: false, idle_orbit: false }), null);
+  assert.deepEqual(directorIdle({ idle_return: true }), { seconds: HOLD_DEFAULT, returnHome: true, orbit: false });
+  assert.deepEqual(directorIdle({ idle_orbit: true, hold: 45 }), { seconds: 45, returnHome: false, orbit: true });
+  assert.deepEqual(directorIdle({ idle_return: true, idle_orbit: true, hold: 2 }), { seconds: HOLD_MIN, returnHome: true, orbit: true });
+  assert.deepEqual(directorIdle({ idle_return: true, idle_orbit: true, hold: 9999 }), { seconds: HOLD_MAX, returnHome: true, orbit: true });
 });

@@ -784,6 +784,10 @@ export interface BuildingSettings extends StylePlan {
     alerts?: boolean;
     /** Seconds before the view goes back (the doorbell twice as long; default 30). */
     hold?: number | null;
+    /** Return to the start view after `hold` seconds of inactivity. */
+    idle_return?: boolean;
+    /** Orbit slowly after returning to the start view or after `hold` seconds of inactivity. */
+    idle_orbit?: boolean;
     /** Looking through a camera shows its live stream instead of a still every few seconds (D589; off: old tablets). */
     live?: boolean;
     /** Own triggers (D615): an entity that goes on or open (a second doorbell, the garage door) and the camera to show. */

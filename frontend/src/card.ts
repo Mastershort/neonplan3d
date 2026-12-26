@@ -155,6 +155,7 @@ export class Floorplan3dCard extends LitElement {
   /** Any touch ends the screensaver and restarts the idle clock. */
   private readonly touch = () => {
     if (this._orbit) this._orbit = false;
+    this.view3d()?.touch();
     this.armIdle();
     this.armClean(true);
   };
@@ -191,7 +192,7 @@ export class Floorplan3dCard extends LitElement {
   }
 
   private view3d() {
-    return this.shadowRoot?.querySelector("fp3d-view3d") as (HTMLElement & { resetView(): void; lookThrough(entityId: string): void; historyEntities(): HistorySpec; proHint(f: Feature): void; roomSheets(roomId: string): { id: string; icon: string; title: string }[]; openRoomSheet(roomId: string, id: string): void; walkHere(): void }) | null;
+    return this.shadowRoot?.querySelector("fp3d-view3d") as (HTMLElement & { resetView(): void; touch(): void; lookThrough(entityId: string): void; historyEntities(): HistorySpec; proHint(f: Feature): void; roomSheets(roomId: string): { id: string; icon: string; title: string }[]; openRoomSheet(roomId: string, id: string): void; walkHere(): void }) | null;
   }
 
   /** Time travel on or off; without the Pro add-on its hint shows. */
@@ -219,16 +220,18 @@ export class Floorplan3dCard extends LitElement {
   };
 
   /** Back to the start view (room closed, start floor, camera reset); the screensaver may start. */
-  private returnHome(): void {
+  private returnHome(e?: Event): void {
     // a replay that plays on its own (a wall tablet showing the day) is not left alone; paused, it ends
     if (this.tt.session?.playing) {
-      this.armIdle();
+      if (e) e.preventDefault();
+      else this.armIdle();
       return;
     }
+    clearTimeout(this.idleTimer);
     this.tt.stop();
     this._roomId = this.homeRoom();
     this._floorId = undefined;
-    this.view3d()?.resetView();
+    if (!e) this.view3d()?.resetView();
     if (this._config?.idle_orbit) this._orbit = true;
   }
 
@@ -644,6 +647,7 @@ export class Floorplan3dCard extends LitElement {
               .weatherEntityId=${c?.weather_entity ?? null}
               .dimmed=${this._night}
               .autoOrbit=${this._orbit}
+              @idle-return=${(e: Event) => this.returnHome(e)}
               .startView=${this.startView(c)}
               style=${tt ? `--fp3d-bottom-inset: ${bar ? "calc(52px + var(--fp3d-tt-h))" : "var(--fp3d-tt-h)"}` : bar ? "--fp3d-bottom-inset: 52px" : ""}
               @room-tap=${(e: CustomEvent<{ floorId: string; roomId: string | null }>) => {
