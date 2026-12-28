@@ -4,7 +4,9 @@ All notable changes to NeonPlan 3D. The full notes in German and English are on 
 [releases page](https://github.com/Mastershort/neonplan3d/releases). Ideas and votes:
 [Discussions → Ideas](https://github.com/Mastershort/neonplan3d/discussions/categories/ideas).
 
-## Unreleased
+## 4.3.2
+
+Six fixes from your reports: apartment blocks in the surroundings, very large plans and backups, roof sections over a garage, the tall designer radiator, picture rules on live screens and tree shadows on snow.
 
 ### Fixed
 - **Surroundings: apartment blocks around a courtyard come in from the map.** Buildings that OpenStreetMap keeps as an outline with an inner line (a block around a courtyard) were missing from the surroundings, leaving an empty spot where the block stands. They are loaded now, as one block with the courtyard filled; an outline mapped in several pieces is joined. Load the surroundings again to get them (#1511, thanks @KlaskSkovby).
