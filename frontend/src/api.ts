@@ -20,6 +20,15 @@ export async function fetchBuilding(
   return hass.callWS({ type: "neonplan3d/building/get", ...planOf(plan) });
 }
 
+/** Send a long text in pieces to a command that takes them (`upload`, `index`, `total`, `chunk`); the last answer. */
+async function sendInPieces<T>(hass: HomeAssistant, type: string, text: string, extra: Record<string, unknown> = {}): Promise<T> {
+  const total = Math.ceil(text.length / SAVE_PART_CHARS);
+  const upload = `s${Date.now().toString(36)}${Math.floor(Math.random() * 1e9).toString(36)}`;
+  let last: T | undefined;
+  for (let index = 0; index < total; index++) last = await hass.callWS<T>({ type, upload, index, total, chunk: text.slice(index * SAVE_PART_CHARS, (index + 1) * SAVE_PART_CHARS), ...extra });
+  return last as T;
+}
+
 /**
  * Save a plan. With `base` (the revision the edit was made on) Home Assistant refuses the save when the plan was
  * saved elsewhere meanwhile – the error's code is "stale_plan" (#1059). A backend older than that does not know
@@ -32,14 +41,7 @@ export async function saveBuilding(hass: HomeAssistant, building: Building, plan
   const text = JSON.stringify(building);
   if (text.length > SAVE_WHOLE_MAX) {
     try {
-      const total = Math.ceil(text.length / SAVE_PART_CHARS);
-      const upload = `s${Date.now().toString(36)}${Math.floor(Math.random() * 1e9).toString(36)}`;
-      let revision = -1;
-      for (let index = 0; index < total; index++) {
-        const res = await hass.callWS<{ revision?: number }>({ type: "neonplan3d/building/save_part", upload, index, total, chunk: text.slice(index * SAVE_PART_CHARS, (index + 1) * SAVE_PART_CHARS), ...planOf(plan), ...baseOf(true) });
-        if (res.revision !== undefined) revision = res.revision;
-      }
-      return revision;
+      return (await sendInPieces<{ revision?: number }>(hass, "neonplan3d/building/save_part", text, { ...planOf(plan), ...baseOf(true) })).revision ?? -1;
     } catch (err) {
       if ((err as { code?: unknown })?.code !== "unknown_command") throw err;
     }
@@ -128,13 +130,24 @@ export async function createPlan(
   name: string,
   from: { copyOf?: string; building?: Building; icon?: string | null } = {},
 ): Promise<string> {
+  // a plan from a large file is more than Home Assistant takes in one message: the plan is made empty and then
+  // saved in pieces (#1482); when that fails the empty plan goes again
+  const large = !!from.building && !from.copyOf && JSON.stringify(from.building).length > SAVE_WHOLE_MAX;
   const res = await hass.callWS<{ plan: string }>({
     type: "neonplan3d/plans/create",
     name,
     ...(from.icon ? { icon: from.icon } : {}),
     ...(from.copyOf ? { copy_of: from.copyOf } : {}),
-    ...(from.building ? { building: from.building } : {}),
+    ...(from.building && !large ? { building: from.building } : {}),
   });
+  if (large) {
+    try {
+      await saveBuilding(hass, from.building!, res.plan);
+    } catch (err) {
+      await hass.callWS({ type: "neonplan3d/plans/delete", plan: res.plan }).catch(() => undefined);
+      throw err;
+    }
+  }
   return res.plan;
 }
 
@@ -521,8 +534,19 @@ export async function restoreBackup(
   const { building, packs = [], main, plans } = backup;
   const rest = plans ? { plans, ...(main ? { main } : {}) } : {};
   const whole = { type: "neonplan3d/backup/import", building, packs, ...rest };
-  if (!packs.length || JSON.stringify(whole).length <= RESTORE_WHOLE_MAX) return hass.callWS<Result>(whole);
-  const res = await hass.callWS<Result>({ ...whole, packs: [] });
+  if (JSON.stringify(whole).length <= RESTORE_WHOLE_MAX) return hass.callWS<Result>(whole);
+  // the plans alone can be too large as well (#1482): then they go in pieces of their text; a backend that does not
+  // know the pieces yet gets them whole, as before
+  const plansOnly = JSON.stringify({ building, packs: [], ...rest });
+  let res: Result | undefined;
+  if (plansOnly.length > RESTORE_WHOLE_MAX) {
+    try {
+      res = await sendInPieces<Result>(hass, "neonplan3d/backup/import_part", plansOnly);
+    } catch (err) {
+      if ((err as { code?: unknown })?.code !== "unknown_command") throw err;
+    }
+  }
+  res ??= await hass.callWS<Result>({ ...whole, packs: [] });
   const skipped = [...res.skipped];
   let count = 0;
   for (const pack of packs) {

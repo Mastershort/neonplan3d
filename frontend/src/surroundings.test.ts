@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Building, Surroundings, Vec2 } from "./model.ts";
 import { emptyBuilding, newFloor } from "./model.ts";
-import { buildingHeight, clipLine, fetchSurroundings, parseHeight, parseOverpass, simplify, SurroundError, toMetres, wayKind } from "./surround-fetch.ts";
+import { buildingHeight, clipLine, fetchSurroundings, joinRings, overpassQuery, parseHeight, parseOverpass, simplify, SurroundError, toMetres, wayKind } from "./surround-fetch.ts";
 import { placeUnderPlan } from "./surround-align.ts";
 import { hiddenBuildings, homeBuilding, mapToPlan, ownUnderPlan, placedSurroundings, turnMap } from "./surroundings.ts";
 
@@ -325,4 +325,31 @@ test("the ground under the map: one square around the home, with a hole only aro
   assert.equal(holes.length, 1);
   const xs = holes[0].map((p) => p[0]);
   assert.ok(Math.min(...xs) < 0 && Math.max(...xs) > 6 && Math.max(...xs) < 7, JSON.stringify(holes[0]));
+});
+
+test("a block around a courtyard comes with its outline: relations are asked for with their members, split outlines are joined (#1511)", () => {
+  const q = overpassQuery(LAT, LON, 150);
+  assert.match(q, /relation\["building"\];out geom;$/, "`out tags` alone leaves a relation's members out");
+  assert.ok(!/relation\["building"\];\s*way/.test(q), "relations are not part of the `out tags geom` set");
+  // an outline closed in one way, and one mapped in two pieces (the second one runs backwards)
+  assert.equal(joinRings([[[0, 0], [10, 0], [10, 10], [0, 0]]]).length, 1);
+  const joined = joinRings([[[0, 0], [10, 0], [10, 10]], [[0, 0], [0, 10], [10, 10]]]);
+  assert.deepEqual(joined, [[[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]]]);
+  assert.deepEqual(joinRings([[[0, 0], [10, 0], [10, 10]]]), [], "a piece that closes nowhere is no building");
+  const data = {
+    elements: [
+      {
+        type: "relation" as const,
+        tags: { building: "apartments", type: "multipolygon" },
+        members: [
+          { type: "way", role: "outer", geometry: [ll(-30, -30), ll(30, -30), ll(30, 30)] },
+          { type: "way", role: "inner", geometry: [ll(-10, -10), ll(10, -10), ll(10, 10), ll(-10, 10), ll(-10, -10)] },
+          { type: "way", role: "outer", geometry: [ll(30, 30), ll(-30, 30), ll(-30, -30)] },
+        ],
+      },
+    ],
+  };
+  const s = parseOverpass(data as unknown as Parameters<typeof parseOverpass>[0], LAT, LON, 150);
+  assert.equal(s.buildings.length, 1, "one block, the courtyard stays filled");
+  assert.equal(s.buildings[0].p.length, 4);
 });

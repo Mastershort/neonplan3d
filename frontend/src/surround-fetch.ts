@@ -18,13 +18,16 @@ export function overpassQuery(lat: number, lon: number, radius: number): string 
   const box = [lat - dLat, lon - dLon, lat + dLat, lon + dLon].map((v) => v.toFixed(6)).join(",");
   return (
     `[out:json][timeout:60][bbox:${box}];(` +
-    `way["building"];relation["building"];` +
+    `way["building"];` +
     `way["highway"];way["railway"~"^(rail|light_rail|tram|subway|narrow_gauge)$"];` +
     `way["waterway"~"^(river|stream|canal|ditch)$"];` +
     `way["natural"~"^(water|wood)$"];way["landuse"~"^(forest|grass|meadow|recreation_ground|village_green|reservoir|basin)$"];` +
     `way["leisure"~"^(park|garden|pitch|playground)$"];` +
     `node["natural"="tree"];` +
-    `);out tags geom;`
+    `);out tags geom;` +
+    // a building as a relation (a block around a courtyard): `out tags` leaves its members out, so no outline came
+    // and the block was missing from the map (#1511) – ask for these with their members' geometry
+    `relation["building"];out geom;`
   );
 }
 
@@ -168,6 +171,34 @@ function openRing(points: Vec2[]): Vec2[] {
   return points;
 }
 
+/**
+ * Closed rings from the outer ways of a multipolygon: a way that closes on itself is a ring, open ones are joined
+ * end to end (a long outline is often mapped in several pieces). Pieces that close nowhere are left out.
+ */
+export function joinRings(pieces: Vec2[][]): Vec2[][] {
+  const same = (a: Vec2, b: Vec2) => Math.abs(a[0] - b[0]) < 0.01 && Math.abs(a[1] - b[1]) < 0.01;
+  const out: Vec2[][] = [];
+  const open = pieces.filter((p) => p.length >= 2).map((p) => p.slice());
+  while (open.length) {
+    let run = open.shift()!;
+    for (let grown = true; grown && !same(run[0], run[run.length - 1]); ) {
+      grown = false;
+      for (let i = 0; i < open.length; i++) {
+        const o = open[i];
+        const end = run[run.length - 1];
+        if (same(end, o[0])) run = run.concat(o.slice(1));
+        else if (same(end, o[o.length - 1])) run = run.concat(o.slice(0, -1).reverse());
+        else continue;
+        open.splice(i, 1);
+        grown = true;
+        break;
+      }
+    }
+    if (run.length >= 4 && same(run[0], run[run.length - 1])) out.push(run);
+  }
+  return out;
+}
+
 /** A line cut into pieces of at most `max` points (the plan keeps at most 200 points per shape). */
 function chunks(points: Vec2[], max = 200): Vec2[][] {
   if (points.length <= max) return [points];
@@ -239,7 +270,7 @@ export function clipSquare(points: Vec2[], h: number): Vec2[] {
 }
 
 /**
- * The neighbourhood from an Overpass answer (`out tags geom`), in map metres around (lat, lon). Only what lies at
+ * The neighbourhood from an Overpass answer (`out tags geom`, relations `out geom`), in map metres around (lat, lon). Only what lies at
  * least partly within `radius` is kept; buildings and areas are simplified a little. Lines are cut at the circle a
  * little beyond the radius, areas and buildings at a square around it, so nothing reaches kilometres away (#1121).
  */
@@ -265,7 +296,7 @@ export function parseOverpass(data: { elements?: OsmElement[] }, lat: number, lo
     if (tags.building && tags.building !== "no") {
       const h = buildingHeight(tags);
       // a building as a multipolygon: each outer ring is a block (courtyards stay filled – a block from afar)
-      const rings = el.type === "relation" ? (el.members ?? []).filter((m) => m.role === "outer").map((m) => line(m.geometry)) : [line(el.geometry)];
+      const rings = el.type === "relation" ? joinRings((el.members ?? []).filter((m) => m.role === "outer").map((m) => line(m.geometry))) : [line(el.geometry)];
       for (const r of rings) {
         const ring = clipSquare(simplify(openRing(r), 0.1), box);
         if (ring.length >= 3 && ring.length <= 200 && ring.some(near)) buildings.push({ p: ring, h: Math.round(h * 10) / 10 });

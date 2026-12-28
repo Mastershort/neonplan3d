@@ -43,7 +43,7 @@ const loadPools = (): Promise<PoolParts> => (poolLoad ??= import("./pool-water.t
 export const funLib = { Group, Mesh, MeshBasicMaterial, CanvasTexture, Color, PlaneGeometry, BufferGeometry: Geometry, Float32BufferAttribute, DoubleSide };
 
 export type { PipeTube };
-import { groundUnder, isCooktopZone, mountBase, packItem, packMotion, packSpinAxis, setPacks, setPlanItems, type FurniturePack } from "../packs.ts";
+import { groundUnder, isCooktopZone, isRadiator, mountBase, packItem, packMotion, packSpinAxis, setPacks, setPlanItems, type FurniturePack } from "../packs.ts";
 import { withVehicles } from "../parking.ts";
 import { buildRoof, type RoofGeometry, type RoofWindowState } from "./roof.ts";
 import { SunFx } from "./sun-fx.ts";
@@ -4709,7 +4709,7 @@ export class FloorplanViewer {
             }
             continue;
           }
-          if (face.part === "all" && packItem(f.type)?.mount === "wall" && h >= d * 3) {
+          if (face.part === "all" && (packItem(f.type)?.mount === "wall" || isRadiator(f.type)) && h >= d * 3) {
             // a flat pack item on the wall (a towel radiator, a mirror): its top is a narrow strip, so it glows on the
             // wall behind it, all over, with a soft halo round it – like a radiator on the wall (#1311)
             const col = new Color(...face.color.map((v) => Math.min(1, v * (0.3 + 0.5 * face.level))) as [number, number, number]);
@@ -7411,7 +7411,8 @@ function contactShadows(floor: Floor): Mesh | null {
   contactMaterial ??= new MeshBasicMaterial({ map: contactShadowTexture(), transparent: true, depthWrite: false, opacity: 0.9, side: DoubleSide });
   const mesh = new Mesh(geo, contactMaterial);
   mesh.name = "fp3d-contact-shadows";
-  // after the floor's tile pattern (render order 2)
-  mesh.renderOrder = 3;
+  // after the floor's tile pattern (render order 2) and after the patches on the ground (3): snow on a lawn and a tree's
+  // shadow had the same order, so which lay on top changed with the side the house was seen from (#1495)
+  mesh.renderOrder = 3.5;
   return mesh;
 }

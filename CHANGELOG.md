@@ -4,6 +4,18 @@ All notable changes to NeonPlan 3D. The full notes in German and English are on 
 [releases page](https://github.com/Mastershort/neonplan3d/releases). Ideas and votes:
 [Discussions → Ideas](https://github.com/Mastershort/neonplan3d/discussions/categories/ideas).
 
+## 4.3.2
+
+Six fixes from your reports: apartment blocks in the surroundings, very large plans and backups, roof sections over a garage, the tall designer radiator, picture rules on live screens and tree shadows on snow.
+
+### Fixed
+- **Surroundings: apartment blocks around a courtyard come in from the map.** Buildings that OpenStreetMap keeps as an outline with an inner line (a block around a courtyard) were missing from the surroundings, leaving an empty spot where the block stands. They are loaded now, as one block with the courtyard filled; an outline mapped in several pieces is joined. Load the surroundings again to get them (#1511, thanks @KlaskSkovby).
+- **Furniture: the tall designer radiator works like the built-in radiator.** The pack's tall designer radiator took no thermostat by itself, had no "Heating (sensor)" field and did not glow while heating. It now offers the thermostats, takes the room's thermostat when placed, has the sensor field and glows warm on the wall behind it while it heats ([#1481](https://github.com/Mastershort/neonplan3d/issues/1481)).
+- **Editor: drawing a roof section no longer roofs a part of the house that had none.** Since 4.3.1 an automatic roof becomes its sections when you draw one. That also put a gable roof over lower parts the automatic roof never covered, such as a garage with a roof terrace. Now only the highest floor gets its sections, as the automatic roof stood (#1484, thanks @Armin-profi).
+- **Live screens: the picture rules count in the order the editor shows them.** A value added later to the first entity was put behind the rules of the entities below it, so a later entity (the TV's channel) won over an earlier one (what is showing now) although its group stood further down. New values now go into their own group, and plans saved before are read in the shown order (#1507, thanks @frops83).
+- **Very large plans save, and large backups and plan files come in.** 4.3.1 sends a large plan in pieces, but the limit of 64 pieces was too low for a plan of 40 million characters: the save was refused with *invalid_format*. The limit is now 256 pieces. Restoring a backup and making a plan from a file sent the plan in one message and failed above 4 MiB; both go in pieces now as well (#1482, thanks @b3hrus).
+- **3D view: a tree's soft shadow stays on the snow from every side.** With snow on a lawn, the shadow under a tree or other furniture showed from one side of the house and disappeared from the other: the snow and the shadows were drawn in the same step, so the view angle decided which lay on top. The shadows now always lie on the snow (#1495, thanks @bfmbrett).
+
 ## 4.3.1
 
 Plan pictures that are easier to trace: paste, check the scale in both directions, straighten a photo taken at an angle. Plus a dozen fixes from your reports: large plans save again, time travel on tablets, winder stairs, raised decks and the phone view.

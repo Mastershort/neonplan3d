@@ -3,7 +3,7 @@
 
 import type { Building, Furniture, EntityRef, FenceGate, Floor, LampMount, Opening, Placement, RoofWindow, Room, Vec2 } from "./model.ts";
 import { centroid, inZone, outdoorZones, pointInPolygon } from "./model.ts";
-import { isRobotVacuum, packMotion, packScreen } from "./packs.ts";
+import { isRadiator, isRobotVacuum, packMotion, packScreen } from "./packs.ts";
 import type { HassEntity, HomeAssistant } from "./types.ts";
 // "Bildschirme live" lives in its own file (a module brings the same code); its helpers stay reachable here
 export { appColor, pictureRuleMatches } from "./screens-live.ts";
@@ -1263,7 +1263,7 @@ export function furnitureEntities(hass: HomeAssistant, floors: readonly Floor[])
           // vacuums are no device kind of their own: look them up in the room's area directly
           const area = room?.area_id ?? null;
           entity = Object.keys(hass.entities ?? {}).find((id) => id.startsWith("vacuum.") && !used.has(id) && !hiddenInHa(hass, id) && entityAreaId(hass, id) === area) ?? null;
-        } else if (f.type === "radiator" || f.type === "ac_unit") {
+        } else if (isRadiator(f.type) || f.type === "ac_unit") {
           const climates = free.filter((id) => kindOf(id) === "climate");
           entity = climates.find((id) => pattern.test(name(id))) ?? climates[0] ?? null;
         } else if (isMediaFurniture(f.type)) {

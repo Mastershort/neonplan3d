@@ -4,7 +4,7 @@ import { areaEntities, mediaScreenLit, unassignedEntities } from "./devices.ts";
 import { doorbellCamera } from "./director.ts";
 import { furnitureEntityFilter, isCameraModel, linkCameraModel } from "./furniture-links.ts";
 import { newFloor, type Furniture } from "./model.ts";
-import { packType, setPacks, type FurniturePack } from "./packs.ts";
+import { isRadiator, packType, setPacks, type FurniturePack } from "./packs.ts";
 import type { HassEntity, HomeAssistant } from "./types.ts";
 
 // the smart home pack's outdoor camera as a user's backup has it (#1395, #1325)
@@ -118,4 +118,15 @@ test("a smart display's screen glows while its media player plays, not while it 
   assert.equal(mediaScreenLit(undefined), false);
   // a TV's home screen: Android TV and Fire TV say "idle" while the picture is on
   assert.equal(mediaScreenLit({ entity_id: "media_player.tv", state: "idle", attributes: { device_class: "tv" } } as never), true);
+});
+
+test("a pack's tall designer radiator takes a thermostat like the built-in radiator; a towel radiator and a radiator thermostat do not (#1481)", () => {
+  assert.equal(isRadiator("radiator"), true);
+  assert.equal(isRadiator(packType("mastershort.utility", "radiator_tall")), true);
+  assert.equal(isRadiator(packType("mastershort.bath", "towel_radiator_50_120")), false);
+  assert.equal(isRadiator(packType("mastershort.smarthome", "radiator_thermostat")), false);
+  assert.equal(isRadiator("radiator_tall"), false);
+  const filter = furnitureEntityFilter({ states: {}, entities: {}, devices: {} } as unknown as HomeAssistant, model(packType("mastershort.utility", "radiator_tall")));
+  assert.equal(filter("climate.wohnzimmer"), true);
+  assert.equal(filter("switch.steckdose"), false);
 });

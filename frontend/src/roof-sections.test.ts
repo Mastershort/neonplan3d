@@ -766,3 +766,20 @@ test("an automatic roof turned into sections keeps the house's roof and its sola
   roofToSections(b, () => `r${++n}`, true);
   assert.notDeepEqual(b.settings.roof.sections!.map((x) => x.id), kept);
 });
+
+test("an automatic roof turned into sections roofs only the highest floor, as it did: a lower garage stays open (#1484)", () => {
+  const b = emptyBuilding();
+  b.floors = [
+    { ...newFloor("eg", "EG", 0), rooms: [rect("house", 0, 0, 10, 8), rect("garage", 10, 0, 16, 7)] },
+    { ...newFloor("og", "OG", 2.6), rooms: [rect("upper", 0, 0, 10, 8)] },
+  ];
+  b.settings.roof = { ...b.settings.roof, type: "gable", sections: [] };
+  let n = 0;
+  roofToSections(b, () => `r${++n}`);
+  const made = b.settings.roof.sections!;
+  assert.equal(made.length, 1);
+  assert.ok(made[0].x1 < 11 && made[0].base > 5, "the section lies on the upper floor, not over the garage");
+  // asked for anew from the rooms, every floor gets its roof as before
+  roofToSections(b, () => `r${++n}`, true);
+  assert.equal(b.settings.roof.sections!.length, 2);
+});
