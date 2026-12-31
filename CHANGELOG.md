@@ -4,6 +4,11 @@ All notable changes to NeonPlan 3D. The full notes in German and English are on 
 [releases page](https://github.com/Mastershort/neonplan3d/releases). Ideas and votes:
 [Discussions → Ideas](https://github.com/Mastershort/neonplan3d/discussions/categories/ideas).
 
+## 4.3.3
+
+### Fixed
+- **Time travel: the Camera Cockpit note no longer opens with it.** With the motion trail switched on but without the Camera Cockpit, the note about the Camera Cockpit came up every time the time travel started or ended, and again whenever the page was opened, and had to be closed by hand. It now only answers the tap that switches the trail on.
+
 ## 4.3.2
 
 Six fixes from your reports: apartment blocks in the surroundings, very large plans and backups, roof sections over a garage, the tall designer radiator, picture rules on live screens and tree shadows on snow.
