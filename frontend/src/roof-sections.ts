@@ -872,12 +872,36 @@ export function roofToSections(b: Building, makeId: (i: number) => string, fresh
     // an automatic roof stands on the highest floor alone: only that floor gets sections. A lower part of the house
     // had no roof before (a garage with a roof terrace) and got a gable roof over it by the change (#1484)
     const top = single && !fresh ? b.floors.filter((f) => f.rooms.some((r) => r.points.length >= 3)).sort((p, q) => q.elevation - p.elevation)[0] : null;
-    const made = roofSectionsFromRooms(top ? { ...b, floors: [top] } : b, makeId);
+    // … and it is one roof over all of that floor: it becomes one section of its size, ridge and pitch, so the house
+    // looks as before and the solar fields lie where they lay. Cut into a rectangle per corner of the outline, a
+    // plan of many rooms got dozens of small gables, and the fields moved onto the first of them
+    const made = top ? [singleRoofSection(b, top, makeId(0))] : roofSectionsFromRooms(b, makeId);
     roof.sections = roof.type === "flat" ? made.map((x) => ({ ...x, shape: "flat" as const })) : made;
     const first = roof.sections[0];
     if (single && first && roof.solar) roof.solar = roof.solar.map((f) => (f.face.startsWith("main:") ? { ...f, face: `${first.id}:${f.face.slice(5)}` } : f));
   }
   roof.type = "custom";
+}
+
+/** The automatic roof (one gable or flat roof over the highest floor) as a section: same footprint, ridge and pitch. */
+export function singleRoofSection(b: Building, floor: Building["floors"][number], id: string): RoofSection {
+  const roof = b.settings.roof;
+  const round = (v: number) => Math.round(v * 1000) / 1000;
+  const pts = floor.rooms.filter((r) => r.points.length >= 3).flatMap((r) => r.points);
+  const ext = b.settings.wall_exterior;
+  const x0 = Math.min(...pts.map((p) => p[0])) - ext;
+  const x1 = Math.max(...pts.map((p) => p[0])) + ext;
+  const z0 = Math.min(...pts.map((p) => p[1])) - ext;
+  const z1 = Math.max(...pts.map((p) => p[1])) + ext;
+  const top = round(floor.elevation + floor.height);
+  const pitch = roof.pitch ?? 35;
+  // the ridge along the longer side, or the shorter one (as the automatic roof is built, the overhang counts on both)
+  const longX = x1 - x0 >= z1 - z0;
+  const alongX = roof.ridge === "short" ? !longX : longX;
+  // the automatic gable has its eaves at the top of the walls out at the overhang's edge; a section has them there at
+  // the wall, so they lie higher by what the slope rises over the overhang
+  const eave = roof.type === "flat" ? top : round(top + Math.max(0, roof.overhang ?? 0) * Math.tan(pitch * DEG));
+  return { id, x0: round(x0), z0: round(z0), x1: round(x1), z1: round(z1), shape: roof.type === "flat" ? "flat" : "gable", axis: alongX ? "x" : "z", eave_a: eave, eave_b: eave, pitch_a: pitch, pitch_b: pitch, base: top, overhang: null };
 }
 
 export function roofSectionsFromRooms(b: Building, makeId: (i: number) => string = (i) => `roof_${i + 1}`): RoofSection[] {

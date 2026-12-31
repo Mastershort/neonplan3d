@@ -7,7 +7,7 @@
 import type { Building, Floor, RoofSection, RoofWindow, SolarField, Vec2 } from "./model.ts";
 import { outdoorGround, pointInPolygon } from "./model.ts";
 import { generateWalls } from "./geometry/walls.ts";
-import { endRuns, sectionEnds, sectionFrame, sectionOverhang, sectionPolygon, sectionProfile, sectionTurn, turnPoint, type SectionTurn } from "./roof-sections.ts";
+import { endRuns, roofToSections, sectionEnds, sectionFrame, sectionOverhang, sectionPolygon, sectionProfile, sectionTurn, turnPoint, type SectionTurn } from "./roof-sections.ts";
 
 const DEG = Math.PI / 180;
 type V3 = [number, number, number];
@@ -675,4 +675,43 @@ export function onField(face: RoofFace, f: SolarField, u: number, s: number): bo
     if (u >= u0 - 0.05 && u <= u1 + 0.05 && s >= s0 - 0.05 && s <= s1 + 0.05) return true;
   }
   return false;
+}
+
+/**
+ * Turn the plan's roof into a roof of sections (see roofToSections) with what lies on it staying where it lies: the
+ * solar fields and roof windows of an automatic roof go onto the section it becomes, at the same spot. A section's
+ * far side counts along the eave from its other end (so it looks outwards), and its eaves start at the wall – taken
+ * over by the face's name alone, a field on that side jumped to the other end of the roof.
+ */
+export function roofToSectionsKeeping(b: Building, makeId: (i: number) => string, fresh = false): void {
+  const roof = b.settings.roof;
+  const before = roof.type !== "custom" && roof.type !== "none" && !fresh && !(roof.sections ?? []).length ? roofFaces(b) : [];
+  // where each field and window lies: its lower corners on the old face, in space
+  type Spot = { side: string; left: V3; right: V3 };
+  const spot = (f: SolarField): Spot | null => {
+    const face = before.find((x) => x.key === f.face);
+    if (!face) return null;
+    const at = (u: number): V3 => [face.o[0] + face.eu[0] * u + face.es[0] * f.v, face.o[1] + face.eu[1] * u + face.es[1] * f.v, face.o[2] + face.eu[2] * u + face.es[2] * f.v];
+    return { side: f.face.slice(5), left: at(f.u), right: at(f.u + fieldSize(face, f)[0]) };
+  };
+  const fields = new Map((roof.solar ?? []).map((f) => [f.id, spot(f)] as const));
+  const windows = new Map((roof.windows ?? []).map((w) => [w.id, spot(windowAsField(w))] as const));
+  roofToSections(b, makeId, fresh);
+  if (!before.length) return;
+  const first = roof.sections?.[0];
+  if (!first) return;
+  const after = roofFaces(b);
+  const round = (v: number) => Math.round(v * 1000) / 1000;
+  const place = <T extends { face: string; u: number; v: number }>(x: T, was: Spot | null | undefined): T => {
+    const face = was ? after.find((f) => f.key === `${first.id}:${was.side}`) : null;
+    if (!was || !face) return x;
+    const on = (p: V3): [number, number] => {
+      const d = sub(p, face.o);
+      return [d[0] * face.eu[0] + d[1] * face.eu[1] + d[2] * face.eu[2], d[0] * face.es[0] + d[1] * face.es[1] + d[2] * face.es[2]];
+    };
+    const [ul, v] = on(was.left);
+    return { ...x, face: face.key, u: round(Math.min(ul, on(was.right)[0])), v: round(v) };
+  };
+  if (roof.solar) roof.solar = roof.solar.map((f) => place(f, fields.get(f.id)));
+  if (roof.windows) roof.windows = roof.windows.map((w) => place(w, windows.get(w.id)));
 }
