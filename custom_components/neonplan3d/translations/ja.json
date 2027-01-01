@@ -83,7 +83,7 @@
       "fields": {
         "style": {
           "name": "スタイル",
-          "description": "スタイルの ID（neon、blueprint、day、focus、synth、cozy、evening、winter、model、pastel、warm）またはその名前。reset: 自身の設定に戻す。"
+          "description": "スタイルの ID（neon、blueprint、day、focus、synth、cozy、evening、winter、model、pastel、warm）で指定します（日本語のスタイル名は認識されません）。reset: 自身の設定に戻す。"
         },
         "screens": {
           "name": "画面",
