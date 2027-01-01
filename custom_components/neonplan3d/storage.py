@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import copy
 from datetime import datetime
-import inspect
 import logging
 import time
 from typing import Any
@@ -96,8 +95,10 @@ async def async_migrate_legacy_stores(hass: HomeAssistant) -> None:
 
 # newer Home Assistant turns a store's data into JSON in the event loop unless told otherwise; the background images
 # and the restore points can be megabytes, so they are serialised in the executor (older versions always did that)
+# (read from the code object: inspect.signature evaluates the annotations on Python 3.14, and Home Assistant 2027.1 has
+# one there that exists only for type checkers)
 _OFF_LOOP: dict[str, Any] = {}
-if "serialize_in_event_loop" in inspect.signature(Store.__init__).parameters:
+if "serialize_in_event_loop" in Store.__init__.__code__.co_varnames:
     _OFF_LOOP["serialize_in_event_loop"] = False
 
 
