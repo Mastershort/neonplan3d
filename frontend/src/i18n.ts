@@ -2967,8 +2967,8 @@ declare const __FP3D_LANG_HASH__: string;
  * keys fall back to English.
  */
 // "zh" is Simplified Chinese (zh-Hans), "zh-hant" Traditional Chinese (zh-Hant, Taiwan, Hong Kong, Macau),
-// "pt" Portuguese for Portugal and Brazil
-export const EXTRA_LANGUAGES = ["fr", "es", "nl", "it", "hu", "da", "sv", "nb", "nn", "fi", "cs", "pl", "ro", "sl", "sk", "zh", "zh-hant", "pt", "tr"] as const;
+// "pt" Portuguese for Portugal and Brazil, "ja" Japanese
+export const EXTRA_LANGUAGES = ["fr", "es", "nl", "it", "hu", "da", "sv", "nb", "nn", "fi", "cs", "pl", "ro", "sl", "sk", "zh", "zh-hant", "pt", "tr", "ja"] as const;
 const extra = new Map<string, Record<string, string>>();
 const pending = new Map<string, Promise<void>>();
 
