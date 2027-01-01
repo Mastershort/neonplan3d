@@ -55,3 +55,10 @@ test("the entities of a pack item's live parts are watched: a dishwasher's door 
   const ids = watchedEntities(hass, b, { openings, furniture, heat: false, warnings: [], weatherEntityId: null });
   assert.ok(ids.includes("binary_sensor.spueler_tuer"));
 });
+
+test("a ceiling fan's own fan entity is watched: symbol and blades follow it without a light to switch (#1527)", () => {
+  const { hass, b, openings, furniture } = setup();
+  b.floors[0].furniture = [{ id: "fan", type: "lamp_fan", x: 2, z: 1.5, rotation: 0, w: 1.3, d: 1.3, h: 0.45, variant: null, fan: "fan.kueche" }];
+  const ids = watchedEntities(hass, b, { openings, furniture, heat: false, warnings: [], weatherEntityId: null });
+  assert.ok(ids.includes("fan.kueche"));
+});
