@@ -13,6 +13,8 @@ test("Home Assistant's language picks the right language file", () => {
   assert.equal(languageCode("zh-Hant"), "zh-hant");
   assert.equal(languageCode("zh-TW"), "zh-hant");
   assert.equal(languageCode("zh-HK"), "zh-hant");
+  assert.equal(languageCode("ja"), "ja");
+  assert.equal(languageCode("ja-JP"), "ja");
 });
 
 test("every further language has its file, with the keys of the Simplified Chinese one", () => {
