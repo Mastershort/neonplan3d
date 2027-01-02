@@ -5,7 +5,7 @@
 
 import { Color } from "three";
 import type { Building, Floor, RoofSection, SolarField, Vec2 } from "../model.ts";
-import { pointInPolygon, polygonArea } from "../model.ts";
+import { pointInPolygon, polygonArea, signedArea } from "../model.ts";
 import { generateWalls, slopeTop } from "../geometry/walls.ts";
 import { coversIn, crossAsWing, cutHole, cutUnder, overhangTrim, lineOutside, meetLine, sectionCovers, sectionFloor, sectionsCut, dormerHoles, dormerParent, effectiveDormer, turnedDormer, offsetPolygon, sectionGeometry, sectionHeightAt, sectionPolygon, sectionFrame, sectionOverhang, sectionProfile, sectionUV, wingJunction, wingSection, type LocalCover, type Q, type SectionOverhang } from "../roof-sections.ts";
 import { ALWAYS, DEG, GeoBuffer, LineBuffer, pushPrism, shade } from "./geo.ts";
@@ -468,6 +468,8 @@ export function pushSection(
   const meets: [Q, Q][] = [];
   // where a neighbour goes on in the section's own plane (#1184): no edge, line or wall at that joint
   let joints: ReturnType<typeof flushJoints> = null;
+  // the section's planes before anything is cut out of them
+  let geom0: Q[][] = [];
   let trim: ReturnType<typeof overhangTrim> = null;
   if (s.shape === "flat" || s.shape === "parapet") {
     const y = s.eave_a;
@@ -502,6 +504,7 @@ export function pushSection(
   } else {
     const geom = sectionGeometry(s, ov);
     faces = geom.faces;
+    geom0 = geom.faces;
     // dormers: the slope opens under them (a plane with a hole becomes pieces around it)
     for (const h of holes) faces = faces.flatMap((f) => cutHole(f, h));
     rim = geom.rim;
@@ -539,7 +542,7 @@ export function pushSection(
   const covered = (p: Q, q: Q): [Q, Q][] => (cut ? lineOutside(p, q, cut.covers).flatMap(([a, b]) => (trim ? trim.line(a, b) : [[a, b] as [Q, Q]])) : [[p, q]]);
   const at = (p: Q, q: Q, t: number): Q => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
   // the rim's outward side: it runs round the section in the plan (u, v) one way or the other
-  const turn = polygonArea(rim.map((q) => [q[0], q[1]] as Vec2)) >= 0 ? 1 : -1;
+  const turn = signedArea(rim.map((q) => [q[0], q[1]] as Vec2)) >= 0 ? 1 : -1;
   const outward = (p: Q, q: Q): Vec2 => {
     const len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
     return [((q[1] - p[1]) * turn) / len, (-(q[0] - p[0]) * turn) / len];
@@ -573,9 +576,20 @@ export function pushSection(
     pushCanopyFrame(solid, lines, fr, pr, ov, P, yOff);
     return;
   }
-  for (const [p, q] of ridges) for (const [[ua, va, ya], [ub, vb, yb]] of shown(p, q, rimSide(p, q))) lines.seg(P(ua, va, ya + 0.004), P(ub, vb, yb + 0.004), RIDGE);
+  // a line within the roof – a hip, a valley – is no edge where a neighbour's plane goes on flush across it: the hip
+  // of a hipped end whose face is one plane with the neighbour's slope (an L with a hip at its outer corner only)
+  const flush = cut && joints ? cut.covers.filter((c) => geom0.some((f) => flushPlanes(f, c.poly))) : [];
+  const edge = (p: Q, q: Q, strict: boolean): [Q, Q][] => {
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (!flush.length || len < 1e-9) return [[p, q]];
+    return without(inFlush(p, q, flush, strict), 0.005 / len).map(([t0, t1]): [Q, Q] => [at(p, q, t0), at(p, q, t1)]);
+  };
+  for (const [p, q] of ridges) {
+    const side = rimSide(p, q);
+    for (const [a, c] of shown(p, q, side)) for (const [[ua, va, ya], [ub, vb, yb]] of side ? [[a, c] as [Q, Q]] : edge(a, c, true)) lines.seg(P(ua, va, ya + 0.004), P(ub, vb, yb + 0.004), RIDGE);
+  }
   // the valleys where it meets another section
-  for (const [[ua, va, ya], [ub, vb, yb]] of meets) lines.seg(P(ua, va, ya + 0.004), P(ub, vb, yb + 0.004), RIDGE);
+  for (const [p, q] of meets) for (const [[ua, va, ya], [ub, vb, yb]] of edge(p, q, false)) lines.seg(P(ua, va, ya + 0.004), P(ub, vb, yb + 0.004), RIDGE);
   // walls up under the roof, from the section's base: the gable ends (not under a hip) …
   const base = s.base;
   if (attic) return;
@@ -796,7 +810,8 @@ function flushPlanes(f: readonly Q[], g: readonly Q[]): boolean {
 
 /** The part (t0 … t1 of 0 … 1) of the line p → q (u, v) within a convex polygon, its edges grown by eps; null when none. */
 function clipToPolygon(p: Vec2, q: Vec2, poly: readonly Q[], eps: number): [number, number] | null {
-  const s = polygonArea(poly.map((c) => [c[0], c[1]] as Vec2)) >= 0 ? 1 : -1;
+  // (the signed area: a roof's faces run round either way, and polygonArea has no sign)
+  const s = signedArea(poly.map((c) => [c[0], c[1]] as Vec2)) >= 0 ? 1 : -1;
   let t0 = 0;
   let t1 = 1;
   for (let i = 0; i < poly.length; i++) {
@@ -845,6 +860,25 @@ function flushJoints(faces: readonly Q[][], covers: readonly LocalCover[]): ((p:
     }
     return found;
   };
+}
+
+/**
+ * The parts (t of 0 … 1) of a line on the roof that lie in the plane of one of the `covers` and within it: there
+ * the neighbour's plane runs across the line. `strict` leaves out a line along the cover's own edge (the hip two
+ * sections share stays), without it the edge counts (a valley along the edge of a face that is under the roof).
+ */
+function inFlush(p: Q, q: Q, covers: readonly LocalCover[], strict: boolean): [number, number][] {
+  const found: [number, number][] = [];
+  for (const c of covers) {
+    const pc = planeUV(c.poly);
+    if (!pc) continue;
+    const gap = (r: Q) => Math.abs(pc[0] * r[0] + pc[1] * r[1] + pc[2] - r[2]);
+    if (gap(p) >= FLUSH || gap(q) >= FLUSH) continue;
+    const on = clipToPolygon([p[0], p[1]], [q[0], q[1]], c.poly, 1e-6);
+    if (!on || (strict && !clipToPolygon([p[0], p[1]], [q[0], q[1]], c.poly, -0.005))) continue;
+    found.push(on);
+  }
+  return found;
 }
 
 /** What is left of 0 … 1 without the parts given, leaving out bits shorter than `min` (both as parts of the line). */

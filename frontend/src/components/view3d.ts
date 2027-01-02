@@ -1308,6 +1308,9 @@ export class Fp3dView3d extends LitElement {
     if (changed.has("selectedFurniture")) v.selectFurniture(this.selectedFurniture);
     if (changed.has("selectedSet")) v.selectFurnitureSet(this.selectedSet ?? []);
     if (changed.has("selectedDevice")) v.setSelectedDevice(this.selectedDevice);
+    // the hint only answers the tap that switches the trail on – not a time travel that starts or ends while the
+    // trail's switch is still on from before, and not the page opening
+    if (changed.get("trail") === false && this.trail && !hasFeature("camera_cockpit")) this._proHint = "camera_cockpit";
     if (changed.has("trail") || changed.has("replay")) this.watchTrail();
     if (changed.has("replay")) {
       this.listenReplay();
@@ -3825,7 +3828,6 @@ export class Fp3dView3d extends LitElement {
   private watchTrail(): void {
     clearInterval(this.trailTimer);
     this.trailTimer = undefined;
-    if (this.trail && !hasFeature("camera_cockpit")) this._proHint = "camera_cockpit";
     // time travel brings its own rows (see trailNow)
     if (!this.trail || !hasFeature("camera_cockpit") || this.replay) {
       this.trailRows = {};

@@ -4,7 +4,8 @@
 // on a room maps back to its plan and room.
 import type { PlanSite } from "./api.ts";
 import type { Building, Floor, RoofSection, Vec2 } from "./model.ts";
-import { roofSectionsFromRooms, turnSectionAbout } from "./roof-sections.ts";
+import { singleRoofSection, turnSectionAbout } from "./roof-sections.ts";
+import { roofToSectionsKeeping, topFloor } from "./solar.ts";
 
 /** The separator between a plan's id and the id of one of its pieces in the property view. */
 export const SITE_SEP = ":";
@@ -62,13 +63,17 @@ export function placeFloor(f: Floor, plan: string, site: PlanSite): Floor {
   };
 }
 
-/** A building's roof as sections (an automatic roof is turned into the sections it is made of; none: no roof). */
+/**
+ * A building's roof as sections (none: no roof). An automatic roof is one roof over the highest floor and becomes one
+ * section of its size, ridge and pitch – proposed from the rooms of every floor instead, a house of several floors
+ * got a roof on each of them, and one of many corners dozens of small ones.
+ */
 export function roofSectionsOf(b: Building, prefix = ""): RoofSection[] {
   const roof = b.settings.roof;
   if (!roof || roof.type === "none") return [];
   if (roof.type === undefined || roof.type === "custom") return roof.sections ?? [];
-  const made = roofSectionsFromRooms(b, (i) => `${prefix}roof_${i + 1}`);
-  return roof.type === "flat" ? made.map((x) => ({ ...x, shape: "flat" as const })) : made;
+  const top = topFloor(b);
+  return top ? [singleRoofSection(b, top, `${prefix}roof_1`)] : [];
 }
 
 /** A roof section of another plan moved and turned with its building, its id prefixed. */
@@ -116,11 +121,16 @@ export function composeSite(main: Building, others: readonly SitePlan[]): Buildi
   // a building without a single room has no roof on the property: sections left over from deleted rooms would stand
   // in the air beside the other buildings (#986)
   const hasRooms = (b: Building) => b.floors.some((f) => f.rooms.some((r) => r.points.length >= 3));
-  const own = hasRooms(main) ? roofSectionsOf(main) : [];
-  const single = main.settings.roof.type !== "custom" && main.settings.roof.type !== undefined;
-  const solar = (main.settings.roof.solar ?? []).map((f) => (single && own[0] && f.face.startsWith("main:") ? { ...f, face: `${own[0].id}:${f.face.slice(5)}` } : f));
+  // (the fields and roof windows on an automatic roof stay where they lie on it, see roofToSectionsKeeping)
+  const kept: Building = { ...main, settings: { ...main.settings, roof: { ...main.settings.roof } } };
+  const single = main.settings.roof.type !== "custom" && main.settings.roof.type !== undefined && main.settings.roof.type !== "none";
+  if (single && hasRooms(main)) {
+    kept.settings.roof.sections = [];
+    roofToSectionsKeeping(kept, (i) => `roof_${i + 1}`);
+  }
+  const own = hasRooms(main) ? (single ? (kept.settings.roof.sections ?? []) : roofSectionsOf(main)) : [];
   const sections = [...own, ...others.filter((p) => p.site?.on && hasRooms(p.building)).flatMap((p) => roofSectionsOf(p.building).map((x) => placeSection(x, p.id, p.site!)))];
-  const roof = { ...main.settings.roof, type: "custom" as const, sections, solar };
+  const roof = { ...main.settings.roof, type: "custom" as const, sections, solar: kept.settings.roof.solar ?? [], windows: kept.settings.roof.windows };
   // the items the plans carry themselves, each plan's under its own name
   let items = main.settings.items;
   for (const p of others) {

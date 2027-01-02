@@ -4,6 +4,18 @@ All notable changes to NeonPlan 3D. The full notes in German and English are on 
 [releases page](https://github.com/Mastershort/neonplan3d/releases). Ideas and votes:
 [Discussions → Ideas](https://github.com/Mastershort/neonplan3d/discussions/categories/ideas).
 
+## 4.3.3
+
+Ready for Home Assistant 2027.1, and five fixes from your reports: roof sections on an automatic roof, the roof in the property view, the hip line of an L-shaped roof, the ceiling fan and the Camera Cockpit note at the time travel.
+
+### Fixed
+- **NeonPlan starts on Home Assistant 2027.1.** On the 2027.1 beta the integration failed to load ("Unable to import component … name 'ConfigEntry' is not defined"), so the panel and the cards were gone. NeonPlan asked Home Assistant's store for its parameters in a way that no longer works on Python 3.14, which 2027.1 brings. No plan was lost: with this version everything is back as it was (#1528, thanks @BluSpanner, @Marc9485 and @cesar-richard, who found the cause).
+- **3D view: a ceiling fan follows its fan entity at once.** A ceiling fan with only a fan entity (no light) kept its symbol and its blades as they were until the page was loaded again or another device changed; the room panel already showed the new state. The fan entity is now watched like every other (#1527, thanks @LeandroGCunha).
+- **Editor: drawing a roof section on an automatic roof no longer cuts it into many pieces.** The automatic roof (gable or flat) was turned into one section per corner of the top floor's outline – in a plan of many rooms dozens of small roofs (52 in one report) – and the solar fields moved onto the first of them. It now becomes one section of the same size, ridge and pitch, so the house looks as before, and solar fields and roof windows stay exactly where they lay; the same when switching to roof sections by the button. *Create again from the rooms* still gives a section per part of the house.
+- **Property: a house with an automatic roof keeps its one roof.** In the property view every floor of such a house got a roof of its own, and its solar fields came out fewer and turned. The house now shows the roof it has in its own plan, with its solar fields and roof windows in place.
+- **3D view: an L-shaped roof with a hip at its outer corner shows one hip line.** Built from two sections that are each hipped at the shared corner, a second hip line ran across the face where the one section's hipped end goes on flush into the other's slope. Lines within faces lying in one plane are left out now – also on roof faces that run round the other way, where the joint of two flush sections still showed.
+- **Time travel: the Camera Cockpit note no longer opens with it.** With the motion trail switched on but without the Camera Cockpit, the note about the Camera Cockpit came up every time the time travel started or ended, and again whenever the page was opened, and had to be closed by hand. It now only answers the tap that switches the trail on.
+
 ## 4.3.2
 
 Six fixes from your reports: apartment blocks in the surroundings, very large plans and backups, roof sections over a garage, the tall designer radiator, picture rules on live screens and tree shadows on snow.

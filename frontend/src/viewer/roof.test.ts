@@ -371,3 +371,26 @@ test("a flat-roofed bay jutting out over the eave interrupts the main roof's gut
   b.settings.roof.sections = [section];
   assert.ok(eave().some(([a, c]) => a < 1 && c > 11));
 });
+
+test("an L with a hip at its outer corner only: no second hip line on the faces that go on in one plane", () => {
+  // two wings of 6 m, each hipped at the corner they share (12, 0): the north wing's hipped end is one plane with
+  // the east wing's outer slope, and the other way round – one hip at the corner, one valley at the inner corner
+  const L: Room = { id: "a", name: "a", area_id: null, points: [[0, 0], [12, 0], [12, 12], [6, 12], [6, 6], [0, 6]], floor_material: "wood" };
+  const wing = (id: string, x0: number, z0: number, x1: number, z1: number, axis: "x" | "z", end: Partial<RoofSection>): RoofSection => ({ id, x0, z0, x1, z1, shape: "gable", axis, eave_a: 2.5, eave_b: 2.5, pitch_a: 35, pitch_b: 35, base: 2.5, ...end });
+  for (const overhang of [0, 0.4]) {
+    const b = emptyBuilding();
+    b.floors = [{ ...newFloor("eg", "EG", 0), rooms: [L] }];
+    b.settings.roof = { type: "custom", pitch: 35, overhang, sections: [wing("north", 0, 0, 12, 6, "x", { end_u1: "hip" }), wing("east", 6, 0, 12, 12, "z", { end_u0: "hip" })] };
+    const p = buildRoof(b)[0].lines.p;
+    // the diagonal lines on the roof, each by the corner it starts from at the eaves (the ridges meet at 9, 3)
+    const from = new Set<string>();
+    for (let i = 0; i < p.length; i += 6) {
+      const dx = p[i + 3] - p[i];
+      const dz = p[i + 5] - p[i + 2];
+      if (Math.abs(Math.abs(dx) - Math.abs(dz)) > 1e-3 || Math.abs(dx) < 0.5) continue;
+      const low = p[i + 1] < p[i + 4] ? i : i + 3;
+      from.add(`${p[low] > 9 ? "east" : "west"} ${p[low + 2] > 3 ? "south" : "north"}`);
+    }
+    assert.deepEqual([...from].sort(), ["east north", "west south"], `overhang ${overhang}`);
+  }
+});
